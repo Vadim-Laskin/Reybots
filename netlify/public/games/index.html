@@ -217,7 +217,7 @@ header,h2.sec{animation:rise .5s backwards}
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
-const SESSION = "rey-games-session", PENDING = "rey-games-login", OK = "rey-games-admin";
+const SESSION = "rey-games-session", PENDING = "rey-games-login", OK = "rey-games-admin"; // имя ключа старое, чтобы не сбросить уже подтверждённый вход
 const mem = {}; // если хранилище недоступно, вход живёт до закрытия страницы
 const get = (k) => { try { return localStorage.getItem(k) ?? mem[k] ?? null; } catch { return mem[k] ?? null; } };
 const set = (k, v) => {
@@ -272,7 +272,7 @@ function toast(text) {
   toastTimer = setTimeout(() => ($("#toast").hidden = true), 4000);
 }
 
-/* ---------- вход (только админ) ---------- */
+/* ---------- вход (участники группы) ---------- */
 function gate(text, buttons = []) {
   view("gate");
   $("#gate-text").textContent = text;
@@ -286,23 +286,24 @@ async function post(fn, body) {
   if (!r.ok) throw Object.assign(new Error(j.error || "Ошибка " + r.status), { status: r.status, relogin: j.relogin });
   return j;
 }
-function forget() { set(SESSION, null); set(OK, null); set(PENDING, null); }
+function forget() { set(SESSION, null); set(OK, null); set(PENDING, null); IDEAS = null; ideasAdmin = false; }
 async function check() {
   const initData = tg?.initData || "";
   const session = initData ? "" : appSession() || get(SESSION);
-  if (!initData && !session) return get(PENDING) ? wait() : gate("Игровой раздел пока открыт только админу. Войдите через Telegram-бота.", ["login"]);
+  if (!initData && !session) return get(PENDING) ? wait() : gate("Чтобы играть, войдите через Telegram-бота.", ["login"]);
   gate("Проверяю вход…");
   try {
     const info = await post("cabinet", { action: "info", initData, session });
-    if (!info.isAdmin) {
+    if (info.blocked) {
       set(OK, null);
-      return gate("Игры пока доступны только админу.", initData || appSession() ? [] : ["other"]);
+      return gate("Игры доступны только участникам группы.", initData || appSession() ? [] : ["other"]);
     }
     set(OK, "1");
     library();
   } catch (e) {
     if (initData && e.status === 401) return gate("Закройте окно и откройте игры из Telegram заново.");
     if (e.relogin) { forget(); return gate("Вход устарел, войдите заново.", ["login"]); }
+    if (e.status === 403) set(OK, null); // доступ отозван: без сети тоже больше не пускаем
     // нет связи или сервер болен: пускаем, если раньше вход уже был подтверждён
     if ((!e.status || e.status >= 500) && get(OK)) { library(); return toast("Нет связи, играем без сети"); }
     gate(e.status ? e.message : "Нет связи с сервером.", ["retry", ...(initData || appSession() ? [] : ["other"])]);
@@ -348,7 +349,7 @@ $("#login").onclick = login;
 $("#retry").onclick = check;
 $("#other").onclick = $("#logout").onclick = () => {
   clearTimeout(pollTimer); forget();
-  gate("Игровой раздел пока открыт только админу. Войдите через Telegram-бота.", ["login"]);
+  gate("Чтобы играть, войдите через Telegram-бота.", ["login"]);
 };
 
 /* ---------- скины от ИИ (тот же ключ, что у Мурзика, лежит на сервере) ---------- */

@@ -1310,9 +1310,8 @@ async function main(event) {
     }
   }
 
-  // скины для игр: ИИ подбирает только цвета; игры пока открыты одному админу
+  // скины для игр: ИИ подбирает только цвета; доступно всем участникам группы (проверка выше), с лимитом по частоте
   if (body.action === "ai_skin") {
-    if (!admin) return out(403, { error: "Игры пока доступны только админу" });
     const kind = body.kind === "bg" ? "bg" : "ship";
     const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 80);
     if (wish.length < 2) return out(400, { error: "Опиши, что нарисовать" });

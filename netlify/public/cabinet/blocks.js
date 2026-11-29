@@ -257,7 +257,6 @@
     ".bk-lv.bk-off{opacity:.35}",
     ".bk-lv.cur{background:var(--accent);color:#fff;animation:bk-in .35s backwards,bk-pulse 1.6s ease-in-out .4s infinite}",
     ".bk-lv.cur small{color:#fff}",
-    ".bk-check{display:flex;gap:10px;align-items:center;margin-top:6px;color:var(--muted);font-size:14px}",
     ".bk-hud{display:flex;gap:8px;margin-bottom:10px}",
     ".bk-stat{background:var(--card);border-radius:14px;padding:6px 12px;text-align:center;min-width:72px}",
     ".bk-stat b{display:block;font-size:22px}",
@@ -331,7 +330,7 @@
 
   var host, G = null, screen = "map", cells = [], boardEl, trayEl, drag = null, fx = null, parts = [], rafId = 0, audio = null;
   var SAVE = "rey-blocks";
-  var save = { stars: {}, all: false, mute: false };
+  var save = { stars: {}, mute: false };
   try { Object.assign(save, JSON.parse(root.localStorage.getItem(SAVE) || "{}")); } catch (e) {}
   function persist() { try { root.localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} }
   var reduce = function () { try { return root.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
@@ -392,7 +391,7 @@
 
   /* ---------- карта уровней ---------- */
   var stars = function (n) { return save.stars[n] || 0; };
-  var unlocked = function (n) { return save.all || n === 1 || stars(n - 1) > 0 || stars(n) > 0; };
+  var unlocked = function (n) { return n === 1 || stars(n - 1) > 0 || stars(n) > 0; };
   function closeModal() { var m = doc.querySelector(".bk-modal"); if (m) m.remove(); }
   function showMap() {
     screen = "map"; G = null; kb = null; cancelDrag(); closeModal();
@@ -404,11 +403,6 @@
     mute.setAttribute("aria-label", "Звук");
     top.append(btn("←", function () { api.onExit(); }), el("h1", null, "Блоки"), el("b", null, "★ " + got + "/" + TOTAL * 3), mute);
     host.append(top);
-    var check = el("label", "bk-check"), box = el("input");
-    box.type = "checkbox"; box.checked = save.all;
-    box.onchange = function () { save.all = box.checked; persist(); showMap(); };
-    check.append(box, doc.createTextNode("Открыть все уровни (для теста)"));
-    host.append(check);
     var cur = 1;
     while (cur < TOTAL && stars(cur) > 0) cur++;
     WORLDS.forEach(function (name, w) {

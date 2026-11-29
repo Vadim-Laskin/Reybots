@@ -451,7 +451,7 @@
 
   var host, box, canvas, renderer, layer, G = null, screen = "menu", raf = 0, prev = 0, countdown = 0, paused = false, audio = null, hud = {}, level = 1;
   var keys = {}, pads = { left: 0, right: 0 }, jumpWanted = 0;
-  var SAVE = "rey-racer", save = { stars: {}, best: 0, top: {}, all: false, mute: false, wallet: 0, owned: {}, use: {}, made: [] };
+  var SAVE = "rey-racer", save = { stars: {}, best: 0, top: {}, mute: false, wallet: 0, owned: {}, use: {}, made: [] };
   try { Object.assign(save, JSON.parse(root.localStorage.getItem(SAVE) || "{}")); } catch (e) {}
   var ask = null, shop = { tab: "ship", at: { ship: 0, bg: 0 }, aiKind: "ship", draft: null };
   function dress() { // надеть выбранные скины
@@ -535,7 +535,7 @@
 
   function clearLayer() { layer.replaceChildren(); }
   var stars = function (n) { return save.stars[n] || 0; };
-  var unlocked = function (n) { return save.all || n === 1 || stars(n - 1) > 0 || stars(n) > 0; };
+  var unlocked = function (n) { return n === 1 || stars(n - 1) > 0 || stars(n) > 0; };
   function showMenu() {
     screen = "menu"; stopLoop(); clearInput(); closeAsk(); shards = []; box.classList.remove("rush", "party", "flip"); dress();
     G = newGame(1, 1); G.objects = []; // фон меню — пустая трасса
@@ -554,11 +554,8 @@
       b.onclick = function () { start(n); };
       grid.append(b);
     })(i);
-    var row = el("div", "rc-row"), check = el("label"), c = el("input");
-    c.type = "checkbox"; c.checked = save.all;
-    c.onchange = function () { save.all = c.checked; persist(); showMenu(); };
-    check.append(c, doc.createTextNode(" Открыть все уровни (для теста)"));
-    row.append(btn("∞ Бесконечный заезд" + (save.best ? " · рекорд " + save.best + " м" : ""), function () { start(0); }, "main"), btn("🛒 Магазин", openShop), check);
+    var row = el("div", "rc-row");
+    row.append(btn("∞ Бесконечный заезд" + (save.best ? " · рекорд " + save.best + " м" : ""), function () { start(0); }, "main"), btn("🛒 Магазин", openShop));
     m.append(top, grid, row);
     layer.append(m);
   }

@@ -50,7 +50,7 @@
   // moves подобраны прогоном бота (см. комментарий у MOVES)
   function levelSpec(n) {
     var w = Math.floor((n - 1) / 10), i = (n - 1) % 10, t = (n - 1) / (TOTAL - 1);
-    var s = { n: n, world: w, hard: t, goals: {}, gems: 0, stones: 0, hp: 2, junk: 0, safe: n <= 24 };
+    var s = { n: n, world: w, hard: t, goals: {}, gems: 0, stones: 0, hp: 2, junk: 0 };
     var boss = i === 9;
     if (w === 0) {
       if (i % 2 === 0) s.goals.score = 220 + i * 45; else s.goals.lines = 4 + i;
@@ -141,11 +141,13 @@
     return { placed: placed, lines: L.rows.length + L.cols.length, rows: L.rows, cols: L.cols, cleared: cleared, gems: gems, broken: broken, cracked: cracked };
   }
 
-  function pickShape(spec, R) {
-    var t = spec.hard, sum = 0, w = SHAPES.map(function (s) { var v = s.w0 + (s.w1 - s.w0) * t; sum += v; return v; });
+  function pickShape(spec, R, from) {
+    var t = spec.hard, list = from || SHAPES, sum = 0;
+    // чуть-чуть веса всегда есть: на тесном поле подходящими могут остаться только редкие фигуры
+    var w = list.map(function (s) { var v = s.w0 + (s.w1 - s.w0) * t + 0.01; sum += v; return v; });
     var x = R() * sum;
-    for (var i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return SHAPES[i]; }
-    return SHAPES[0];
+    for (var i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return list[i]; }
+    return list[0];
   }
   // можно ли поставить все фигуры хоть в каком-то порядке
   function solvable(b, shapes, budget) {
@@ -162,18 +164,19 @@
     }
     return false;
   }
-  // три новые фигуры: на первых уровнях гарантированно ставятся все, дальше — хотя бы одна
+  // три новые фигуры: для каждой есть место прямо сейчас, и все три можно расставить хотя бы в одном порядке
   function deal(g) {
-    var set = null;
-    for (var a = 0; a < 40; a++) {
-      var s = [pickShape(g.spec, g.R), pickShape(g.spec, g.R), pickShape(g.spec, g.R)];
-      var ok = g.spec.safe ? solvable(g.board, s, { n: 600 }) : s.some(function (x) { return fitsAnywhere(g.board, x); });
-      if (ok) { set = s; break; }
-    }
-    if (!set) {
-      var fit = SHAPES.filter(function (x) { return fitsAnywhere(g.board, x); }).sort(function (x, y) { return x.cells.length - y.cells.length; });
-      set = [fit[0] || SHAPES[0], pickShape(g.spec, g.R), pickShape(g.spec, g.R)];
-    }
+    var fit = SHAPES.filter(function (x) { return fitsAnywhere(g.board, x); }), set = null;
+    // сначала любые из тех, что влезают; если такой набор не собирается, берём всё более мелкие
+    [9, 5, 4, 3, 2].some(function (max) {
+      var list = fit.filter(function (x) { return x.cells.length <= max; });
+      for (var a = 0; list.length && a < 20; a++) {
+        var s = [pickShape(g.spec, g.R, list), pickShape(g.spec, g.R, list), pickShape(g.spec, g.R, list)];
+        if (solvable(g.board, s, { n: 1500 })) { set = s; return true; }
+      }
+      return false;
+    });
+    if (!set) set = [SHAPES[0], SHAPES[0], SHAPES[0]]; // одиночные клетки
     g.tray = set.map(function (x) { return { shape: x, color: 1 + Math.floor(g.R() * 6) }; });
   }
 

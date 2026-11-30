@@ -1387,6 +1387,8 @@ async function main(event) {
       }
       // метки [стикер: …] превращаем в стикеры; в голосовом режиме их чистит voiceReply
       const feel = body.voice ? { text: r.text } : murMood.extract(r.text);
+      const did = body.voice ? { chosen: [], text: "" } : murMood.extractActs(feel.text);
+      if (!body.voice) feel.text = did.text;
       const found = body.voice ? { stickers: [], text: r.text } : murStickers.extract(feel.text, catalog, recent);
       // в ответе была только метка настроения: показываем мордочку
       if (!body.voice && feel.tagged && !found.text && !found.stickers.length && !actions.length) found.text = murMood.FACE[feel.mood];
@@ -1397,7 +1399,7 @@ async function main(event) {
         const v = voiceReply(reply);
         return out(200, { reply: v.text || reply, emotion: v.emotion, acts: v.acts, actions: actions.slice(0, 3), fatigue: fat });
       }
-      return out(200, { reply, mood: feel.mood, stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
+      return out(200, { reply, mood: feel.mood, tricks: murMood.tricks(feel.mood, did.chosen, messages, actions.length > 0), stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
     } catch (e) {
       return out(e.status || 502, { fatigue: e.status === 429 ? 1 : undefined, error: e.message + (e.diag && admin ? " " + e.diag + ` [адрес сайта: ${event.headers?.host || "?"}]` : "") });
     }

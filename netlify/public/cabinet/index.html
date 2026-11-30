@@ -339,6 +339,19 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 @keyframes md-fall{15%{opacity:.8}to{transform:translateY(75vh);opacity:0}}
 @keyframes md-burst{0%{transform:scale(.2)}35%{opacity:.9;transform:scale(1.25)}100%{transform:scale(.9);opacity:0}}
 @media (prefers-reduced-motion:reduce){.ai-fx{display:none}}
+/* проделки злого Мурзика */
+.ai-claws{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;animation:cl-out 2.8s ease-in forwards}
+.ai-claws path{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:cl-draw .22s ease-in forwards}
+@keyframes cl-draw{to{stroke-dashoffset:0}}
+@keyframes cl-out{70%{opacity:1}to{opacity:0}}
+.ai-m.swat{position:relative;animation:sw-off .7s .45s cubic-bezier(.5,-.3,.9,.5) forwards}
+.ai-m.swat:before{content:"🐾";position:absolute;right:100%;top:50%;margin-top:-18px;font-size:30px;animation:sw-paw .6s ease-in both}
+@keyframes sw-paw{from{transform:translateX(-160px) rotate(40deg);opacity:0}to{transform:translateX(0) rotate(90deg);opacity:1}}
+@keyframes sw-off{to{transform:translate(130%,160px) rotate(55deg);opacity:0}}
+.ai-note{align-self:center;color:var(--muted);font-size:12.5px;text-align:center}
+.ai-ignore{padding:14px 14px calc(14px + var(--bot));border-top:1px solid var(--line);background:var(--card);text-align:center;font-size:14px}
+.ai-ignore .row{display:flex;gap:8px;margin-top:10px}
+.ai-ignore button{flex:1;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:700;background:var(--accent);color:#fff}
 /* стикеры Мурзика: без пузыря, выпрыгивают и слегка покачиваются */
 .ai-st{align-self:flex-start;flex:none;width:132px;height:132px;display:flex;align-items:center;justify-content:center;font-size:72px;line-height:1}
 .ai-st>*{max-width:100%;max-height:100%;animation:ai-st-in .5s cubic-bezier(.22,1.5,.36,1) backwards,ai-st-sway 3.2s ease-in-out .5s 2}
@@ -2156,6 +2169,91 @@ function aiMood(mood) {
   box.append(fx);
   moodTimer = setTimeout(() => fx.remove(), 9000);
 }
+// проделки злого кота: всё происходит только в этом чате, на группу не влияет
+const AI_IGNORE_MS = 60000;
+let ignoreUntil = 0;
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const aiNote = (text) => { $("#ai-msgs").append(el("div", "ai-note", text)); $("#ai-msgs").scrollTop = 1e6; };
+function aiScratch() {
+  const box = $("#aichat .ai-box"), NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "ai-claws");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  // два взмаха по четыре когтя: тёмный след и светлая сердцевина
+  [[0, (i) => `M${14 + i * 12} ${16 - i * 2}Q${34 + i * 12} ${34} ${40 + i * 13} ${62 - i}`],
+   [0.45, (i) => `M${88 - i * 12} ${38 + i}Q${66 - i * 12} ${58} ${58 - i * 13} ${86 + i}`]].forEach(([delay, d]) => {
+    for (let i = 0; i < 4; i++) for (const [color, width] of [["rgba(120,0,0,.85)", 9], ["#ffd9d9", 2.5]]) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d(i));
+      p.setAttribute("pathLength", "1");
+      p.style.cssText = `stroke:${color};stroke-width:${width / 5}px;animation-delay:${delay + i * 0.04}s`;
+      svg.append(p);
+    }
+  });
+  box.querySelector(".ai-claws")?.remove();
+  box.append(svg);
+  try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {}
+  setTimeout(() => svg.remove(), 2900);
+}
+async function aiSwat() {
+  const mine = [...document.querySelectorAll("#ai-msgs .ai-m.me")].pop();
+  if (!mine) return;
+  mine.scrollIntoView({ block: "nearest" });
+  mine.classList.add("swat");
+  await pause(1200);
+  const note = el("div", "ai-note", "🐾 Мурзик скинул твоё сообщение");
+  mine.replaceWith(note);
+}
+// кот отвернулся: писать нельзя минуту, но можно извиниться или погладить
+function aiIgnore() {
+  ignoreUntil = Date.now() + AI_IGNORE_MS;
+  const panel = el("div", "ai-ignore"), text = el("div"), row = el("div", "row");
+  const hidden = [$("#ai-form"), $("#ai-sug")];
+  hidden.forEach((x) => (x.hidden = true));
+  let timer = 0;
+  const forgive = (mine, answer, mood) => {
+    clearInterval(timer);
+    ignoreUntil = 0;
+    panel.remove();
+    hidden.forEach((x) => (x.hidden = false));
+    aiMood(mood);
+    if (mine) { aiBubble("me", mine); AIH.push({ role: "user", content: mine }); }
+    AIH.push({ role: "assistant", content: `[настроение: ${AI_MOOD_RU[mood]}] ${answer}` });
+    if (mine) aiType(answer); else aiNote(answer);
+  };
+  const tick = () => {
+    const left = Math.ceil((ignoreUntil - Date.now()) / 1000);
+    if (left <= 0) return forgive("", "Мурзик остыл и снова с тобой разговаривает", "calm");
+    text.textContent = `🙈 Мурзик отвернулся и не отвечает ещё ${left} с`;
+  };
+  const sorry = el("button", null, "Извиниться"), pet = el("button", null, "Погладить");
+  sorry.type = pet.type = "button";
+  sorry.onclick = () => forgive("Прости меня", "Мрр… ладно, прощаю. Но я всё запомнил.", "calm");
+  pet.onclick = () => forgive("*гладит Мурзика*", "Мр-р-р… ну ладно, так уж и быть, ты прощён.", "love");
+  row.append(sorry, pet);
+  panel.append(text, row);
+  $("#aichat .ai-box").append(panel);
+  tick();
+  timer = setInterval(tick, 1000);
+  $("#ai-msgs").scrollTop = 1e6; // панель выше формы: последняя реплика должна остаться на виду
+}
+async function aiTricks(list) {
+  for (const t of list || []) {
+    if (t === "scratch") { aiScratch(); await pause(900); }
+    else if (t === "swat") await aiSwat();
+    else if (t === "ignore") aiIgnore();
+    else if (t === "close") {
+      await pause(900);
+      aiScratch();
+      await pause(1100);
+      if ($("#aichat").hidden) continue;
+      aiNote("😾 Мурзик закрыл чат");
+      closeAi();
+    }
+  }
+}
 // стикер: сначала эмодзи, затем картинка или видео, когда загрузятся
 function aiSticker(s) {
   const box = el("div", "ai-st"), list = $("#ai-msgs");
@@ -2265,7 +2363,7 @@ function closeAi() {
 }
 async function aiSend(text) {
   text = String(text || "").trim();
-  if (!text || AIBUSY) return;
+  if (!text || AIBUSY || Date.now() < ignoreUntil) return;
   AIBUSY = true;
   $("#ai-sug").replaceChildren();
   $("#ai-send").disabled = true;
@@ -2287,6 +2385,7 @@ async function aiSend(text) {
     }
     if (r.reply) await aiType(r.reply);
     (r.actions || []).forEach(aiAction); // карточки подтверждения — после того, как ответ дописан
+    await aiTricks(r.tricks);
   } catch (e) {
     wait.remove();
     aiBubble("err", e.message);

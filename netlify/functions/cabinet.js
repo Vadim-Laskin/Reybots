@@ -340,15 +340,48 @@ const adminList = () =>
 
 async function dm(chat, text, extra = {}) {
   try {
-    await fetch(tgUrl("sendMessage"), {
+    const r = await fetch(tgUrl("sendMessage"), {
       method: "POST",
       headers: H,
       body: JSON.stringify({ chat_id: chat, text, ...extra }),
     });
+    return await r.json();
   } catch (e) {
     console.log("dm failed:", e.message);
+    return null;
   }
 }
+
+/* ---------- может ли бот писать человеку в личку ---------- */
+// true — не может (не разрешил или заблокировал), false — может, null — непонятно (сбой сети, лимит Telegram)
+const dmBlocked = (j) => {
+  if (!j) return null;
+  if (j.ok) return false;
+  return j.error_code === 403 || /chat not found/i.test(j.description || "") ? true : null;
+};
+// проверка без сообщения: Telegram лишь на пару секунд покажет «печатает…»
+async function probeDm(id) {
+  try {
+    const r = await fetch(tgUrl("sendChatAction"), { method: "POST", headers: H, body: JSON.stringify({ chat_id: id, action: "typing" }), signal: AbortSignal.timeout(3000) });
+    return dmBlocked(await r.json());
+  } catch (e) {
+    console.log("dm check failed:", e.message);
+    return null;
+  }
+}
+// запоминаем результат у человека (виден админу в таблице); если непонятно, оставляем прежний
+async function markDm(st, id, blocked) {
+  try {
+    const p = await st.get(personKey(id), { type: "json" });
+    if (blocked === null) return !!p?.dmOff;
+    if (p && !!p.dmOff !== blocked) await st.setJSON(personKey(id), { ...p, dmOff: blocked });
+  } catch (e) {
+    console.log("dm mark failed:", e.message);
+  }
+  return !!blocked;
+}
+const checkDm = async (st, id) => markDm(st, id, await probeDm(id));
+const botLink = () => `https://t.me/${(process.env.BOT_USERNAME || "Armaturchic_bot").replace(/^@/, "")}?start=notif`;
 
 async function loadIdeas(st) {
   try {
@@ -613,8 +646,12 @@ async function main(event) {
         console.log("person save failed:", e.message);
       }
     }
+    // подписан на уведомления: проверяем, дойдут ли они
+    const dmOff = p.notif === 1 ? await checkDm(st, user.id) : false;
     return out(200, {
       id: user.id,
+      dmOff,
+      botLink: botLink(),
       name,
       isAdmin: admin,
       appLink: process.env.APP_LINK || "",
@@ -733,7 +770,7 @@ async function main(event) {
     }
     list.sort((a, b) => String(a.name).localeCompare(String(b.name), "ru"));
     return out(200, {
-      people: list.map((p) => ({ id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, ts: p.seen || p.ts || 0 })),
+      people: list.map((p) => ({ id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
     });
   }
 
@@ -766,7 +803,12 @@ async function main(event) {
     if (![1, -1, 0].includes(v)) return out(400, { error: "Плохое значение" });
     const p = (await getPerson(st, user.id)) || { sg: 0 };
     await st.setJSON(personKey(user.id), { ...p, id: user.id, name: user.first_name || p.name || "", username: user.username || p.username || "", notif: v, ts: Date.now() });
-    return out(200, { notif: v });
+    return out(200, { notif: v, dmOff: v === 1 ? await checkDm(st, user.id) : false });
+  }
+
+  // повторная проверка после того, как человек разрешил боту писать
+  if (body.action === "dm_check") {
+    return out(200, { dmOff: await checkDm(st, user.id) });
   }
 
   if (body.action === "tiles_set") {
@@ -817,7 +859,7 @@ async function main(event) {
         const people = (await Promise.all(blobs.map((b) => st.get(b.key, { type: "json" }).catch(() => null)))).filter(Boolean);
         const to = people.filter((x) => x.notif === 1 && x.id !== user.id && (!sg || !x.sg || x.sg === sg));
         // не держим ответ админу дольше 4 с, даже если Telegram тормозит
-        await Promise.race([Promise.all(to.map((x) => dm(x.id, text, { parse_mode: "HTML" }))), new Promise((r) => setTimeout(r, 4000))]);
+        await Promise.race([Promise.all(to.map(async (x) => markDm(st, x.id, dmBlocked(await dm(x.id, text, { parse_mode: "HTML" }))))), new Promise((r) => setTimeout(r, 4000))]);
       } catch (e) {
         console.log("notify failed:", e.message);
       }

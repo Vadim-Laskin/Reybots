@@ -153,6 +153,13 @@ input[type=file]{display:none}
 #ok{display:none;background:var(--okbg);color:var(--green);border-radius:14px;padding:12px;margin-bottom:12px;font-size:14px}
 
 .nt-pref{display:block;width:100%;margin-top:14px;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-align:center;padding:8px}
+.dmw{background:var(--errbg);border:1px solid var(--red);border-radius:16px;padding:13px;margin:0 0 14px}
+.dmw[hidden]{display:none}
+.dmw:not([hidden]){animation:popIn .35s cubic-bezier(.2,.85,.25,1)}
+.dmw-t{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
+.dmw-t .i{flex:none;width:22px;height:22px;color:var(--red)}
+.dmw-t b{display:block;color:var(--red);margin-bottom:2px}
+.dmw button{width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:700;background:var(--red);color:#fff;cursor:pointer}
 .ntw{position:fixed;inset:0;z-index:90}
 .ntw[hidden]{display:none}
 .ntb{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .3s ease}
@@ -532,6 +539,11 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div class="hi" id="hi">Загрузка…</div>
 
   <div class="tstb" id="tstb" hidden><span class="i" data-i="alert"></span><div>Сейчас идёт тестирование обновления или исправления. Некоторые функции могут быть недоступны.</div></div>
+
+  <div class="dmw" id="dmw" hidden>
+    <div class="dmw-t"><span class="i" data-i="alert"></span><div><b>Уведомления не приходят</b><span>Ты включил уведомления об изменениях пар, но бот не может тебе написать. Разреши ему сообщения.</span></div></div>
+    <button id="dmw-go">Разрешить</button>
+  </div>
 
   <div class="now" id="now" hidden>
     <div class="now-h"><span class="i" data-i="clock"></span><span id="now-t"></span></div>
@@ -1535,7 +1547,8 @@ function renderUsers() {
   const body = $("#users-body");
   body.replaceChildren();
   const on = PEOPLE.filter((p) => p.notif === 1).length;
-  $("#users-sum").textContent = `Всего: ${PEOPLE.length} · уведомления включили: ${on}`;
+  const lost = PEOPLE.filter((p) => p.notif === 1 && p.dmOff).length;
+  $("#users-sum").textContent = `Всего: ${PEOPLE.length} · уведомления включили: ${on}` + (lost ? ` · не доходят: ${lost}` : "");
   const ago = (ts) => {
     if (!ts) return "—";
     const m = Math.floor((Date.now() - ts) / 60000);
@@ -1551,7 +1564,7 @@ function renderUsers() {
     const sm = el("small", null, (p.username ? "@" + p.username : "без username") + (INFO && p.id === INFO.id ? " · это ты" : ""));
     name.append(sm);
     const bd = /^\d{2}-\d{2}$/.test(p.bd || "") ? p.bd.slice(3) + "." + p.bd.slice(0, 2) : "—";
-    const nt = p.notif === 1 ? el("td", "y", "да") : p.notif === -1 ? el("td", "n", "нет") : el("td", "n", "—");
+    const nt = p.notif === 1 ? (p.dmOff ? el("td", "n", "⚠ не доходят") : el("td", "y", "да")) : p.notif === -1 ? el("td", "n", "нет") : el("td", "n", "—");
     tr.append(name, el("td", null, p.sg ? String(p.sg) : "—"), el("td", null, bd), nt, el("td", "n", ago(p.ts)));
     body.append(tr);
   });
@@ -3873,8 +3886,32 @@ function renderNt() {
     $("#home").append(pref);
   }
   pref.hidden = INFO.notif === 0;
-  pref.textContent = INFO.notif === 1 ? "Уведомления об изменениях пар включены · Отключить" : "Уведомления об изменениях пар выключены · Включить";
+  const off = INFO.notif === 1 && !!INFO.dmOff;
+  $("#dmw").hidden = !off;
+  pref.textContent = off ? "Уведомления включены, но не доходят · Отключить" : INFO.notif === 1 ? "Уведомления об изменениях пар включены · Отключить" : "Уведомления об изменениях пар выключены · Включить";
 }
+async function dmRecheck() {
+  const { dmOff } = await api("dm_check");
+  INFO.dmOff = dmOff;
+  renderNt();
+  if (!dmOff) note("#ok", "Готово, уведомления будут приходить", 3000);
+  return dmOff;
+}
+// сначала системный запрос Telegram; если его нет или он не помог, открываем бота, где нужно нажать «Старт»
+function allowDm() {
+  const openBot = () => {
+    if (tg?.initData) tg.openTelegramLink(INFO.botLink);
+    else location.href = INFO.botLink;
+  };
+  if (!tg?.initData || !tg.isVersionAtLeast?.("6.9")) return openBot();
+  tg.requestWriteAccess(async (granted) => {
+    if (!granted) return;
+    try { if (await dmRecheck()) openBot(); } catch (e) { fail(e); }
+  });
+}
+$("#dmw-go").onclick = allowDm;
+// вернулся из чата с ботом: проверяем ещё раз
+document.addEventListener("visibilitychange", () => { if (!document.hidden && INFO?.notif === 1 && INFO.dmOff) dmRecheck().catch(() => {}); });
 function ntShow(on) {
   const w = $("#nt");
   if (on) {
@@ -3890,7 +3927,7 @@ function ntShow(on) {
 document.body.append($("#nt"));
 $("#nt-bg").onclick = () => { ntSkip = true; renderNt(); };
 async function ntSet(v) {
-  try { await api("notif_set", { value: v }); INFO.notif = v; renderNt(); }
+  try { const j = await api("notif_set", { value: v }); INFO.notif = v; INFO.dmOff = !!j.dmOff; renderNt(); }
   catch (e) { fail(e); }
 }
 $("#nt-yes").onclick = () => ntSet(1);

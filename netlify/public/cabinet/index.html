@@ -485,6 +485,33 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 @keyframes ag-squint{50%{transform:scaleY(.7)}}
 @keyframes ag-look{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @keyframes ag-hiss{50%{transform:scaleY(1.15)}}
+/* ---------- настройка видимости плиток ---------- */
+.menu .item.off{display:none}
+#home{position:relative}
+#home>h1{padding-right:58px}
+#gear{position:absolute;top:0;right:0;z-index:2;width:46px;height:46px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;animation:popIn .35s ease backwards}
+#gear[hidden],#vis[hidden]{display:none}
+#gear .i{width:24px;height:24px;transition:transform .6s cubic-bezier(.22,1.35,.36,1)}
+#gear:active .i,#gear.on .i{transform:rotate(180deg)}
+#vis{position:fixed;inset:0;z-index:58;display:flex;align-items:flex-end;justify-content:center}
+.vis-bg{position:absolute;inset:0;background:rgba(0,0,0,.6);opacity:0;transition:opacity .3s ease}
+.vis-box{position:relative;width:100%;max-width:480px;max-height:85%;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:20px 16px calc(var(--bot) + 20px);transform:translateY(100%);transition:transform .4s cubic-bezier(.22,1.1,.36,1)}
+#vis.open .vis-bg{opacity:1}
+#vis.open .vis-box{transform:none}
+.vis-t{display:block;font-size:20px;padding-right:44px}
+.vis-box>.muted{margin:4px 44px 14px 0}
+.vis-row{display:flex;align-items:center;gap:12px;width:100%;margin-top:8px;padding:10px 12px;border-radius:18px;border:1px solid rgba(var(--c),.28);background:linear-gradient(135deg,rgba(var(--c),.18),rgba(var(--c),.03) 70%),var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+#vis.open .vis-row{animation:rise .35s ease backwards;animation-delay:calc(.08s + var(--n) * 40ms)}
+.vis-row:disabled{cursor:default;opacity:.65}
+.vis-ic{flex:none;width:40px;height:40px;border-radius:36%;display:flex;align-items:center;justify-content:center;background:rgba(var(--c),.2);color:rgb(var(--c))}
+.vis-ic .i{width:22px;height:22px}
+.vis-row b{flex:1;min-width:0;font-size:15px}
+.vis-sw{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--line);transition:background .25s}
+.vis-sw:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.22,1.5,.36,1)}
+.vis-row[aria-checked="true"] .vis-sw{background:rgb(var(--c))}
+.vis-row[aria-checked="true"] .vis-sw:after{transform:translateX(18px)}
+.vis-lock{flex:none;width:46px;display:flex;justify-content:center;color:var(--muted)}
+.vis-lock .i{width:20px;height:20px}
 @keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -500,6 +527,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 <div id="ok"></div>
 
 <div id="home" class="screen">
+  <button id="gear" hidden aria-label="Настройка видимости"><span class="i" data-i="gear"></span></button>
   <h1>Личный кабинет</h1>
   <div class="hi" id="hi">Загрузка…</div>
 
@@ -562,6 +590,16 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   </svg>
   <b>ТЫ НЕ УДАЛИШЬ!!!</b>
   <button id="angry-ok">Ладно, не буду…</button>
+</div>
+
+<div id="vis" hidden>
+  <div class="vis-bg" id="vis-bg"></div>
+  <div class="vis-box" role="dialog" aria-modal="true" aria-labelledby="vis-t">
+    <button class="x" id="vis-x" aria-label="Закрыть"><span class="i" data-i="close"></span></button>
+    <b class="vis-t" id="vis-t">Настройка видимости</b>
+    <div class="muted">Выбери, какие блоки показывать на главной. Настройка только твоя.</div>
+    <div id="vis-list"></div>
+  </div>
 </div>
 
 <div id="mine" class="screen" hidden>
@@ -1014,6 +1052,7 @@ const ICONS = {
   sticker: '<path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M8 13h.01"/><path d="M16 13h.01"/><path d="M10 16s.8 1 2 1c1.3 0 2-1 2-1"/>',
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   homework: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
@@ -1127,6 +1166,7 @@ function show(id) {
 }
 function back() {
   if (!$("#angry").hidden) { $("#angry").hidden = true; return; }
+  if (!$("#vis").hidden) return closeVis();
   if (window.ReyEgg?.back()) return;
   if (!$("#vchat").hidden) return vClose();
   if (!$("#aichat").hidden) return closeAi();
@@ -3699,6 +3739,80 @@ $("#lehi-user").onclick = async () => {
   }
 };
 
+/* ---------- настройка видимости: какие плитки показывать на главной ---------- */
+const VIS_FIXED = ["schedule", "apanel"]; // эти скрыть нельзя
+const VIS_KEY = "vis-hidden";
+// прошлый выбор из памяти телефона применяем сразу, чтобы скрытые плитки не мелькали до ответа сервера
+let HIDDEN = (() => { try { const v = JSON.parse(localStorage.getItem(VIS_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } })();
+const tileKey = (b) => b.id.slice(3);
+function applyVis() {
+  document.querySelectorAll("#home .menu .item").forEach((b) => b.classList.toggle("off", !VIS_FIXED.includes(tileKey(b)) && HIDDEN.includes(tileKey(b))));
+  try { localStorage.setItem(VIS_KEY, JSON.stringify(HIDDEN)); } catch {}
+  layoutMenu();
+}
+// сохраняем по очереди, чтобы быстрые нажатия не перетёрли друг друга
+let visSaved = [], visQueue = Promise.resolve(), visPending = 0;
+function visSave() {
+  const next = [...HIDDEN];
+  visPending++;
+  visQueue = visQueue.then(async () => {
+    try { await api("tiles_set", { hidden: next }); visSaved = next; visPending--; }
+    catch (e) {
+      // не сохранилось и новых изменений нет: возвращаем то, что лежит на сервере
+      if (!--visPending) { HIDDEN = [...visSaved]; applyVis(); renderVis(); }
+      fail(e);
+    }
+  });
+}
+function renderVis() {
+  // плитки, которых у этого человека нет вовсе (админские), в список не попадают
+  const tiles = [...document.querySelectorAll("#home .menu .item")].filter((b) => !b.hidden);
+  $("#vis-list").replaceChildren(...tiles.map((b, n) => {
+    const key = tileKey(b), fixed = VIS_FIXED.includes(key);
+    const row = el("button", "vis-row");
+    row.style.setProperty("--c", getComputedStyle(b).getPropertyValue("--c"));
+    row.style.setProperty("--n", n);
+    const ic = el("span", "vis-ic");
+    ic.append(ico(b.querySelector(".ic .i").dataset.i));
+    row.append(ic, el("b", null, b.querySelector("b").textContent));
+    if (fixed) {
+      row.disabled = true;
+      const l = el("span", "vis-lock");
+      l.title = "Скрыть нельзя";
+      l.append(ico("lock"));
+      row.append(l);
+    } else {
+      row.setAttribute("role", "switch");
+      row.setAttribute("aria-checked", String(!HIDDEN.includes(key)));
+      row.append(el("span", "vis-sw"));
+      row.onclick = () => {
+        HIDDEN = HIDDEN.includes(key) ? HIDDEN.filter((k) => k !== key) : [...HIDDEN, key];
+        row.setAttribute("aria-checked", String(!HIDDEN.includes(key)));
+        applyVis();
+        visSave();
+      };
+    }
+    return row;
+  }));
+}
+let visTimer = 0;
+function openVis() {
+  clearTimeout(visTimer);
+  renderVis();
+  $("#vis").hidden = false;
+  $("#gear").classList.add("on");
+  tg?.BackButton.show();
+  requestAnimationFrame(() => requestAnimationFrame(() => $("#vis").classList.add("open")));
+}
+function closeVis() {
+  $("#vis").classList.remove("open");
+  $("#gear").classList.remove("on");
+  if (curScreen() === "home") tg?.BackButton.hide();
+  visTimer = setTimeout(() => ($("#vis").hidden = true), 400);
+}
+$("#gear").onclick = openVis;
+$("#vis-x").onclick = $("#vis-bg").onclick = closeVis;
+
 /* ---------- запуск ---------- */
 tg?.BackButton.onClick(back);
 document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = back));
@@ -3713,7 +3827,7 @@ $("#go-apanel").onclick = () => { if (INFO?.isAdmin) { renderApanel(); show("apa
 
 // плитки меню: очерёдность появления, а последняя нечётная растягивается на всю ширину
 function layoutMenu() {
-  const shown = [...document.querySelectorAll("#home .menu .item")].filter((b) => !b.hidden);
+  const shown = [...document.querySelectorAll("#home .menu .item")].filter((b) => !b.hidden && !b.classList.contains("off"));
   document.querySelectorAll("#home .menu .item").forEach((b) => b.classList.remove("wide"));
   shown.forEach((b, n) => {
     b.style.setProperty("--n", n);
@@ -3721,7 +3835,7 @@ function layoutMenu() {
   });
   if (shown.length % 2) shown[shown.length - 1].classList.add("wide");
 }
-layoutMenu();
+applyVis();
 new MutationObserver(layoutMenu).observe($("#go-apanel"), { attributes: true, attributeFilter: ["hidden"] });
 document.addEventListener("pointerdown", (e) => {
   const tile = e.target.closest(".tiles .item");
@@ -3805,10 +3919,14 @@ api("info")
     if (j.blocked) return;
     INFO = j;
     updateHi();
+    HIDDEN = j.hidden || [];
+    visSaved = [...HIDDEN];
     $("#tstb").hidden = !j.testing;
     newsDot();
     $("#go-lehi").hidden = !j.isAdmin;
     $("#go-apanel").hidden = !j.isAdmin;
+    applyVis();
+    $("#gear").hidden = false;
     $("#cat").hidden = !j.ai;
     $("#ai-voice").hidden = !j.ai;
     if (j.aiName) $("#ai-name").firstChild.textContent = j.aiName;
@@ -3832,7 +3950,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { lo
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;
 // не трогаем экран, пока человек что-то вводит или смотрит диалог
-const userBusy = () => !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "game"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
+const userBusy = () => !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "game"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
 let liveAt = 0, liveBusy = false;
 async function liveRefresh(force) {
   if (document.hidden || liveBusy || !INFO) return;

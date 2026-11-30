@@ -5,8 +5,8 @@
   if (!window.ReyApp) return;
   var PFX = "rc:", QK = "rq", MAXV = 400000;
   var READ = { info: 1, list: 1, ideas: 1, people: 1, hw_list: 1, bd_list: 1, mat_list: 1, news_list: 1, news_get: 1, sch_over: 1, upd_list: 1, hw_img: 1 };
-  var QUEUEABLE = { idea_add: 1, bd_set: 1, bd_clear: 1, notif_set: 1 };
-  var GROUP = { bd_set: "bd", bd_clear: "bd", notif_set: "notif" }; // из группы остаётся только последнее изменение
+  var QUEUEABLE = { idea_add: 1, bd_set: 1, bd_clear: 1, notif_set: 1, tiles_set: 1 };
+  var GROUP = { bd_set: "bd", bd_clear: "bd", notif_set: "notif", tiles_set: "tiles" }; // из группы остаётся только последнее изменение
   var offline = !navigator.onLine, flushing = false, rawRef = null, bar = null, flashText = "", flashTimer = 0;
 
   var key = function (a, x) { return PFX + a + ":" + (x && Object.keys(x).length ? JSON.stringify(x) : ""); };
@@ -58,6 +58,7 @@
     }
     if (action === "bd_clear") { patch(ik, function (c) { c.bd = ""; }); return { ok: true, queued: true }; }
     if (action === "notif_set") { patch(ik, function (c) { c.notif = Number(extra.value); }); return { ok: true, queued: true }; }
+    if (action === "tiles_set") { patch(ik, function (c) { c.hidden = extra.hidden; }); return { ok: true, hidden: extra.hidden, queued: true }; }
     var info = cacheGet(ik) || {};
     var item = { id: "local-" + Date.now(), text: String(extra.text || "").trim().slice(0, 300), status: "review", author: info.name || "", mine: true, ts: Date.now(), comment: "", pending: true };
     patch(key("ideas"), function (c) { c.items = [item].concat(c.items || []); });

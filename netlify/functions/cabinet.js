@@ -285,6 +285,10 @@ const LEHI_MAX = 100;
 const loadLehi = async (st) =>
   (await st.get("lehi-names", { type: "json" })) || LEHI_NAMES.map((x, i) => ({ id: "base" + i, ...x }));
 
+// плитки главной, которые каждый может скрыть у себя («Расписание» и «Админ-панель» скрыть нельзя)
+const HIDEABLE = ["news", "bells", "mine", "ideas", "hw", "mat", "bd", "games", "lehi"];
+const cleanHidden = (list) => HIDEABLE.filter((k) => Array.isArray(list) && list.includes(k));
+
 // раздел «Информатика»: файлы по двум предметам, грузит только админ
 const MAT_SUBJ = {
   itpd: "Информационные технологии в профессиональной деятельности",
@@ -618,6 +622,7 @@ async function main(event) {
       testing: !!TM.on,
       news: Object.values(await loadNews(st)).reduce((m, n) => Math.max(m, n.ts || 0, n.upd || 0), 0),
       sg: p.sg || 0,
+      hidden: cleanHidden(p.hidden),
       bd: p.bd || "",
       notif: p.notif === 1 || p.notif === -1 ? p.notif : 0,
       ai: admin || AI_FOR_ALL,
@@ -762,6 +767,14 @@ async function main(event) {
     const p = (await getPerson(st, user.id)) || { sg: 0 };
     await st.setJSON(personKey(user.id), { ...p, id: user.id, name: user.first_name || p.name || "", username: user.username || p.username || "", notif: v, ts: Date.now() });
     return out(200, { notif: v });
+  }
+
+  if (body.action === "tiles_set") {
+    if (!Array.isArray(body.hidden)) return out(400, { error: "Плохое значение" });
+    const hidden = cleanHidden(body.hidden);
+    const p = (await getPerson(st, user.id)) || { sg: 0 };
+    await st.setJSON(personKey(user.id), { ...p, id: user.id, name: user.first_name || p.name || "", username: user.username || p.username || "", hidden, ts: Date.now() });
+    return out(200, { hidden });
   }
 
   /* ---------- отмена пар для блока «Идёт / следующая пара» ---------- */

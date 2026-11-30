@@ -668,7 +668,7 @@ async function main(event) {
     });
   }
 
-  /* ---------- Имена Лёхи: смотрят и удаляют все участники (кроме самого Лёхи), добавляет админ ---------- */
+  /* ---------- Имена Лёхи: смотрят и добавляют все участники, удаляют все, кроме самого Лёхи ---------- */
   // пока включено тестирование, админ здесь считается Лёхой: так можно проверить запрет и кота
   const asLehi = async () => (admin && !!TM.on) || (await lehi.isTarget(st, user));
   if (body.action === "lehi_names") {
@@ -677,7 +677,6 @@ async function main(event) {
   }
 
   if (body.action === "lehi_add") {
-    if (!admin) return out(403, { error: "Только для админа" });
     const name = String(body.name || "").trim().slice(0, 40);
     const when = String(body.when || "").trim().slice(0, 100);
     if (!name) return out(400, { error: "Напиши имя" });

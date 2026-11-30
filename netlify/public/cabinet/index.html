@@ -3627,8 +3627,7 @@ async function openLehi() {
     const { items, profile, locked, test } = await api("lehi_names");
     LEHI = profile;
     LEHI_LOCKED = locked;
-    btn.hidden = false;
-    form.hidden = !INFO.isAdmin;
+    btn.hidden = form.hidden = false;
     hint.textContent = "Профиль ещё не закреплён по ID. Пусть Лёха один раз откроет кабинет или напишет боту.";
     hint.hidden = !INFO.isAdmin || !!profile.id;
     $("#lehi-test").hidden = !test;

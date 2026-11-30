@@ -467,6 +467,24 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .lh-n:after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgb(var(--c));opacity:0;animation:t-ring 5s ease-out infinite;animation-delay:calc(2s + var(--n) * 400ms)}
 .lh>div:last-child{min-width:0}
 .lh .muted{margin:2px 0 0}
+.card.lh>.lh-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.lh .sq{flex:none;position:relative;z-index:1}
+.card.lh.lh-shard{position:fixed;z-index:60;margin:0!important;pointer-events:none;animation:none!important;background:linear-gradient(135deg,rgba(var(--c),.8),rgba(var(--c),.35)),var(--card)}
+.lh-shard:before,.lh-shard *,.lh-shard *:after{animation:none!important}
+#angry{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 16px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 40%,#8a1022,#17040a 75%);animation:fadeIn .2s ease,ag-flash 1.2s ease-in-out infinite}
+#angry[hidden]{display:none}
+#angry svg{width:min(96vw,58vh);animation:ag-zoom .55s cubic-bezier(.2,1.5,.35,1) backwards,ag-shake .35s linear .55s infinite}
+#angry b{font-size:clamp(22px,7.2vw,44px);line-height:1.1;text-shadow:0 0 18px #ff2a45;animation:ag-zoom .5s cubic-bezier(.2,1.6,.35,1) .35s backwards,t-beat .6s ease-in-out .9s infinite}
+#angry button{border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:12px 22px;background:rgba(255,255,255,.1);color:#fff;font:inherit;animation:fadeIn .4s ease 1.4s backwards}
+.ag-eye{transform-box:fill-box;transform-origin:center;animation:ag-squint 2.4s ease-in-out infinite}
+.ag-pup{animation:ag-look 2.4s ease-in-out infinite}
+.ag-mouth{transform-box:fill-box;transform-origin:50% 0;animation:ag-hiss .7s ease-in-out infinite}
+@keyframes ag-zoom{from{transform:scale(0) rotate(-25deg);opacity:0}}
+@keyframes ag-shake{25%{transform:translate(-4px,2px) rotate(-1.5deg)}75%{transform:translate(4px,-2px) rotate(1.5deg)}}
+@keyframes ag-flash{50%{filter:brightness(1.3)}}
+@keyframes ag-squint{50%{transform:scaleY(.7)}}
+@keyframes ag-look{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes ag-hiss{50%{transform:scaleY(1.15)}}
 @keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -516,9 +534,33 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 <div id="lehi" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <h1>Имена Лёхи</h1>
-  <button class="lh-user" id="lehi-user" hidden><span class="i" data-i="send"></span><b></b></button>
+  <button class="lh-user" id="lehi-user" hidden><span class="i" data-i="send"></span><b>Открыть личку</b></button>
   <div class="muted" id="lehi-note" hidden></div>
   <div id="lehi-list" style="margin-top:14px"></div>
+  <div class="card hw-form" id="lehi-form" hidden>
+    <div class="h3" style="margin-top:0">Новое имя</div>
+    <input type="text" id="lehi-name" maxlength="40" placeholder="Имя" autocomplete="off">
+    <input type="text" id="lehi-when" maxlength="100" placeholder="Когда (необязательно)" autocomplete="off" style="margin-top:8px">
+    <button class="btn" id="lehi-add" disabled><span class="i" data-i="plus"></span>Добавить</button>
+  </div>
+</div>
+
+<div id="angry" hidden role="alertdialog" aria-label="Ты не удалишь">
+  <svg viewBox="0 0 200 180" aria-hidden="true">
+    <path d="M30 85 L22 8 L82 45 Z M170 85 L178 8 L118 45 Z" fill="#26222e"/>
+    <path d="M37 62 L33 24 L66 45 Z M163 62 L167 24 L134 45 Z" fill="#7a1f33"/>
+    <ellipse cx="100" cy="105" rx="82" ry="70" fill="#2f2a39"/>
+    <g class="ag-eye"><ellipse cx="66" cy="94" rx="22" ry="17" fill="#ffd21f"/><ellipse class="ag-pup" cx="68" cy="96" rx="4" ry="14" fill="#120d12"/></g>
+    <g class="ag-eye"><ellipse cx="134" cy="94" rx="22" ry="17" fill="#ffd21f"/><ellipse class="ag-pup" cx="132" cy="96" rx="4" ry="14" fill="#120d12"/></g>
+    <path d="M34 60 L96 88 L94 66 Z M166 60 L104 88 L106 66 Z" fill="#2f2a39"/>
+    <path d="M38 66 L92 88 M162 66 L108 88" stroke="#0d0a10" stroke-width="8" stroke-linecap="round"/>
+    <path d="M92 116 h16 l-8 9 Z" fill="#ff6b85"/>
+    <g class="ag-mouth"><path d="M66 140 Q100 122 134 140 Q120 168 100 168 Q80 168 66 140 Z" fill="#5a0d18"/>
+    <path d="M74 137 l7 17 l8 -21 Z M126 137 l-7 17 l-8 -21 Z M86 165 l5 -12 l6 14 Z M114 165 l-5 -12 l-6 14 Z" fill="#fff"/></g>
+    <path d="M8 105 L56 117 M6 128 L55 128 M192 105 L144 117 M194 128 L145 128" stroke="#d9d4e3" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <b>ТЫ НЕ УДАЛИШЬ!!!</b>
+  <button id="angry-ok">Ладно, не буду…</button>
 </div>
 
 <div id="mine" class="screen" hidden>
@@ -1083,6 +1125,7 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 function back() {
+  if (!$("#angry").hidden) { $("#angry").hidden = true; return; }
   if (window.ReyEgg?.back()) return;
   if (!$("#vchat").hidden) return vClose();
   if (!$("#aichat").hidden) return closeAi();
@@ -3530,36 +3573,121 @@ $("#go-mat").onclick = openMat;
 
 /* ---------- Имена Лёхи (пока только админ; список отдаёт сервер) ---------- */
 let LEHI = null; // профиль: { id, username }
+let LEHI_LOCKED = false; // открыл сам Лёха: удалять ему нельзя
+function lehiCard(x, i) {
+  const c = el("div", "card lh");
+  c.dataset.id = x.id;
+  c.style.setProperty("--n", i);
+  c.style.setProperty("--side", i % 2 ? 1 : -1);
+  c.style.setProperty("--c", TILE_COLORS[i % TILE_COLORS.length]);
+  const t = el("div", "lh-t");
+  t.append(el("b", null, x.name));
+  if (x.when) t.append(el("div", "muted", x.when));
+  const del = el("button", "sq");
+  del.setAttribute("aria-label", "Удалить");
+  setIcon(del, "trash");
+  del.onclick = () => (LEHI_LOCKED ? angryCat() : ask(`Удалить «${x.name}»?`, () => lehiDelete(x.id, c, del)));
+  c.append(el("div", "lh-n", String(i + 1)), t, del);
+  return c;
+}
+function lehiEmpty() {
+  const box = $("#lehi-list");
+  if (!box.childElementCount) box.append(el("div", "muted", "Имён пока нет."));
+}
 async function openLehi() {
   if (!INFO?.isAdmin) return;
   show("lehi");
-  const box = $("#lehi-list"), btn = $("#lehi-user"), hint = $("#lehi-note");
-  btn.hidden = hint.hidden = true;
+  const box = $("#lehi-list"), btn = $("#lehi-user"), hint = $("#lehi-note"), form = $("#lehi-form");
+  btn.hidden = hint.hidden = form.hidden = true;
   box.replaceChildren(el("div", "muted", "Загрузка…"));
   try {
-    const { items, profile } = await api("lehi_names");
+    const { items, profile, locked } = await api("lehi_names");
     LEHI = profile;
-    btn.querySelector("b").textContent = profile.username ? "@" + profile.username : "Профиль Лёхи";
-    btn.hidden = false;
+    LEHI_LOCKED = locked;
+    btn.hidden = form.hidden = false;
     hint.textContent = "Профиль ещё не закреплён по ID. Пусть Лёха один раз откроет кабинет или напишет боту.";
     hint.hidden = !!profile.id;
-    box.replaceChildren(...items.map((x, i) => {
-      const c = el("div", "card lh");
-      c.style.setProperty("--c", TILE_COLORS[i % TILE_COLORS.length]);
-      c.style.setProperty("--n", i);
-      c.style.setProperty("--side", i % 2 ? 1 : -1);
-      const t = el("div");
-      t.append(el("b", null, x.name), el("div", "muted", x.when));
-      c.append(el("div", "lh-n", String(i + 1)), t);
-      return c;
-    }));
+    box.replaceChildren(...items.map(lehiCard));
+    lehiEmpty();
   } catch (e) { box.replaceChildren(); fail(e); }
 }
+async function lehiDelete(id, card, btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const j = await api("lehi_del", { id });
+    if (j.locked) { btn.disabled = false; return angryCat(); }
+    await shatter(card);
+    // оставшиеся карточки плавно подъезжают на освободившееся место
+    const rest = [...document.querySelectorAll("#lehi-list .lh")].filter((c) => c !== card);
+    const was = rest.map((c) => c.getBoundingClientRect().top);
+    card.remove();
+    rest.forEach((c, i) => {
+      c.querySelector(".lh-n").textContent = i + 1;
+      c.style.animation = "none";
+      const dy = was[i] - c.getBoundingClientRect().top;
+      if (dy) c.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.22,1.35,.36,1)" });
+    });
+    lehiEmpty();
+  } catch (e) { btn.disabled = false; fail(e); }
+}
+// 3D-удаление: карточка разлетается на осколки, которые кувыркаются в пространстве
+async function shatter(card) {
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches || !card.isConnected || !card.offsetParent) return;
+  const r = card.getBoundingClientRect(), COLS = 6, ROWS = 3, runs = [], shards = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const s = card.cloneNode(true);
+    s.classList.add("lh-shard");
+    Object.assign(s.style, {
+      left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px",
+      clipPath: `inset(${(y * 100) / ROWS}% ${100 - ((x + 1) * 100) / COLS}% ${100 - ((y + 1) * 100) / ROWS}% ${(x * 100) / COLS}%)`,
+      transformOrigin: `${((x + 0.5) * 100) / COLS}% ${((y + 0.5) * 100) / ROWS}%`,
+    });
+    document.body.append(s);
+    shards.push(s);
+    const dx = (x - (COLS - 1) / 2) * 38 + (Math.random() - 0.5) * 80;
+    const dy = (y - (ROWS - 1) / 2) * 60 + (Math.random() - 0.5) * 90;
+    const rx = (Math.random() - 0.5) * 720, ry = (Math.random() - 0.5) * 720;
+    runs.push(s.animate([
+      { transform: "perspective(700px) translate3d(0,0,0) rotateX(0deg) rotateY(0deg)", opacity: 1 },
+      { transform: `perspective(700px) translate3d(${dx}px,${dy}px,${80 + Math.random() * 220}px) rotateX(${rx / 2}deg) rotateY(${ry / 2}deg)`, opacity: 1, offset: 0.5 },
+      { transform: `perspective(700px) translate3d(${dx * 1.8}px,${dy + 260}px,-300px) rotateX(${rx}deg) rotateY(${ry}deg)`, opacity: 0 },
+    ], { duration: 1300, delay: x * 25, easing: "cubic-bezier(.25,.6,.4,1)", fill: "forwards" }).finished);
+  }
+  card.style.visibility = "hidden";
+  await Promise.race([Promise.allSettled(runs), new Promise((ok) => setTimeout(ok, 1800))]);
+  shards.forEach((s) => s.remove());
+}
+function angryCat() {
+  $("#angry").hidden = false;
+  try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {}
+  navigator.vibrate?.([200, 80, 200, 80, 400]);
+}
+$("#angry-ok").onclick = () => ($("#angry").hidden = true);
+$("#lehi-name").oninput = () => ($("#lehi-add").disabled = !$("#lehi-name").value.trim());
+$("#lehi-add").onclick = async () => {
+  const name = $("#lehi-name"), when = $("#lehi-when"), b = $("#lehi-add");
+  if (!name.value.trim()) return;
+  b.disabled = true;
+  try {
+    const { item } = await api("lehi_add", { name: name.value, when: when.value });
+    const box = $("#lehi-list");
+    if (!box.querySelector(".lh")) box.replaceChildren();
+    const c = lehiCard(item, box.childElementCount);
+    c.style.animation = "none";
+    box.append(c);
+    c.animate([
+      { transform: "perspective(700px) translateZ(260px) rotateX(-100deg)", opacity: 0 },
+      { transform: "perspective(700px) translateZ(0) rotateX(0deg)", opacity: 1 },
+    ], { duration: 700, easing: "cubic-bezier(.22,1.35,.36,1)" });
+    name.value = when.value = "";
+  } catch (e) { fail(e); }
+  b.disabled = !name.value.trim();
+};
 $("#lehi-user").onclick = async () => {
   // перед переходом ещё раз спрашиваем юзернейм: его могли сменить, пока страница открыта
   try { LEHI = (await api("lehi_names")).profile; } catch (e) { return fail(e); }
   if (LEHI.username) {
-    $("#lehi-user b").textContent = "@" + LEHI.username;
     const url = "https://t.me/" + LEHI.username;
     if (tg) tg.openTelegramLink(url);
     else location.href = url;

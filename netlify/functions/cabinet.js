@@ -269,7 +269,7 @@ const personKey = (id) => "person-" + id;
 const HW_MAX_FILES = 8;
 const HW_MAX_BYTES = 15 * 1024 * 1024;
 const HW_MAX_CHUNKS = 6;
-// раздел «Имена Лёхи»: список лежит на сервере, чтобы его не было в коде страницы
+// раздел «Имена Лёхи»: начальный список; после первого изменения он живёт в хранилище
 const LEHI_NAMES = [
   { name: "Лёха", when: "обычно" },
   { name: "Олег", when: "когда косячит" },
@@ -279,6 +279,11 @@ const LEHI_NAMES = [
   { name: "Глеб", when: "на фин. грамотности" },
   { name: "Антон-гондон", when: "когда косячит на фин. грамотности и истории" },
 ];
+
+const LEHI_MAX = 100;
+// ошибку чтения не глушим: иначе следующее сохранение затёрло бы список начальным
+const loadLehi = async (st) =>
+  (await st.get("lehi-names", { type: "json" })) || LEHI_NAMES.map((x, i) => ({ id: "base" + i, ...x }));
 
 // раздел «Информатика»: файлы по двум предметам, грузит только админ
 const MAT_SUBJ = {
@@ -624,7 +629,28 @@ async function main(event) {
   /* ---------- Имена Лёхи: пока только админ ---------- */
   if (body.action === "lehi_names") {
     if (!admin) return out(403, { error: "Только для админа" });
-    return out(200, { items: LEHI_NAMES, profile: await lehi.profile(st) });
+    await lehi.remember(st, user).catch((e) => console.log("lehi remember failed:", e.message));
+    return out(200, { items: await loadLehi(st), profile: await lehi.profile(st), locked: await lehi.isTarget(st, user) });
+  }
+
+  if (body.action === "lehi_add") {
+    if (!admin) return out(403, { error: "Только для админа" });
+    const name = String(body.name || "").trim().slice(0, 40);
+    const when = String(body.when || "").trim().slice(0, 100);
+    if (!name) return out(400, { error: "Напиши имя" });
+    const items = await loadLehi(st);
+    if (items.length >= LEHI_MAX) return out(400, { error: "Список заполнен" });
+    const item = { id: crypto.randomUUID(), name, when };
+    await st.setJSON("lehi-names", [...items, item]);
+    return out(200, { item });
+  }
+
+  if (body.action === "lehi_del") {
+    if (!admin) return out(403, { error: "Только для админа" });
+    if (await lehi.isTarget(st, user)) return out(200, { locked: true });
+    const items = await loadLehi(st);
+    await st.setJSON("lehi-names", items.filter((x) => x.id !== body.id));
+    return out(200, { ok: true });
   }
 
   // у Лёхи нет юзернейма: бот присылает админу ссылку на профиль по ID

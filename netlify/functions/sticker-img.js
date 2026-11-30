@@ -8,7 +8,7 @@ exports.handler = async (event) => {
   const buf = Buffer.from(await r.arrayBuffer());
   const ext = g.result.file_path.split(".").pop();
   const type =
-    ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "application/octet-stream";
+    ext === "webp" ? "image/webp" : ext === "webm" ? "video/webm" : ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "application/octet-stream";
   return {
     statusCode: 200,
     headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" },

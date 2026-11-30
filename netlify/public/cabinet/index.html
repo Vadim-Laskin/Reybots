@@ -304,6 +304,11 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .ai-dots span{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--muted);animation:ai-dot 1s infinite}
 .ai-dots span:nth-child(2){animation-delay:.15s}.ai-dots span:nth-child(3){animation-delay:.3s}
 @keyframes ai-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+/* стикеры Мурзика: без пузыря, выпрыгивают и слегка покачиваются */
+.ai-st{align-self:flex-start;flex:none;width:132px;height:132px;display:flex;align-items:center;justify-content:center;font-size:72px;line-height:1}
+.ai-st>*{max-width:100%;max-height:100%;animation:ai-st-in .5s cubic-bezier(.22,1.5,.36,1) backwards,ai-st-sway 3.2s ease-in-out .5s 2}
+@keyframes ai-st-in{from{opacity:0;transform:scale(.3) rotate(-14deg)}}
+@keyframes ai-st-sway{25%{transform:rotate(3deg)}75%{transform:rotate(-3deg)}}
 /* набор ответа: буквы проявляются из цвета акцента, за ними бежит светящийся курсор */
 .ai-m.typing{cursor:pointer}
 .ai-ch{animation:ai-ink .45s ease-out backwards}
@@ -2089,6 +2094,36 @@ function aiType(text) {
     requestAnimationFrame(frame);
   });
 }
+// стикер: сначала эмодзи, затем картинка или видео, когда загрузятся
+function aiSticker(s) {
+  const box = el("div", "ai-st"), list = $("#ai-msgs");
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", "Стикер " + s.emoji);
+  box.append(el("span", null, s.emoji));
+  const src = (id) => "/.netlify/functions/sticker-img?f=" + encodeURIComponent(id);
+  const picture = () => {
+    if (!s.img) return;
+    const img = new Image();
+    img.alt = s.emoji;
+    img.onload = () => box.replaceChildren(img);
+    img.src = src(s.img);
+  };
+  // на iPhone и iPad у видеостикеров был бы чёрный фон, поэтому там показываем картинку
+  const apple = /iP(hone|ad|od)/.test(navigator.userAgent);
+  if (s.video && !apple && document.createElement("video").canPlayType("video/webm")) {
+    fetch(src(s.video)).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then((blob) => {
+      const v = document.createElement("video");
+      v.muted = v.loop = v.autoplay = v.playsInline = true;
+      v.onloadeddata = () => { box.replaceChildren(v); v.play().catch(() => {}); };
+      v.onerror = picture;
+      v.src = URL.createObjectURL(new Blob([blob], { type: "video/webm" }));
+    }).catch(picture);
+  } else picture();
+  list.append(box);
+  list.scrollTop = 1e6;
+}
+// что запоминаем в истории диалога: стикеры метками, чтобы Мурзик помнил, что отправил
+const aiSaid = (r) => [...(r.stickers || []).map((s) => `[стикер: ${s.emoji}]`), r.reply].filter(Boolean).join(" ");
 function aiStart() {
   $("#ai-msgs").replaceChildren();
   $("#ai-form").hidden = false;
@@ -2179,9 +2214,13 @@ async function aiSend(text) {
   try {
     const r = await api("ai_chat", { messages: AIH.slice(-12) });
     wait.remove();
-    AIH.push({ role: "assistant", content: r.reply });
+    AIH.push({ role: "assistant", content: aiSaid(r) });
     if (typeof r.fatigue === "number") setTired(r.fatigue);
-    await aiType(r.reply);
+    if (r.stickers?.length) {
+      r.stickers.forEach(aiSticker);
+      if (r.reply) await new Promise((done) => setTimeout(done, 700)); // даём стикеру появиться, потом печатаем
+    }
+    if (r.reply) await aiType(r.reply);
     (r.actions || []).forEach(aiAction); // карточки подтверждения — после того, как ответ дописан
   } catch (e) {
     wait.remove();

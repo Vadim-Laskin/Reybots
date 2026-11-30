@@ -13,6 +13,7 @@ const nextBd = (bd, today) => {
   return Math.round((t - t0) / 864e5);
 };
 const { isAdmin, isMember, load, save } = require("../../lib/sounds");
+const murStickers = require("../../lib/stickers");
 const { sendUpdate } = require("../../lib/update");
 const { loadTest, saveTest, applyTestMode, realChat } = require("../../lib/testmode");
 const { sendDayTo } = require("../../lib/render");
@@ -1366,7 +1367,8 @@ async function main(event) {
       schedule: sch, homework, materials, ideas, birthdays,
     });
     try {
-      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : ""));
+      const catalog = body.voice ? [] : await murStickers.catalog(st);
+      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murStickers.note(catalog)));
       // ИИ ничего не меняет сам: он только предлагает действия, человек подтверждает кнопкой
       const actions = [];
       for (const c of r.calls) {
@@ -1381,13 +1383,15 @@ async function main(event) {
           if (Number.isInteger(day) && Number.isInteger(month) && month >= 1 && month <= 12 && day >= 1 && day <= maxDay) actions.push({ type: "bd", day, month });
         } else if (c.name === "clear_birthday") actions.push({ type: "bd_clear" });
       }
-      const reply = r.text || (actions.length ? "Подтверди действие кнопкой ниже." : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
+      // метки [стикер: …] превращаем в стикеры; в голосовом режиме их чистит voiceReply
+      const found = body.voice ? { stickers: [], text: r.text } : murStickers.extract(r.text, catalog);
+      const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
       const fat = Math.max(r.fatigue || 0, hits.length / AI_LIMIT);
       if (body.voice) {
         const v = voiceReply(reply);
         return out(200, { reply: v.text || reply, emotion: v.emotion, acts: v.acts, actions: actions.slice(0, 3), fatigue: fat });
       }
-      return out(200, { reply, actions: actions.slice(0, 3), fatigue: fat });
+      return out(200, { reply, stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
     } catch (e) {
       return out(e.status || 502, { fatigue: e.status === 429 ? 1 : undefined, error: e.message + (e.diag && admin ? " " + e.diag + ` [адрес сайта: ${event.headers?.host || "?"}]` : "") });
     }

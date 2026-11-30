@@ -1368,7 +1368,8 @@ async function main(event) {
     });
     try {
       const catalog = body.voice ? [] : await murStickers.catalog(st);
-      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murStickers.note(catalog)));
+      const recent = body.voice ? [] : await murStickers.loadRecent(st, user.id);
+      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murStickers.note(catalog, recent)));
       // ИИ ничего не меняет сам: он только предлагает действия, человек подтверждает кнопкой
       const actions = [];
       for (const c of r.calls) {
@@ -1384,7 +1385,8 @@ async function main(event) {
         } else if (c.name === "clear_birthday") actions.push({ type: "bd_clear" });
       }
       // метки [стикер: …] превращаем в стикеры; в голосовом режиме их чистит voiceReply
-      const found = body.voice ? { stickers: [], text: r.text } : murStickers.extract(r.text, catalog);
+      const found = body.voice ? { stickers: [], text: r.text } : murStickers.extract(r.text, catalog, recent);
+      await murStickers.saveRecent(st, user.id, recent, found.stickers);
       const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
       const fat = Math.max(r.fatigue || 0, hits.length / AI_LIMIT);
       if (body.voice) {

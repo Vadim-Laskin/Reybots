@@ -238,6 +238,11 @@ exports.handler = async (event) => {
   const msg = upd.message;
   if (!msg) return ok;
   await applyTestMode(st);
+  try {
+    await require("../../lib/lehi").remember(st, msg.from);
+  } catch (e) {
+    console.log("lehi remember failed:", e.message);
+  }
 
   try {
     if (msg.chat.type === "private") await privateChat(st, msg);

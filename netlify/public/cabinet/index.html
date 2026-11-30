@@ -455,6 +455,19 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .item:active,.btn:active,.card:active,.chips button:active{transform:scale(.97)}
 .dmd>div{animation:fadeIn .25s ease}
 .ai-msgs>*{animation:rise .25s ease}
+/* ---------- Имена Лёхи: карточки вылетают по очереди, с разных сторон ---------- */
+#lehi h1{background:linear-gradient(90deg,var(--text) 35%,rgb(255,140,70),rgb(236,90,180),var(--text) 65%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:lh-flow 5s linear infinite}
+.lh-user{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:12px;padding:14px;border:0;border-radius:16px;font:inherit;color:#fff;cursor:pointer;background:linear-gradient(90deg,#8b7bff,#ec5ab4,#ff8c46,#8b7bff);background-size:300% 100%;animation:popIn .4s ease backwards,lh-flow 6s linear infinite}
+.lh-user[hidden]{display:none}
+.lh-user .i{width:20px;height:20px;animation:t-fly 4s ease-in-out infinite}
+.lh-user:active{transform:scale(.97)}
+.card.lh{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;cursor:default;border:1px solid rgba(var(--c),.3);background:linear-gradient(135deg,rgba(var(--c),.2),rgba(var(--c),.03) 70%),var(--card);animation:t-in .6s cubic-bezier(.22,1.35,.36,1) backwards;animation-delay:calc(var(--n) * 110ms)}
+.card.lh:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.14) 50%,transparent 62%);transform:translateX(-110%);animation:t-shine 6s ease-in-out infinite;animation-delay:calc(1.2s + var(--n) * 180ms);pointer-events:none}
+.lh-n{position:relative;flex:none;width:42px;height:42px;border-radius:36%;display:flex;align-items:center;justify-content:center;font-weight:700;background:rgba(var(--c),.22);color:rgb(var(--c));animation:t-pop .6s cubic-bezier(.22,1.6,.36,1) backwards,t-bounce 5s ease-in-out infinite;animation-delay:calc(.2s + var(--n) * 110ms),calc(2s + var(--n) * 400ms)}
+.lh-n:after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgb(var(--c));opacity:0;animation:t-ring 5s ease-out infinite;animation-delay:calc(2s + var(--n) * 400ms)}
+.lh>div:last-child{min-width:0}
+.lh .muted{margin:2px 0 0}
+@keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -503,6 +516,8 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 <div id="lehi" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <h1>Имена Лёхи</h1>
+  <button class="lh-user" id="lehi-user" hidden><span class="i" data-i="send"></span><b></b></button>
+  <div class="muted" id="lehi-note" hidden></div>
   <div id="lehi-list" style="margin-top:14px"></div>
 </div>
 
@@ -3514,20 +3529,45 @@ async function openMat() {
 $("#go-mat").onclick = openMat;
 
 /* ---------- Имена Лёхи (пока только админ; список отдаёт сервер) ---------- */
+let LEHI = null; // профиль: { id, username }
 async function openLehi() {
   if (!INFO?.isAdmin) return;
   show("lehi");
-  const box = $("#lehi-list");
-  if (!box.childElementCount) box.append(el("div", "muted", "Загрузка…"));
+  const box = $("#lehi-list"), btn = $("#lehi-user"), hint = $("#lehi-note");
+  btn.hidden = hint.hidden = true;
+  box.replaceChildren(el("div", "muted", "Загрузка…"));
   try {
-    const { items } = await api("lehi_names");
+    const { items, profile } = await api("lehi_names");
+    LEHI = profile;
+    btn.querySelector("b").textContent = profile.username ? "@" + profile.username : "Профиль Лёхи";
+    btn.hidden = false;
+    hint.textContent = "Профиль ещё не закреплён по ID. Пусть Лёха один раз откроет кабинет или напишет боту.";
+    hint.hidden = !!profile.id;
     box.replaceChildren(...items.map((x, i) => {
-      const c = el("div", "card");
-      c.append(el("b", null, `${i + 1}. ${x.name}`), el("div", "muted", x.when));
+      const c = el("div", "card lh");
+      c.style.setProperty("--c", TILE_COLORS[i % TILE_COLORS.length]);
+      c.style.setProperty("--n", i);
+      c.style.setProperty("--side", i % 2 ? 1 : -1);
+      const t = el("div");
+      t.append(el("b", null, x.name), el("div", "muted", x.when));
+      c.append(el("div", "lh-n", String(i + 1)), t);
       return c;
     }));
   } catch (e) { box.replaceChildren(); fail(e); }
 }
+$("#lehi-user").onclick = async () => {
+  // перед переходом ещё раз спрашиваем юзернейм: его могли сменить, пока страница открыта
+  try { LEHI = (await api("lehi_names")).profile; } catch (e) { return fail(e); }
+  if (LEHI.username) {
+    $("#lehi-user b").textContent = "@" + LEHI.username;
+    const url = "https://t.me/" + LEHI.username;
+    if (tg) tg.openTelegramLink(url);
+    else location.href = url;
+  } else {
+    try { await api("lehi_send"); note("#ok", "Юзернейма нет: отправил ссылку на профиль в чат с ботом", 4000); }
+    catch (e) { fail(e); }
+  }
+};
 
 /* ---------- запуск ---------- */
 tg?.BackButton.onClick(back);

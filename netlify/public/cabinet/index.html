@@ -288,6 +288,16 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .ai-m pre{margin:0 0 7px;background:rgba(127,127,127,.18);border-radius:10px;padding:9px 11px;overflow-x:auto;white-space:pre}
 .ai-m pre code{background:none;padding:0}
 .ai-m a{color:var(--accent);text-decoration:underline}
+/* таблицы: широкие прокручиваются вбок, а пузырь с таблицей занимает всю ширину */
+.ai-m:has(.ai-table){max-width:100%}
+.ai-table{overflow-x:auto;margin:0 0 7px;border:1px solid rgba(127,127,127,.35);border-radius:10px}
+.ai-m .ai-table:last-child{margin-bottom:0}
+.ai-table table{width:100%;border-collapse:collapse;font-size:13.5px}
+.ai-table th,.ai-table td{min-width:76px;padding:7px 9px;text-align:left;vertical-align:top;border:solid rgba(127,127,127,.28);border-width:0 1px 1px 0}
+.ai-table th{background:rgba(127,127,127,.18);font-weight:700}
+.ai-table tr>:last-child{border-right:0}
+.ai-table tbody tr:last-child>td{border-bottom:0}
+.ai-table tbody tr:nth-child(even){background:rgba(127,127,127,.07)}
 .ai-m.bot{align-self:flex-start;background:var(--card);border-bottom-left-radius:5px}
 .ai-m.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
 .ai-m.err{align-self:flex-start;background:var(--errbg);color:var(--red)}
@@ -1942,6 +1952,37 @@ function mdInline(text, parent) {
   }
   if (last < text.length) parent.append(text.slice(last));
 }
+/* таблицы: строка заголовков, под ней разделитель |---|---|, дальше строки; черта внутри `кода` или после \ ячейку не делит */
+function mdCells(line) {
+  const cells = (line.trim().match(/(?:\\\||`[^`]*`|[^|])*\|?/g) || []).filter(Boolean)
+    .map((c) => c.replace(/(?<!\\)\|$/, "").replace(/\\\|/g, "|").trim());
+  if (line.trim().startsWith("|")) cells.shift();
+  return cells;
+}
+const mdIsSep = (line) => line.includes("|") && mdCells(line).every((c) => /^:?-+:?$/.test(c));
+function mdTable(lines) {
+  const wrap = document.createElement("div"), table = document.createElement("table");
+  wrap.className = "ai-table";
+  const head = mdCells(lines[0]);
+  const align = mdCells(lines[1]).map((c) => (c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : ""));
+  const row = (to, cells, tag) => {
+    const tr = document.createElement("tr");
+    head.forEach((_, k) => {
+      const c = document.createElement(tag);
+      if (align[k]) c.style.textAlign = align[k];
+      mdInline((cells[k] || "").replace(/<br\s*\/?>/gi, " "), c);
+      tr.append(c);
+    });
+    to.append(tr);
+  };
+  const thead = document.createElement("thead"), tbody = document.createElement("tbody");
+  row(thead, head, "th");
+  lines.slice(2).forEach((l) => row(tbody, mdCells(l), "td"));
+  table.append(thead);
+  if (lines.length > 2) table.append(tbody);
+  wrap.append(table);
+  return wrap;
+}
 function mdRender(text) {
   const box = document.createDocumentFragment();
   text.split(/```/).forEach((chunk, idx) => {
@@ -1954,10 +1995,20 @@ function mdRender(text) {
     }
     let list = null, para = null;
     const flush = () => { list = null; para = null; };
-    chunk.split("\n").forEach((raw) => {
-      const line = raw.trimEnd();
+    const lines = chunk.split("\n");
+    for (let n = 0; n < lines.length; n++) {
+      const line = lines[n].trimEnd();
+      const next = lines[n + 1] || "";
+      if (line.includes("|") && mdIsSep(next) && mdCells(line).length === mdCells(next).length) {
+        let end = n + 2;
+        while (end < lines.length && lines[end].trim() && lines[end].includes("|")) end++;
+        flush();
+        box.append(mdTable(lines.slice(n, end)));
+        n = end - 1;
+        continue;
+      }
       const li = /^\s*(?:[-•*]|(\d+)[.)])\s+(.*)$/.exec(line);
-      if (!line.trim()) return flush();
+      if (!line.trim()) { flush(); continue; }
       if (li) {
         const kind = li[1] ? "ol" : "ul";
         if (!list || list.tagName.toLowerCase() !== kind) { list = document.createElement(kind); box.append(list); }
@@ -1965,14 +2016,14 @@ function mdRender(text) {
         const item = document.createElement("li");
         mdInline(li[2], item);
         list.append(item);
-        return;
+        continue;
       }
       list = null;
       const head = /^#{1,3}\s+(.*)$/.exec(line);
-      if (head) { para = null; const p = document.createElement("p"), b = document.createElement("b"); mdInline(head[1], b); p.append(b); box.append(p); return; }
+      if (head) { para = null; const p = document.createElement("p"), b = document.createElement("b"); mdInline(head[1], b); p.append(b); box.append(p); continue; }
       if (!para) { para = document.createElement("p"); box.append(para); } else para.append(document.createElement("br"));
       mdInline(line, para);
-    });
+    }
   });
   return box;
 }

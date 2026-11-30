@@ -627,10 +627,12 @@ async function main(event) {
   }
 
   /* ---------- Имена Лёхи: пока только админ ---------- */
+  // пока включено тестирование, админ здесь считается Лёхой: так можно проверить запрет и кота
+  const asLehi = async () => (admin && !!TM.on) || (await lehi.isTarget(st, user));
   if (body.action === "lehi_names") {
     if (!admin) return out(403, { error: "Только для админа" });
     await lehi.remember(st, user).catch((e) => console.log("lehi remember failed:", e.message));
-    return out(200, { items: await loadLehi(st), profile: await lehi.profile(st), locked: await lehi.isTarget(st, user) });
+    return out(200, { items: await loadLehi(st), profile: await lehi.profile(st), locked: await asLehi(), test: admin && !!TM.on });
   }
 
   if (body.action === "lehi_add") {
@@ -647,7 +649,7 @@ async function main(event) {
 
   if (body.action === "lehi_del") {
     if (!admin) return out(403, { error: "Только для админа" });
-    if (await lehi.isTarget(st, user)) return out(200, { locked: true });
+    if (await asLehi()) return out(200, { locked: true });
     const items = await loadLehi(st);
     await st.setJSON("lehi-names", items.filter((x) => x.id !== body.id));
     return out(200, { ok: true });

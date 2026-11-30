@@ -14,6 +14,7 @@ const nextBd = (bd, today) => {
 };
 const { isAdmin, isMember, load, save } = require("../../lib/sounds");
 const murStickers = require("../../lib/stickers");
+const murMood = require("../../lib/mood");
 const { sendUpdate } = require("../../lib/update");
 const { loadTest, saveTest, applyTestMode, realChat } = require("../../lib/testmode");
 const { sendDayTo } = require("../../lib/render");
@@ -41,10 +42,10 @@ function voiceReply(raw) {
   let t = String(raw || "").trim(), emo = "calm";
   const acts = [];
   t = t.replace(/\[([^\]\n]{2,30})\]/g, (m, tag) => {
-    const k = tag.toLowerCase().replace(/ё/g, "е").replace(/^действие:\s*/, "").trim();
+    const k = tag.toLowerCase().replace(/ё/g, "е").replace(/^(действие|настроение):\s*/, "").trim();
     const kk = Object.keys(FACE_ACTS).find((x) => x.replace(/ё/g, "е") === k);
     if (kk) { if (!acts.includes(FACE_ACTS[kk])) acts.push(FACE_ACTS[kk]); return " "; }
-    const e = EMO[tag.toLowerCase()];
+    const e = EMO[tag.toLowerCase().replace(/^настроение:\s*/, "")];
     if (e) { emo = e; return " "; }
     return " ";
   });
@@ -1369,7 +1370,7 @@ async function main(event) {
     try {
       const catalog = body.voice ? [] : await murStickers.catalog(st);
       const recent = body.voice ? [] : await murStickers.loadRecent(st, user.id);
-      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murStickers.note(catalog, recent)));
+      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murMood.NOTE + murStickers.note(catalog, recent)));
       // ИИ ничего не меняет сам: он только предлагает действия, человек подтверждает кнопкой
       const actions = [];
       for (const c of r.calls) {
@@ -1385,7 +1386,10 @@ async function main(event) {
         } else if (c.name === "clear_birthday") actions.push({ type: "bd_clear" });
       }
       // метки [стикер: …] превращаем в стикеры; в голосовом режиме их чистит voiceReply
-      const found = body.voice ? { stickers: [], text: r.text } : murStickers.extract(r.text, catalog, recent);
+      const feel = body.voice ? { text: r.text } : murMood.extract(r.text);
+      const found = body.voice ? { stickers: [], text: r.text } : murStickers.extract(feel.text, catalog, recent);
+      // в ответе была только метка настроения: показываем мордочку
+      if (!body.voice && feel.tagged && !found.text && !found.stickers.length && !actions.length) found.text = murMood.FACE[feel.mood];
       await murStickers.saveRecent(st, user.id, recent, found.stickers);
       const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
       const fat = Math.max(r.fatigue || 0, hits.length / AI_LIMIT);
@@ -1393,7 +1397,7 @@ async function main(event) {
         const v = voiceReply(reply);
         return out(200, { reply: v.text || reply, emotion: v.emotion, acts: v.acts, actions: actions.slice(0, 3), fatigue: fat });
       }
-      return out(200, { reply, stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
+      return out(200, { reply, mood: feel.mood, stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
     } catch (e) {
       return out(e.status || 502, { fatigue: e.status === 429 ? 1 : undefined, error: e.message + (e.diag && admin ? " " + e.diag + ` [адрес сайта: ${event.headers?.host || "?"}]` : "") });
     }

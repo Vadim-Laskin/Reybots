@@ -304,6 +304,41 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .ai-dots span{display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:var(--muted);animation:ai-dot 1s infinite}
 .ai-dots span:nth-child(2){animation-delay:.15s}.ai-dots span:nth-child(3){animation-delay:.3s}
 @keyframes ai-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+/* настроение Мурзика: свой цвет, фон, движение окна и летающие значки */
+.ai-box{position:relative;transition:box-shadow .5s}
+.ai-box[data-mood]{box-shadow:0 -4px 34px rgba(var(--m),.55),inset 0 0 0 2px rgba(var(--m),.5)}
+.ai-box[data-mood] .ai-head{background:linear-gradient(90deg,rgba(var(--m),.28),transparent 75%),var(--card)}
+.ai-box[data-mood] .ai-msgs{background:radial-gradient(120% 70% at 50% 100%,rgba(var(--m),.22),transparent 70%)}
+.ai-box[data-mood] .ai-m.bot{box-shadow:inset 3px 0 0 var(--accent)}
+.ai-box[data-mood=happy]{--m:245,166,35;--accent:#e08a00}
+.ai-box[data-mood=sad]{--m:76,141,235;--accent:#3f7fd9}
+.ai-box[data-mood=angry]{--m:240,60,60;--accent:#e23b3b}
+.ai-box[data-mood=surprised]{--m:24,190,200;--accent:#0f9fb0}
+.ai-box[data-mood=love]{--m:240,80,160;--accent:#e0468f}
+.ai-box[data-mood=think]{--m:150,110,240;--accent:#8a63e8}
+.ai-box[data-mood=sleepy]{--m:110,120,190;--accent:#6b74b8}
+.ai-box.react[data-mood=happy]{animation:md-hop .7s ease}
+.ai-box.react[data-mood=angry]{animation:md-shake .6s linear}
+.ai-box.react[data-mood=surprised]{animation:md-pop .5s cubic-bezier(.3,1.7,.5,1)}
+.ai-box.react[data-mood=sad]{animation:md-droop 1.4s ease}
+.ai-box.react[data-mood=love]{animation:md-beat .9s ease}
+.ai-box.react[data-mood=think]{animation:md-sway 1.4s ease-in-out}
+.ai-box.react[data-mood=sleepy]{animation:md-breathe 2.4s ease-in-out}
+@keyframes md-hop{30%{transform:translateY(-14px)}55%{transform:none}75%{transform:translateY(-6px)}}
+@keyframes md-shake{10%,50%,90%{transform:translateX(-7px) rotate(-.6deg)}30%,70%{transform:translateX(7px) rotate(.6deg)}}
+@keyframes md-pop{40%{transform:scale(1.035)}}
+@keyframes md-droop{40%,60%{transform:translateY(12px)}}
+@keyframes md-beat{20%,60%{transform:scale(1.025)}40%{transform:none}}
+@keyframes md-sway{30%{transform:rotate(-.9deg)}70%{transform:rotate(.9deg)}}
+@keyframes md-breathe{50%{transform:scale(.975);filter:brightness(.8)}}
+.ai-fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.ai-fx i{position:absolute;bottom:-30px;left:var(--x);font-style:normal;font-size:var(--s);opacity:0;animation:md-rise var(--t) var(--d) ease-in 2}
+.ai-box[data-mood=sad] .ai-fx i{bottom:auto;top:-30px;animation-name:md-fall}
+.ai-box[data-mood=angry] .ai-fx i,.ai-box[data-mood=surprised] .ai-fx i{bottom:auto;top:var(--y);animation-name:md-burst}
+@keyframes md-rise{15%{opacity:.85}to{transform:translateY(-70vh) rotate(25deg);opacity:0}}
+@keyframes md-fall{15%{opacity:.8}to{transform:translateY(75vh);opacity:0}}
+@keyframes md-burst{0%{transform:scale(.2)}35%{opacity:.9;transform:scale(1.25)}100%{transform:scale(.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ai-fx{display:none}}
 /* стикеры Мурзика: без пузыря, выпрыгивают и слегка покачиваются */
 .ai-st{align-self:flex-start;flex:none;width:132px;height:132px;display:flex;align-items:center;justify-content:center;font-size:72px;line-height:1}
 .ai-st>*{max-width:100%;max-height:100%;animation:ai-st-in .5s cubic-bezier(.22,1.5,.36,1) backwards,ai-st-sway 3.2s ease-in-out .5s 2}
@@ -2094,6 +2129,33 @@ function aiType(text) {
     requestAnimationFrame(frame);
   });
 }
+// настроение: оформление держится до следующего ответа, значки пролетают и исчезают
+const AI_MOODS = {
+  happy: ["радуется", "✨"], sad: ["грустит", "💧"], angry: ["злится", "💢"], surprised: ["удивлён", "❗"],
+  love: ["влюблён", "💗"], think: ["думает", "💭"], sleepy: ["хочет спать", "💤"],
+};
+let moodTimer = 0;
+function aiMood(mood) {
+  const box = $("#aichat .ai-box"), status = $("#ai-name small"), m = AI_MOODS[mood];
+  status.dataset.calm ||= status.textContent;
+  status.textContent = m ? "ИИ-кот · " + m[0] : status.dataset.calm;
+  clearTimeout(moodTimer);
+  box.querySelector(".ai-fx")?.remove();
+  box.classList.remove("react");
+  if (!m) return delete box.dataset.mood;
+  box.dataset.mood = mood;
+  void box.offsetWidth; // чтобы движение проигралось и при повторе того же настроения
+  box.classList.add("react");
+  const fx = el("div", "ai-fx");
+  fx.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 14; i++) {
+    const p = el("i", "", m[1]);
+    p.style.cssText = `--x:${(i * 37 + 5) % 92}%;--y:${18 + ((i * 23) % 60)}%;--s:${14 + ((i * 7) % 14)}px;--t:${(1.6 + (i % 5) * 0.3).toFixed(1)}s;--d:${(i * 0.13).toFixed(2)}s`;
+    fx.append(p);
+  }
+  box.append(fx);
+  moodTimer = setTimeout(() => fx.remove(), 9000);
+}
 // стикер: сначала эмодзи, затем картинка или видео, когда загрузятся
 function aiSticker(s) {
   const box = el("div", "ai-st"), list = $("#ai-msgs");
@@ -2123,8 +2185,10 @@ function aiSticker(s) {
   list.scrollTop = 1e6;
 }
 // что запоминаем в истории диалога: стикеры метками, чтобы Мурзик помнил, что отправил
-const aiSaid = (r) => [...(r.stickers || []).map((s) => `[стикер: ${s.emoji}]`), r.reply].filter(Boolean).join(" ");
+const AI_MOOD_RU = { happy: "радость", sad: "грусть", surprised: "удивление", angry: "злость", think: "мысль", love: "любовь", sleepy: "сон", calm: "спокойно" };
+const aiSaid = (r) => [AI_MOOD_RU[r.mood] && `[настроение: ${AI_MOOD_RU[r.mood]}]`, ...(r.stickers || []).map((s) => `[стикер: ${s.emoji}]`), r.reply].filter(Boolean).join(" ");
 function aiStart() {
+  aiMood("calm");
   $("#ai-msgs").replaceChildren();
   $("#ai-form").hidden = false;
   $("#ai-sug").hidden = false;
@@ -2216,6 +2280,7 @@ async function aiSend(text) {
     wait.remove();
     AIH.push({ role: "assistant", content: aiSaid(r) });
     if (typeof r.fatigue === "number") setTired(r.fatigue);
+    aiMood(r.mood);
     if (r.stickers?.length) {
       r.stickers.forEach(aiSticker);
       if (r.reply) await new Promise((done) => setTimeout(done, 700)); // даём стикеру появиться, потом печатаем

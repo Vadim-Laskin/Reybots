@@ -1484,10 +1484,12 @@ async function main(event) {
       const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murMood.NOTE + murStickers.note(catalog, recent)));
       // ИИ ничего не меняет сам: он только предлагает действия, человек подтверждает кнопкой
       const actions = [];
+      let skipped = false; // идея без просьбы человека
       for (const c of r.calls) {
         const a = c.args || {};
         if (c.name === "set_subgroup" && [0, 1, 2].includes(Number(a.subgroup))) actions.push({ type: "sg", sg: Number(a.subgroup) });
         else if (c.name === "send_idea") {
+          if (!ai.wantsIdea(messages)) { skipped = true; continue; }
           const text = String(a.text || "").replace(/\s+/g, " ").trim();
           if (text.length >= 5 && text.length <= 300) actions.push({ type: "idea", text });
         } else if (c.name === "set_birthday") {
@@ -1504,7 +1506,7 @@ async function main(event) {
       // в ответе была только метка настроения: показываем мордочку
       if (!body.voice && feel.tagged && !found.text && !found.stickers.length && !actions.length) found.text = murMood.FACE[feel.mood];
       await murStickers.saveRecent(st, user.id, recent, found.stickers);
-      const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
+      const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : skipped ? "Мяу? Если хочешь предложить улучшение, напиши «идея: …»." : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
       const fat = Math.max(r.fatigue || 0, hits.length / AI_LIMIT);
       if (body.voice) {
         const v = voiceReply(reply);

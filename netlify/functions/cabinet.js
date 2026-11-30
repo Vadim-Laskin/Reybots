@@ -668,11 +668,10 @@ async function main(event) {
     });
   }
 
-  /* ---------- Имена Лёхи: пока только админ ---------- */
+  /* ---------- Имена Лёхи: смотрят и удаляют все участники (кроме самого Лёхи), добавляет админ ---------- */
   // пока включено тестирование, админ здесь считается Лёхой: так можно проверить запрет и кота
   const asLehi = async () => (admin && !!TM.on) || (await lehi.isTarget(st, user));
   if (body.action === "lehi_names") {
-    if (!admin) return out(403, { error: "Только для админа" });
     await lehi.remember(st, user).catch((e) => console.log("lehi remember failed:", e.message));
     return out(200, { items: await loadLehi(st), profile: await lehi.profile(st), locked: await asLehi(), test: admin && !!TM.on });
   }
@@ -690,16 +689,14 @@ async function main(event) {
   }
 
   if (body.action === "lehi_del") {
-    if (!admin) return out(403, { error: "Только для админа" });
     if (await asLehi()) return out(200, { locked: true });
     const items = await loadLehi(st);
     await st.setJSON("lehi-names", items.filter((x) => x.id !== body.id));
     return out(200, { ok: true });
   }
 
-  // у Лёхи нет юзернейма: бот присылает админу ссылку на профиль по ID
+  // у Лёхи нет юзернейма: бот присылает нажавшему ссылку на профиль по ID
   if (body.action === "lehi_send") {
-    if (!admin) return out(403, { error: "Только для админа" });
     const p = await lehi.profile(st);
     if (!p.id) return out(400, { error: "Профиль ещё не закреплён" });
     const r = await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/sendMessage`, {

@@ -524,6 +524,42 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .vis-row[aria-checked="true"] .vis-sw:after{transform:translateX(18px)}
 .vis-lock{flex:none;width:46px;display:flex;justify-content:center;color:var(--muted)}
 .vis-lock .i{width:20px;height:20px}
+/* ---------- день рождения: торт, кот с анкетой, отправка ---------- */
+.bdh{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:14px;padding:18px 16px;border-radius:22px;border:1px solid rgba(236,90,180,.35);background:linear-gradient(150deg,rgba(236,90,180,.2),rgba(139,123,255,.08) 70%),var(--card);animation:rise .4s ease backwards}
+.bdh svg{width:130px;animation:t-bounce 4s ease-in-out infinite}
+.bdh-fl path{transform-box:fill-box;transform-origin:50% 100%;animation:bd-flame .7s ease-in-out infinite alternate}
+.bdh-fl path:nth-child(2){animation-delay:-.3s}.bdh-fl path:nth-child(3){animation-delay:-.5s}
+.bdh-cur{font-weight:700;text-align:center}
+.bdh-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;border:0;border-radius:16px;font:inherit;color:#fff;cursor:pointer;background:linear-gradient(90deg,#8b7bff,#ec5ab4,#ff8c46,#8b7bff);background-size:300% 100%;animation:lh-flow 6s linear infinite}
+.bdh-add:active{transform:scale(.97)}
+#bd-list>.card{animation:rise .4s ease backwards}
+#bd-list>.card:nth-child(2){animation-delay:.06s}#bd-list>.card:nth-child(3){animation-delay:.12s}#bd-list>.card:nth-child(4){animation-delay:.18s}#bd-list>.card:nth-child(n+5){animation-delay:.24s}
+#bdq{position:fixed;inset:0;z-index:57;display:flex;overflow-x:hidden;overflow-y:auto;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 62px) 16px calc(var(--bot) + 16px);background:rgba(8,8,14,.82);animation:fadeIn .25s ease}
+#bdq[hidden],.bdq-done[hidden]{display:none}
+#bdq-x{position:absolute;right:16px;top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 10px)}
+.bdq-go{margin:auto;width:min(100%,320px);display:flex;flex-direction:column;align-items:center}
+.bdq-paper{position:relative;width:100%;padding:18px 20px 30px;border-radius:8px;color:#2b2833;background:#fffdf6 repeating-linear-gradient(transparent 0 31px,#d9e4f5 31px 32px);box-shadow:0 16px 40px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
+.bdq-t{display:block;text-align:center;font-size:22px;letter-spacing:.12em;text-transform:uppercase}
+.bdq-s{text-align:center;font-size:14px;margin:4px 0 8px}
+.bdq-paper label{display:block;margin-top:8px;font-size:13px;font-weight:700}
+.bdq-paper select{margin-top:4px;background:#eef0fb;color:#2b2833;border:2px dashed #9d92e8;color-scheme:light}
+.bdq-err{min-height:18px;margin-top:6px;font-size:13px;color:#c62839;text-align:center}
+.bdq-paper button{display:block;width:100%;margin-top:4px;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:700;color:#fff;background:#7c68f0;cursor:pointer}
+.bdq-paper button:disabled{opacity:.6}
+.bdq-cat{position:relative;z-index:1;width:92%;margin-top:-30px;overflow:visible;pointer-events:none}
+.bdq-tail{transform-origin:168px 128px;animation:bd-tail 1.4s ease-in-out infinite alternate}
+.bdq-eyes{transform-box:fill-box;transform-origin:center;animation:cat-blink 3.5s infinite}
+#bdq.walk .bdq-go{animation:bd-step .26s ease-in-out infinite alternate}
+#bdq.walk .bdq-leg{animation:bd-leg .26s ease-in-out infinite alternate}
+#bdq.walk .bdq-leg.l2{animation-direction:alternate-reverse}
+.bdq-done{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-align:center;padding:16px;pointer-events:none}
+.bdq-done b{font-size:26px;animation:ag-zoom .5s cubic-bezier(.2,1.6,.35,1) backwards}
+.bdq-done span{font-size:17px}
+.bdq-conf{position:absolute;left:50%;top:50%;width:9px;height:14px;border-radius:2px;pointer-events:none}
+@keyframes bd-flame{from{transform:scale(1,.85) rotate(-6deg)}to{transform:scale(.9,1.15) rotate(6deg)}}
+@keyframes bd-tail{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
+@keyframes bd-step{to{translate:0 -9px}}
+@keyframes bd-leg{to{transform:translateY(-9px)}}
 @keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -770,18 +806,48 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <h1>День рождения</h1>
   <div class="hi">Указать и изменить можно только свою дату.</div>
-  <div class="card hw-form">
-    <div class="h3" style="margin-top:0">Твоя дата</div>
-    <div class="acts">
-      <select id="bd-day" aria-label="День"></select>
-      <select id="bd-month" aria-label="Месяц"></select>
-    </div>
-    <div class="muted" id="bd-cur"></div>
-    <button class="btn" id="bd-save"><span class="i" data-i="check"></span>Сохранить</button>
-    <button class="btn" id="bd-clear" hidden><span class="i" data-i="trash"></span>Убрать дату</button>
+  <div class="bdh">
+    <svg viewBox="0 0 120 100" aria-hidden="true">
+      <g class="bdh-fl" fill="#ffc233"><path d="M42 8q8 11 0 16q-8-5 0-16Z"/><path d="M60 2q8 11 0 16q-8-5 0-16Z"/><path d="M78 8q8 11 0 16q-8-5 0-16Z"/></g>
+      <path d="M40 26h4v18h-4zM58 20h4v24h-4zM76 26h4v18h-4z" fill="#4cc2ff"/>
+      <rect x="28" y="42" width="64" height="24" rx="8" fill="#ff8fc0"/><rect x="16" y="64" width="88" height="30" rx="9" fill="#8b7bff"/>
+      <path d="M28 50q8 12 16 0t16 0t16 0t16 0v-1a8 8 0 0 0-8-7H36a8 8 0 0 0-8 7Z" fill="#fff"/>
+      <path d="M26 79h68" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 12"/>
+    </svg>
+    <div class="bdh-cur" id="bd-cur"></div>
+    <button class="bdh-add" id="bd-add"><span class="i" data-i="plus"></span><b>Добавить свой ДР</b></button>
+    <button class="link" id="bd-clear" hidden><span class="i" data-i="trash"></span>Убрать дату</button>
   </div>
   <div class="h3">Дни рождения в группе</div>
   <div id="bd-list"></div>
+</div>
+
+<div id="bdq" hidden role="dialog" aria-modal="true" aria-label="Анкета: день рождения">
+  <button class="sq" id="bdq-x" aria-label="Закрыть"><span class="i" data-i="close"></span></button>
+  <div class="bdq-go" id="bdq-go">
+    <form class="bdq-paper" id="bdq-form">
+      <b class="bdq-t">Анкета</b>
+      <div class="bdq-s">Когда у тебя день рождения?</div>
+      <label>День<select id="bd-day"></select></label>
+      <label>Месяц<select id="bd-month"></select></label>
+      <div class="bdq-err" id="bdq-err" role="alert"></div>
+      <button type="submit" id="bd-save">Отправить</button>
+    </form>
+    <svg class="bdq-cat" viewBox="0 0 220 150" aria-hidden="true">
+      <path class="bdq-tail" d="M168 128q46 4 36-46" fill="none" stroke="#f2a24a" stroke-width="15" stroke-linecap="round"/>
+      <ellipse class="bdq-leg" cx="78" cy="138" rx="19" ry="11" fill="#e08a35"/><ellipse class="bdq-leg l2" cx="142" cy="138" rx="19" ry="11" fill="#e08a35"/>
+      <ellipse cx="110" cy="112" rx="58" ry="32" fill="#f2a24a"/>
+      <path d="M62 52L56 8l36 22ZM158 52l6-44l-36 22Z" fill="#f2a24a"/><path d="M66 40l-4-22l18 13ZM154 40l4-22l-18 13Z" fill="#ffb3c4"/>
+      <ellipse cx="110" cy="68" rx="55" ry="46" fill="#f9b35c"/>
+      <path d="M98 25l3 15M110 23v18M122 25l-3 15" stroke="#d97f2b" stroke-width="5" stroke-linecap="round"/>
+      <g class="bdq-eyes"><ellipse cx="89" cy="66" rx="8" ry="10" fill="#1d1a24"/><ellipse cx="131" cy="66" rx="8" ry="10" fill="#1d1a24"/><circle cx="92" cy="62" r="3" fill="#fff"/><circle cx="134" cy="62" r="3" fill="#fff"/></g>
+      <path d="M104 80h12l-6 7Z" fill="#ff7d97"/><path d="M110 87q-6 10-14 3M110 87q6 10 14 3" fill="none" stroke="#7a4318" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 76l28 5M46 91l28-3M174 76l-28 5M174 91l-28-3" stroke="#fff6ea" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M66 108Q26 90 24 22M154 108q40-18 42-86" fill="none" stroke="#f2a24a" stroke-width="17" stroke-linecap="round"/>
+      <g fill="#fbc47e" stroke="#d97f2b" stroke-width="2.5"><ellipse cx="25" cy="16" rx="18" ry="15"/><ellipse cx="195" cy="16" rx="18" ry="15"/><path d="M19 3v10M30 3v10M189 3v10M200 3v10" fill="none" stroke-linecap="round"/></g>
+    </svg>
+  </div>
+  <div class="bdq-done" id="bdq-done" hidden><b>Анкета отправлена!</b><span id="bdq-date"></span></div>
 </div>
 
 <div id="apanel" class="screen" hidden>
@@ -1181,6 +1247,7 @@ function show(id) {
 function back() {
   if (!$("#angry").hidden) { $("#angry").hidden = true; return; }
   if (!$("#vis").hidden) return closeVis();
+  if (!$("#bdq").hidden) return closeBdForm();
   if (window.ReyEgg?.back()) return;
   if (!$("#vchat").hidden) return vClose();
   if (!$("#aichat").hidden && !$("#ai-mem").hidden) return memView(false);
@@ -2020,18 +2087,11 @@ async function loadSchedule() {
 
 /* ---------- день рождения ---------- */
 const bdLabel = (bd) => { const [m, d] = bd.split("-"); return `${Number(d)} ${MONTHS_RU[Number(m) - 1]}`; };
+const BD_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 function renderBd() {
-  const day = $("#bd-day"), month = $("#bd-month");
-  if (!day.options.length) {
-    for (let d = 1; d <= 31; d++) day.add(new Option(String(d), String(d)));
-    MONTHS_RU.forEach((m, i) => month.add(new Option(m, String(i + 1))));
-  }
   const bd = INFO?.bd || "";
-  if (bd) {
-    month.value = String(Number(bd.slice(0, 2)));
-    day.value = String(Number(bd.slice(3)));
-  }
-  $("#bd-cur").textContent = bd ? `Сейчас указано: ${bdLabel(bd)}` : "Дата пока не указана.";
+  $("#bd-cur").textContent = bd ? `Твой день рождения: ${bdLabel(bd)}` : "Ты ещё не указал дату";
+  $("#bd-add b").textContent = bd ? "Изменить свой ДР" : "Добавить свой ДР";
   $("#bd-clear").hidden = !bd;
   // напоминание на главной, пока дата не указана
   if (INFO) {
@@ -2039,7 +2099,108 @@ function renderBd() {
     $("#bdn-ai").hidden = !INFO.ai;
   }
 }
-$("#bdn-add").onclick = () => $("#go-bd").click();
+// анкета: кот приносит лист, а после отправки уносит
+let bdqBusy = false, bdqRun = 0;
+const calmMotion = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+// кот идёт: from и to в долях ширины экрана
+function bdqWalk(from, to, ms) {
+  const go = $("#bdq-go"), w = innerWidth;
+  if (calmMotion()) return Promise.resolve();
+  $("#bdq").classList.add("walk");
+  const a = go.animate([{ transform: `translateX(${from * w}px)` }, { transform: `translateX(${to * w}px)` }], { duration: ms, easing: to ? "ease-in" : "ease-out", fill: "forwards" });
+  return Promise.race([a.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, ms + 200))]).then(() => $("#bdq").classList.remove("walk"));
+}
+function bdqDays() {
+  const day = $("#bd-day"), max = BD_DAYS[Number($("#bd-month").value) - 1] || 31, was = Number(day.value);
+  day.replaceChildren(new Option("выбери", ""), ...Array.from({ length: max }, (_, i) => new Option(String(i + 1), String(i + 1))));
+  day.value = was && was <= max ? String(was) : "";
+}
+const bdqReady = () => ($("#bd-save").disabled = bdqBusy || !$("#bd-day").value || !$("#bd-month").value);
+function openBdForm() {
+  if (!INFO) return;
+  const month = $("#bd-month"), bd = INFO.bd || "";
+  if (!month.options.length) {
+    month.add(new Option("выбери", ""));
+    MONTHS_RU.forEach((m, i) => month.add(new Option(m, String(i + 1))));
+  }
+  month.value = bd ? String(Number(bd.slice(0, 2))) : "";
+  $("#bd-day").replaceChildren();
+  bdqDays();
+  if (bd) $("#bd-day").value = String(Number(bd.slice(3)));
+  bdqRun++;
+  bdqBusy = false;
+  $("#bdq-err").textContent = "";
+  $("#bdq-done").hidden = true;
+  $("#bdq-x").hidden = false;
+  document.querySelectorAll(".bdq-conf").forEach((c) => c.remove());
+  $("#bdq-go").getAnimations().forEach((a) => a.cancel());
+  $("#bdq-form").getAnimations().forEach((a) => a.cancel());
+  $("#bdq-go").style.visibility = "";
+  bdqReady();
+  $("#bdq").hidden = false;
+  bdqWalk(-1.1, 0, 1100);
+}
+function closeBdForm() {
+  if (bdqBusy) return;
+  bdqRun++;
+  $("#bdq").hidden = true;
+  $("#bdq").classList.remove("walk");
+}
+function bdqConfetti() {
+  if (calmMotion()) return;
+  for (let i = 0; i < 40; i++) {
+    const c = el("i", "bdq-conf");
+    c.style.background = ["#8b7bff", "#ec5ab4", "#ff8c46", "#ffc233", "#4ade80", "#4cc2ff"][i % 6];
+    $("#bdq").append(c);
+    const x = (Math.random() - 0.5) * innerWidth, y = -80 - Math.random() * 240, r = Math.random() * 900 - 450;
+    c.animate([
+      { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+      { transform: `translate(${x * 0.7}px,${y}px) rotate(${r / 2}deg)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${x}px,${y + 420}px) rotate(${r}deg)`, opacity: 0 },
+    ], { duration: 1500 + Math.random() * 500, easing: "ease-out", fill: "forwards" }).finished.then(() => c.remove(), () => c.remove());
+  }
+}
+$("#bd-month").onchange = () => { bdqDays(); bdqReady(); };
+$("#bd-day").onchange = bdqReady;
+$("#bd-add").onclick = openBdForm;
+$("#bdq-x").onclick = closeBdForm;
+$("#bdq-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const day = Number($("#bd-day").value), month = Number($("#bd-month").value);
+  if (bdqBusy || !day || !month) return;
+  bdqBusy = true;
+  bdqReady();
+  $("#bdq-err").textContent = "";
+  try {
+    const r = await api("bd_set", { day, month });
+    INFO.bd = r.bd;
+  } catch (e) {
+    bdqBusy = false;
+    bdqReady();
+    $("#bdq-err").textContent = e.message;
+    return;
+  }
+  renderBd();
+  loadBdList();
+  const run = bdqRun;
+  $("#bdq-x").hidden = true;
+  try { tg?.HapticFeedback?.notificationOccurred("success"); } catch {}
+  // лист складывается, и кот убегает с ним
+  if (!calmMotion()) {
+    const fold = $("#bdq-form").animate([{ transform: "rotate(-1.5deg)" }, { transform: "translateY(112px) rotate(8deg) scale(.46,.32)" }], { duration: 500, easing: "cubic-bezier(.5,-.3,.5,1)", fill: "forwards" });
+    await Promise.race([fold.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, 700))]);
+  }
+  await bdqWalk(0, 1.1, 900);
+  $("#bdq-go").style.visibility = "hidden";
+  $("#bdq-date").textContent = bdLabel(INFO.bd);
+  $("#bdq-done").hidden = false;
+  bdqConfetti();
+  await new Promise((ok) => setTimeout(ok, 1900));
+  if (run !== bdqRun) return;
+  bdqBusy = false;
+  closeBdForm();
+};
+$("#bdn-add").onclick = () => { $("#go-bd").click(); openBdForm(); };
 $("#bdn-ai").onclick = () => {
   openAi();
   const t = $("#ai-in");
@@ -2067,18 +2228,6 @@ async function loadBdList() {
   }
 }
 $("#go-bd").onclick = () => { renderBd(); loadBdList(); show("bd"); };
-$("#bd-save").onclick = async () => {
-  const day = Number($("#bd-day").value), month = Number($("#bd-month").value);
-  const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-  if (day > max) return fail(new Error(`В ${MONTHS_RU[month - 1].replace(/я$/, "е").replace(/а$/, "е")} нет такого числа`));
-  try {
-    const r = await api("bd_set", { day, month });
-    INFO.bd = r.bd;
-    renderBd();
-    loadBdList();
-    note("#ok", "Сохранено", 3000);
-  } catch (e) { fail(e); }
-};
 $("#bd-clear").onclick = () => ask("Убрать дату рождения?", async () => {
   try {
     await api("bd_clear");
@@ -4013,7 +4162,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { lo
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;
 // не трогаем экран, пока человек что-то вводит или смотрит диалог
-const userBusy = () => !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
+const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
 let liveAt = 0, liveBusy = false;
 async function liveRefresh(force) {
   if (document.hidden || liveBusy || !INFO) return;

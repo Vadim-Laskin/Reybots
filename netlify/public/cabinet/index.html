@@ -3265,6 +3265,19 @@ $("#v-mic").onclick = () => {
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden && V.on) { vStopRec(); try { V.A.pause(); } catch {} V.busy++; V.stopPlay && V.stopPlay(); vSet("idle", VCAP.idle); } });
 
+/* ---------- реестр: при каждом заходе строки меняются местами ---------- */
+function openKnights() {
+  const box = $("#knights"), old = [...box.querySelectorAll(".kn")], rows = [...old];
+  do {
+    for (let i = rows.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [rows[i], rows[j]] = [rows[j], rows[i]];
+    }
+  } while (rows.every((r, i) => r === old[i])); // порядок всегда отличается от прошлого
+  rows.forEach((r, i) => { r.style.setProperty("--d", 0.1 + i * 0.25 + "s"); box.append(r); });
+  show("knights");
+}
+
 /* ---------- админ-панель: разделы и подразделы ---------- */
 // чтобы добавить подраздел, достаточно добавить строку в rows нужного раздела
 const ADMIN_TREE = [
@@ -3280,7 +3293,7 @@ const ADMIN_TREE = [
     rows: [
       { icon: "users", title: "Пользователи", desc: "Таблица: подгруппа, ДР, уведомления", open: openUsers },
       { icon: "users", title: "Подгруппы", desc: "Кто в какой подгруппе", open: openPeople },
-      { icon: "shield", title: "Реестр", desc: "Рыцари и оруженосцы", open: () => show("knights") },
+      { icon: "shield", title: "Реестр", desc: "Рыцари и оруженосцы", open: openKnights },
     ],
   },
   {

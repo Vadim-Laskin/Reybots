@@ -578,6 +578,12 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 #sent[hidden]{display:none}
 @keyframes hw-write{0%{stroke-dashoffset:150}60%,100%{stroke-dashoffset:0}}
 @keyframes hw-pen{to{transform:translate(-7px,5px) rotate(-5deg)}}
+/* ---------- удаление: лист сминается в комок и летит в ведро ---------- */
+.toss{position:fixed;z-index:60;margin:0!important;pointer-events:none;animation:none!important;overflow:hidden}
+.toss-ball{position:fixed;z-index:61;width:58px;height:58px;pointer-events:none}
+.toss-bin{position:fixed;z-index:60;left:calc(50% - 40px);bottom:calc(var(--bot) + 18px);width:80px;height:96px;overflow:visible;pointer-events:none}
+.toss-lid{transform-origin:70px 22px;transition:transform .25s cubic-bezier(.22,1.5,.36,1)}
+.toss-bin.open .toss-lid{transform:rotate(62deg)}
 @keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -1857,6 +1863,74 @@ async function refreshHw() {
   renderHwAdmin();
 }
 
+// ждём конец анимации, но не зависаем, если браузер её приостановил
+const played = (a, ms) => Promise.race([a.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, ms + 250))]);
+async function tossAway(node) {
+  if (calmMotion() || !node?.isConnected || !node.offsetParent) return;
+  const r = node.getBoundingClientRect(), NS = "http://www.w3.org/2000/svg";
+  const draw = (cls, box, html) => {
+    const n = document.createElementNS(NS, "svg");
+    n.setAttribute("class", cls);
+    n.setAttribute("viewBox", box);
+    n.setAttribute("aria-hidden", "true");
+    n.innerHTML = html;
+    document.body.append(n);
+    return n;
+  };
+  const bin = draw("toss-bin", "0 0 80 96", '<path d="M14 28h52l-5 62a6 6 0 0 1-6 5H25a6 6 0 0 1-6-5Z" fill="#8b90a8"/><path d="M28 40l2 42M40 40v42M52 40l-2 42" stroke="#5d6178" stroke-width="5" stroke-linecap="round"/><g class="toss-lid"><rect x="8" y="18" width="64" height="10" rx="5" fill="#b4b8cc"/><path d="M30 18v-5a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v5" fill="none" stroke="#b4b8cc" stroke-width="5"/></g>');
+  const paper = node.cloneNode(true);
+  paper.classList.add("toss");
+  Object.assign(paper.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  document.body.append(paper);
+  node.style.visibility = "hidden";
+  let ball;
+  try {
+    played(bin.animate([{ transform: "translateY(180px)" }, { transform: "none" }], { duration: 350, easing: "cubic-bezier(.22,1.4,.36,1)", fill: "backwards" }), 350);
+    // сминаем: края ломаются, лист сжимается к центру
+    const flat = "polygon(0% 0%,25% 0%,50% 0%,75% 0%,100% 0%,100% 50%,100% 100%,75% 100%,50% 100%,25% 100%,0% 100%,0% 50%)";
+    const k = Math.min(1, 90 / r.width), ky = Math.min(1, 70 / r.height);
+    await played(paper.animate([
+      { transform: "none", clipPath: flat },
+      { transform: "rotate(-5deg) scale(.7,.82)", clipPath: "polygon(6% 9%,24% 0%,48% 13%,77% 2%,94% 14%,87% 47%,98% 90%,72% 83%,53% 100%,27% 85%,3% 94%,13% 52%)", offset: 0.45 },
+      { transform: `rotate(24deg) scale(${k},${ky})`, clipPath: "polygon(18% 12%,35% 22%,52% 4%,66% 24%,90% 18%,76% 48%,96% 72%,66% 76%,54% 96%,34% 74%,8% 82%,22% 50%)" },
+    ], { duration: 550, easing: "ease-in", fill: "forwards" }), 550);
+    const x = r.left + r.width / 2 - 29, y = r.top + r.height / 2 - 29;
+    ball = draw("toss-ball", "0 0 60 60", '<path d="M14 8l15-5 17 7 11 15-3 18-14 13-20 1-14-14-2-20Z" fill="#f4f1e6"/><path d="M14 8l12 17-20 3M26 25l18-8 13 8M26 25l7 19-17 9M33 44l21-1M29 3l-3 22" fill="none" stroke="#b9b4a2" stroke-width="2"/>');
+    Object.assign(ball.style, { left: x + "px", top: y + "px" });
+    paper.remove();
+    bin.classList.add("open");
+    const b = bin.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - 29 - x, dy = b.top + 14 - y;
+    const peak = Math.min(0, dy) - 130; // летит дугой: сначала вверх
+    await played(ball.animate([
+      { transform: "translate(0,0) rotate(0deg) scale(1)" },
+      { transform: `translate(${dx * 0.5 + 60}px,${peak}px) rotate(300deg) scale(1.1)`, offset: 0.45, easing: "cubic-bezier(.5,0,1,.6)" },
+      { transform: `translate(${dx}px,${dy}px) rotate(620deg) scale(.75)`, offset: 0.9, opacity: 1 },
+      { transform: `translate(${dx}px,${dy + 30}px) rotate(650deg) scale(.4)`, opacity: 0 },
+    ], { duration: 750, easing: "ease-out", fill: "forwards" }), 750);
+    ball.remove();
+    bin.classList.remove("open");
+    try { tg?.HapticFeedback?.impactOccurred("medium"); } catch {}
+    await played(bin.animate([{ transform: "none" }, { transform: "rotate(-9deg)" }, { transform: "rotate(7deg)" }, { transform: "rotate(-3deg)" }, { transform: "none" }], { duration: 420 }), 420);
+    await played(bin.animate([{ transform: "none" }, { transform: "translateY(180px)" }], { duration: 280, easing: "ease-in", fill: "forwards" }), 280);
+  } finally {
+    paper.remove();
+    ball?.remove();
+    bin.remove();
+  }
+}
+// убираем карточку из списка, соседние плавно подъезжают на её место
+function dropCard(card) {
+  const rest = [...card.parentElement.children].filter((c) => c !== card);
+  const was = rest.map((c) => c.getBoundingClientRect().top);
+  card.remove();
+  rest.forEach((c, i) => {
+    c.style.animation = "none";
+    const dy = was[i] - c.getBoundingClientRect().top;
+    if (dy && !calmMotion()) c.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.22,1.3,.36,1)" });
+  });
+}
+
 function hwCard(h, adminMode) {
   const c = el("div", "card idea");
   const top = el("div", "row");
@@ -1899,12 +1973,19 @@ function hwCard(h, adminMode) {
     del.append(ico("trash"), document.createTextNode("Удалить"));
     del.onclick = () =>
       ask("Удалить домашку?", async () => {
+        if (del.disabled) return;
+        del.disabled = true;
         try {
           await api("hw_del", { id: h.id });
+          await tossAway(c);
           HW = HW.filter((x) => x.id !== h.id);
-          renderHwMine();
-          renderHwAdmin();
-        } catch (e) { fail(e); }
+          // список, где удаляли, не перерисовываем: карточки не должны появляться заново
+          const box = c.parentElement;
+          if (box && HW.length) dropCard(c);
+          if (!box || !HW.length || box.id !== "hwlist-items") renderHwMine();
+          if (!box || !HW.length || box.id !== "hw-all") renderHwAdmin();
+          else renderApanel();
+        } catch (e) { del.disabled = false; fail(e); }
       });
     acts.append(del);
   }
@@ -2291,6 +2372,7 @@ async function loadBdList() {
     if (!items.length) box.append(el("div", "muted", "Пока никто не указал дату."));
     items.forEach((p) => {
       const c = el("div", "card");
+      if (p.mine) c.dataset.mine = "1";
       const row = el("div", "row");
       const left = el("div");
       left.append(el("b", null, p.name + (p.mine ? " (ты)" : "")), el("div", "muted", bdLabel(p.bd)));
@@ -2307,6 +2389,9 @@ $("#go-bd").onclick = () => { renderBd(); loadBdList(); show("bd"); };
 $("#bd-clear").onclick = () => ask("Убрать дату рождения?", async () => {
   try {
     await api("bd_clear");
+    // в ведро летит твоя карточка из списка, а если её нет на экране, то подпись с датой
+    await tossAway(document.querySelector("#bd-list [data-mine]") || $("#bd-cur"));
+    $("#bd-cur").style.visibility = "";
     INFO.bd = "";
     renderBd();
     loadBdList();

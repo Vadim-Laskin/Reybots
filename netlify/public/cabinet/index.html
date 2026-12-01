@@ -120,7 +120,14 @@ h1{font-size:26px}
 #vchat .v-x .i{width:22px;height:22px}
 #vchat .v-st{font-size:14px;letter-spacing:.04em;color:rgba(255,255,255,.7)}
 #vchat .v-face{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
-#vchat .v-face svg{width:min(92vw,56vh);height:auto;max-height:100%;overflow:visible}
+#vchat .mc{position:relative;width:min(92vw,50vh);aspect-ratio:1}
+#mc-body{position:absolute;inset:0;transform-origin:50% 96%;filter:drop-shadow(0 14px 14px rgba(0,0,0,.3))}
+#mc-body img{position:absolute;inset:0;width:100%;height:100%;visibility:hidden}
+#mc-body img.on{visibility:visible}
+#mc-tongue{position:absolute;z-index:1;left:46.6%;top:47.6%;width:6.8%;transform-origin:50% 0;opacity:0}
+.mc b{position:absolute;right:4%;top:2%;font-size:min(15vw,64px);line-height:1;color:#ffd84a}
+#mc-z{color:#9ec5ff}#mc-z small{font-size:.65em;vertical-align:super}
+#mc-hrt{color:#ff4d79}#mc-ex{color:#ff9d42}
 #vchat .v-cap{min-height:64px;max-width:88%;text-align:center;font-size:16px;line-height:1.35;color:rgba(255,255,255,.85);padding:0 8px 10px;transition:opacity .3s}
 #vchat .v-err{max-width:88%;text-align:center;font-size:12px;line-height:1.3;color:#ffb4a8;padding:0 8px 8px}
 #vchat .v-err[hidden]{display:none}
@@ -262,18 +269,14 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 #imgv img{max-width:100%;max-height:100%;object-fit:contain}
 
 /* ---------- ИИ-кот ---------- */
-#cat{position:fixed;right:14px;bottom:calc(16px + var(--bot));z-index:40;width:64px;height:64px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));animation:cat-bob 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+#cat{position:fixed;right:14px;bottom:calc(16px + var(--bot));z-index:40;width:76px;height:76px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));animation:cat-bob 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 #cat[hidden]{display:none}
 #cat:active{transform:scale(.92)}
-#cat .ear-l{transform-origin:20px 22px;animation:cat-ear 5s ease-in-out infinite}
-#cat .ear-r{transform-origin:44px 22px;animation:cat-ear 5s ease-in-out 2.4s infinite}
-#cat .eye{transform-box:fill-box;transform-origin:center;animation:cat-blink 4.5s infinite}
-#cat .tail-hint{display:none}
-#cat .bubble{position:absolute}
+#cat img{position:absolute;inset:0;width:100%;height:100%}
+#cat .c-shut{opacity:0;animation:cat-blink 4.5s infinite}
 @keyframes cat-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-@keyframes cat-ear{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-12deg)}94%{transform:rotate(5deg)}}
-@keyframes cat-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-@media (prefers-reduced-motion:reduce){#cat,#cat .ear-l,#cat .ear-r,#cat .eye{animation:none}}
+@keyframes cat-blink{0%,92%,97%,100%{opacity:0}93%,96%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#cat,#cat .c-shut{animation:none}}
 #aichat{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 #aichat[hidden]{display:none}
 .ai-box{width:100%;max-width:520px;height:min(82vh,640px);background:var(--bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -8px 30px rgba(0,0,0,.4)}
@@ -485,18 +488,12 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .lh-shard:before,.lh-shard *,.lh-shard *:after{animation:none!important}
 #angry{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 16px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 40%,#8a1022,#17040a 75%);animation:fadeIn .2s ease,ag-flash 1.2s ease-in-out infinite}
 #angry[hidden]{display:none}
-#angry svg{width:min(96vw,58vh);animation:ag-zoom .55s cubic-bezier(.2,1.5,.35,1) backwards,ag-shake .35s linear .55s infinite}
+#angry img{width:min(92vw,50vh);height:auto;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent);animation:ag-zoom .55s cubic-bezier(.2,1.5,.35,1) backwards,ag-shake .35s linear .55s infinite}
 #angry b{font-size:clamp(22px,7.2vw,44px);line-height:1.1;text-shadow:0 0 18px #ff2a45;animation:ag-zoom .5s cubic-bezier(.2,1.6,.35,1) .35s backwards,t-beat .6s ease-in-out .9s infinite}
 #angry button{border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:12px 22px;background:rgba(255,255,255,.1);color:#fff;font:inherit;animation:fadeIn .4s ease 1.4s backwards}
-.ag-eye{transform-box:fill-box;transform-origin:center;animation:ag-squint 2.4s ease-in-out infinite}
-.ag-pup{animation:ag-look 2.4s ease-in-out infinite}
-.ag-mouth{transform-box:fill-box;transform-origin:50% 0;animation:ag-hiss .7s ease-in-out infinite}
 @keyframes ag-zoom{from{transform:scale(0) rotate(-25deg);opacity:0}}
 @keyframes ag-shake{25%{transform:translate(-4px,2px) rotate(-1.5deg)}75%{transform:translate(4px,-2px) rotate(1.5deg)}}
 @keyframes ag-flash{50%{filter:brightness(1.3)}}
-@keyframes ag-squint{50%{transform:scaleY(.7)}}
-@keyframes ag-look{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@keyframes ag-hiss{50%{transform:scaleY(1.15)}}
 /* ---------- настройка видимости плиток ---------- */
 .menu .item.off{display:none}
 #home{position:relative}
@@ -546,20 +543,22 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .bdq-err{min-height:18px;margin-top:6px;font-size:13px;color:#c62839;text-align:center}
 .bdq-paper button{display:block;width:100%;margin-top:4px;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:700;color:#fff;background:#7c68f0;cursor:pointer}
 .bdq-paper button:disabled{opacity:.6}
-.bdq-cat{position:relative;z-index:1;width:92%;margin-top:-30px;overflow:visible;pointer-events:none}
-.bdq-tail{transform-origin:168px 128px;animation:bd-tail 1.4s ease-in-out infinite alternate}
-.bdq-eyes{transform-box:fill-box;transform-origin:center;animation:cat-blink 3.5s infinite}
+.bdq-go,.hwq-go{position:relative}
+.bdq-cat,.hwq-cat{display:block;position:relative;z-index:1;width:min(62%,200px);height:auto;margin:0 auto -14px;pointer-events:none}
+.catwalk{position:absolute;left:50%;width:min(74%,250px);height:auto;translate:-50% 0;scale:-1 1;opacity:0;pointer-events:none}
+.bdq-go .catwalk{top:calc(50% - 150px)}
+.hwq-go .catwalk{top:30px}
+.walk .catwalk{opacity:1;animation:cat-rock .26s ease-in-out infinite alternate}
+.bdq-paper,.hwq-paper,.bdq-cat,.hwq-cat{transition:opacity .25s,scale .4s cubic-bezier(.22,1.5,.36,1)}
+.walk :is(.bdq-paper,.hwq-paper,.bdq-cat,.hwq-cat){opacity:0;scale:.3;transition:none}
+@keyframes cat-rock{from{rotate:-4deg}to{rotate:4deg}}
 #bdq.walk .bdq-go{animation:bd-step .26s ease-in-out infinite alternate}
-#bdq.walk .bdq-leg{animation:bd-leg .26s ease-in-out infinite alternate}
-#bdq.walk .bdq-leg.l2{animation-direction:alternate-reverse}
 .bdq-done{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-align:center;padding:16px;pointer-events:none}
 .bdq-done b{font-size:26px;animation:ag-zoom .5s cubic-bezier(.2,1.6,.35,1) backwards}
 .bdq-done span{font-size:17px}
 .bdq-conf{position:absolute;left:50%;top:50%;width:9px;height:14px;border-radius:2px;pointer-events:none}
 @keyframes bd-flame{from{transform:scale(1,.85) rotate(-6deg)}to{transform:scale(.9,1.15) rotate(6deg)}}
-@keyframes bd-tail{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
 @keyframes bd-step{to{translate:0 -9px}}
-@keyframes bd-leg{to{transform:translateY(-9px)}}
 /* ---------- домашка: кот с листом (по образцу анкеты дня рождения) ---------- */
 .hwh{margin-bottom:0;border-color:rgba(46,196,120,.4);background:linear-gradient(150deg,rgba(46,196,120,.22),rgba(139,123,255,.08) 70%),var(--card)}
 .hwh-lines{stroke-dasharray:150;animation:hw-write 4s ease-in-out infinite}
@@ -569,11 +568,8 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 #hw{overflow-x:clip;margin:0 -16px;padding:0 16px}
 .hwq-go{margin-top:10px}
 .hwq-go.busy{pointer-events:none}
-.hwq-cat{display:block;position:relative;z-index:1;width:min(62%,230px);margin:0 auto -20px;overflow:visible;pointer-events:none}
 .card.hwq-paper{--card:#eef0fb;--line:#e4e6f6;--text:#2b2833;--muted:#6b6780;color:var(--text);color-scheme:light;transform-origin:50% 0;padding-top:26px;border-radius:8px;background:#fffdf6 repeating-linear-gradient(transparent 0 31px,#dfe8f6 31px 32px);box-shadow:0 14px 34px rgba(0,0,0,.35)}
 .hwq-go.walk{animation:bd-step .26s ease-in-out infinite alternate}
-.hwq-go.walk .bdq-leg{animation:bd-leg .26s ease-in-out infinite alternate}
-.hwq-go.walk .bdq-leg.l2{animation-direction:alternate-reverse}
 #sent{position:fixed;inset:0;z-index:57;overflow:hidden;background:rgba(8,8,14,.82);animation:fadeIn .25s ease}
 #sent[hidden]{display:none}
 @keyframes hw-write{0%{stroke-dashoffset:150}60%,100%{stroke-dashoffset:0}}
@@ -652,19 +648,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 </div>
 
 <div id="angry" hidden role="alertdialog" aria-label="Ты не удалишь">
-  <svg viewBox="0 0 200 180" aria-hidden="true">
-    <path d="M30 85 L22 8 L82 45 Z M170 85 L178 8 L118 45 Z" fill="#26222e"/>
-    <path d="M37 62 L33 24 L66 45 Z M163 62 L167 24 L134 45 Z" fill="#7a1f33"/>
-    <ellipse cx="100" cy="105" rx="82" ry="70" fill="#2f2a39"/>
-    <g class="ag-eye"><ellipse cx="66" cy="94" rx="22" ry="17" fill="#ffd21f"/><ellipse class="ag-pup" cx="68" cy="96" rx="4" ry="14" fill="#120d12"/></g>
-    <g class="ag-eye"><ellipse cx="134" cy="94" rx="22" ry="17" fill="#ffd21f"/><ellipse class="ag-pup" cx="132" cy="96" rx="4" ry="14" fill="#120d12"/></g>
-    <path d="M34 60 L96 88 L94 66 Z M166 60 L104 88 L106 66 Z" fill="#2f2a39"/>
-    <path d="M38 66 L92 88 M162 66 L108 88" stroke="#0d0a10" stroke-width="8" stroke-linecap="round"/>
-    <path d="M92 116 h16 l-8 9 Z" fill="#ff6b85"/>
-    <g class="ag-mouth"><path d="M66 140 Q100 122 134 140 Q120 168 100 168 Q80 168 66 140 Z" fill="#5a0d18"/>
-    <path d="M74 137 l7 17 l8 -21 Z M126 137 l-7 17 l-8 -21 Z M86 165 l5 -12 l6 14 Z M114 165 l-5 -12 l-6 14 Z" fill="#fff"/></g>
-    <path d="M8 105 L56 117 M6 128 L55 128 M192 105 L144 117 M194 128 L145 128" stroke="#d9d4e3" stroke-width="2" stroke-linecap="round"/>
-  </svg>
+  <img src="cat/stop.webp" width="703" height="720" alt="">
   <b>ТЫ НЕ УДАЛИШЬ!!!</b>
   <button id="angry-ok">Ладно, не буду…</button>
 </div>
@@ -804,15 +788,8 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <h1 id="hw-title">Новая домашка</h1>
   <div class="hi">Выбери предмет, и бот сам отправит домашку в группу накануне ближайшей пары по нему.</div>
   <div class="hwq-go" id="hwq-go">
-    <svg class="hwq-cat" viewBox="0 0 220 112" aria-hidden="true">
-      <path d="M62 50L56 6l36 22ZM158 50l6-44l-36 22Z" fill="#f2a24a"/><path d="M66 38l-4-22l18 13ZM154 38l4-22l-18 13Z" fill="#ffb3c4"/>
-      <ellipse cx="110" cy="66" rx="55" ry="45" fill="#f9b35c"/>
-      <path d="M98 23l3 15M110 21v18M122 23l-3 15" stroke="#d97f2b" stroke-width="5" stroke-linecap="round"/>
-      <g class="bdq-eyes"><ellipse cx="89" cy="62" rx="8" ry="10" fill="#1d1a24"/><ellipse cx="131" cy="62" rx="8" ry="10" fill="#1d1a24"/><circle cx="92" cy="58" r="3" fill="#fff"/><circle cx="134" cy="58" r="3" fill="#fff"/></g>
-      <path d="M104 76h12l-6 7Z" fill="#ff7d97"/><path d="M110 83q-6 10-14 3M110 83q6 10 14 3" fill="none" stroke="#7a4318" stroke-width="3" stroke-linecap="round"/>
-      <path d="M46 72l28 5M46 87l28-3M174 72l-28 5M174 87l-28-3" stroke="#fff6ea" stroke-width="2.5" stroke-linecap="round"/>
-      <g fill="#fbc47e" stroke="#d97f2b" stroke-width="2.5"><ellipse class="bdq-leg" cx="48" cy="98" rx="20" ry="13"/><ellipse class="bdq-leg l2" cx="172" cy="98" rx="20" ry="13"/><path d="M41 100v10M55 100v10M165 100v10M179 100v10" fill="none" stroke-linecap="round"/></g>
-    </svg>
+    <img class="catwalk" src="cat/walk.webp" width="514" height="720" alt="">
+    <img class="hwq-cat" src="cat/peek.webp" width="720" height="553" alt="">
   <div class="card hw-form hwq-paper" id="hwq-paper">
     <div class="h3" style="margin-top:0">На какую пару</div>
     <select id="hw-subject" style="margin-top:0"></select>
@@ -867,6 +844,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 <div id="bdq" hidden role="dialog" aria-modal="true" aria-label="Анкета: день рождения">
   <button class="sq" id="bdq-x" aria-label="Закрыть"><span class="i" data-i="close"></span></button>
   <div class="bdq-go" id="bdq-go">
+    <img class="bdq-cat" src="cat/peek.webp" width="720" height="553" alt="">
     <form class="bdq-paper" id="bdq-form">
       <b class="bdq-t">Анкета</b>
       <div class="bdq-s">Когда у тебя день рождения?</div>
@@ -875,19 +853,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
       <div class="bdq-err" id="bdq-err" role="alert"></div>
       <button type="submit" id="bd-save">Отправить</button>
     </form>
-    <svg class="bdq-cat" viewBox="0 0 220 150" aria-hidden="true">
-      <path class="bdq-tail" d="M168 128q46 4 36-46" fill="none" stroke="#f2a24a" stroke-width="15" stroke-linecap="round"/>
-      <ellipse class="bdq-leg" cx="78" cy="138" rx="19" ry="11" fill="#e08a35"/><ellipse class="bdq-leg l2" cx="142" cy="138" rx="19" ry="11" fill="#e08a35"/>
-      <ellipse cx="110" cy="112" rx="58" ry="32" fill="#f2a24a"/>
-      <path d="M62 52L56 8l36 22ZM158 52l6-44l-36 22Z" fill="#f2a24a"/><path d="M66 40l-4-22l18 13ZM154 40l4-22l-18 13Z" fill="#ffb3c4"/>
-      <ellipse cx="110" cy="68" rx="55" ry="46" fill="#f9b35c"/>
-      <path d="M98 25l3 15M110 23v18M122 25l-3 15" stroke="#d97f2b" stroke-width="5" stroke-linecap="round"/>
-      <g class="bdq-eyes"><ellipse cx="89" cy="66" rx="8" ry="10" fill="#1d1a24"/><ellipse cx="131" cy="66" rx="8" ry="10" fill="#1d1a24"/><circle cx="92" cy="62" r="3" fill="#fff"/><circle cx="134" cy="62" r="3" fill="#fff"/></g>
-      <path d="M104 80h12l-6 7Z" fill="#ff7d97"/><path d="M110 87q-6 10-14 3M110 87q6 10 14 3" fill="none" stroke="#7a4318" stroke-width="3" stroke-linecap="round"/>
-      <path d="M46 76l28 5M46 91l28-3M174 76l-28 5M174 91l-28-3" stroke="#fff6ea" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M66 108Q26 90 24 22M154 108q40-18 42-86" fill="none" stroke="#f2a24a" stroke-width="17" stroke-linecap="round"/>
-      <g fill="#fbc47e" stroke="#d97f2b" stroke-width="2.5"><ellipse cx="25" cy="16" rx="18" ry="15"/><ellipse cx="195" cy="16" rx="18" ry="15"/><path d="M19 3v10M30 3v10M189 3v10M200 3v10" fill="none" stroke-linecap="round"/></g>
-    </svg>
+    <img class="catwalk" src="cat/walk.webp" width="514" height="720" alt="">
   </div>
   <div class="bdq-done" id="bdq-done" hidden><b>Анкета отправлена!</b><span id="bdq-date"></span></div>
 </div>
@@ -1010,17 +976,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 </div>
 
 <button id="cat" hidden aria-label="Мурзик — ИИ-помощник">
-  <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
-    <g class="ear-l"><path d="M10 30 L12 6 L30 18 Z" fill="#f0a24a"/><path d="M14 24 L15 12 L24 18 Z" fill="#ffb7c5"/></g>
-    <g class="ear-r"><path d="M54 30 L52 6 L34 18 Z" fill="#f0a24a"/><path d="M50 24 L49 12 L40 18 Z" fill="#ffb7c5"/></g>
-    <ellipse cx="32" cy="38" rx="25" ry="22" fill="#f6b25c"/>
-    <path d="M32 17 v8 M25 19 l1 6 M39 19 l-1 6" stroke="#d9873a" stroke-width="2.4" stroke-linecap="round"/>
-    <g class="eye"><ellipse cx="22" cy="36" rx="4.2" ry="5.2" fill="#23202e"/><circle cx="23.4" cy="34" r="1.5" fill="#fff"/></g>
-    <g class="eye"><ellipse cx="42" cy="36" rx="4.2" ry="5.2" fill="#23202e"/><circle cx="43.4" cy="34" r="1.5" fill="#fff"/></g>
-    <ellipse cx="32" cy="43" rx="3" ry="2.2" fill="#ff8aa0"/>
-    <path d="M32 45 q-3 5 -7 3 M32 45 q3 5 7 3" fill="none" stroke="#7a4a20" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M6 42 h12 M7 48 l11 -3 M58 42 h-12 M57 48 l-11 -3" stroke="#fff8ea" stroke-width="1.5" stroke-linecap="round" opacity=".9"/>
-  </svg>
+  <img src="cat/calm.webp" alt=""><img class="c-shut" src="cat/blink.webp" alt="">
 </button>
 
 <div id="aichat" hidden>
@@ -1045,53 +1001,12 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 <div id="vchat" hidden data-s="idle">
   <div class="v-top"><button class="v-x" id="v-x" aria-label="Закрыть"><span class="i" data-i="close"></span></button><span class="v-st" id="v-st"></span><span style="width:44px"></span></div>
   <div class="v-face">
-    <svg class="mc" id="mc" viewBox="0 0 400 400" aria-label="Мурзик">
-      <g id="mc-all">
-        <ellipse cx="200" cy="378" rx="120" ry="12" fill="#000" opacity=".25"/>
-        <g id="mc-body">
-          <path id="mc-eL" d="M62 168 L84 28 L176 98 Z" fill="#f2a24a" stroke="#d9852c" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M88 138 L98 60 L148 98 Z" fill="#ffb7b7"/>
-          <path id="mc-eR" d="M338 168 L316 28 L224 98 Z" fill="#f2a24a" stroke="#d9852c" stroke-width="4" stroke-linejoin="round"/>
-          <path d="M312 138 L302 60 L252 98 Z" fill="#ffb7b7"/>
-          <ellipse cx="200" cy="230" rx="152" ry="132" fill="#f7ae57" stroke="#d9852c" stroke-width="4"/>
-          <path d="M200 108 v34 M168 114 l8 28 M232 114 l-8 28" stroke="#d9852c" stroke-width="9" stroke-linecap="round" fill="none"/>
-          <path d="M52 220 q22 4 34 -6 M54 250 q22 -2 34 -14 M348 220 q-22 4 -34 -6 M346 250 q-22 -2 -34 -14" stroke="#d9852c" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <ellipse cx="200" cy="290" rx="78" ry="54" fill="#ffe6c7"/>
-          <ellipse id="mc-ckL" cx="106" cy="262" rx="26" ry="15" fill="#ff8aa0" class="fx"/>
-          <ellipse id="mc-ckR" cx="294" cy="262" rx="26" ry="15" fill="#ff8aa0" class="fx"/>
-          <g id="mc-eyeL" transform="translate(144 208)">
-            <ellipse class="w" rx="34" ry="38" fill="#fff"/>
-            <circle class="p" r="19" fill="#2a1d3a"/><circle class="h" cx="6" cy="-8" r="6" fill="#fff"/><circle class="h2" cx="-7" cy="8" r="3" fill="#fff"/>
-            <path class="happy fx" d="M-30 6 Q0 -34 30 6" stroke="#2a1d3a" stroke-width="9" stroke-linecap="round" fill="none"/>
-            <path class="heart fx" d="M0 14 C-26 -4 -16 -24 0 -12 C16 -24 26 -4 0 14Z" fill="#ff4d79"/>
-            <path class="shut fx" d="M-30 -2 Q0 22 30 -2" stroke="#2a1d3a" stroke-width="9" stroke-linecap="round" fill="none"/>
-          </g>
-          <g id="mc-eyeR" transform="translate(256 208)">
-            <ellipse class="w" rx="34" ry="38" fill="#fff"/>
-            <circle class="p" r="19" fill="#2a1d3a"/><circle class="h" cx="6" cy="-8" r="6" fill="#fff"/><circle class="h2" cx="-7" cy="8" r="3" fill="#fff"/>
-            <path class="happy fx" d="M-30 6 Q0 -34 30 6" stroke="#2a1d3a" stroke-width="9" stroke-linecap="round" fill="none"/>
-            <path class="heart fx" d="M0 14 C-26 -4 -16 -24 0 -12 C16 -24 26 -4 0 14Z" fill="#ff4d79"/>
-            <path class="shut fx" d="M-30 -2 Q0 22 30 -2" stroke="#2a1d3a" stroke-width="9" stroke-linecap="round" fill="none"/>
-          </g>
-          <path id="mc-lidL" d="M104 196 Q144 184 184 196 L184 146 L104 146Z" fill="#f7ae57" class="fx"/>
-          <path id="mc-lidR" d="M216 196 Q256 184 296 196 L296 146 L216 146Z" fill="#f7ae57" class="fx"/>
-          <path id="mc-bL" d="M108 160 Q144 148 178 160" stroke="#8a4f12" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <path id="mc-bR" d="M222 160 Q256 148 292 160" stroke="#8a4f12" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <path d="M184 262 h32 l-16 18Z" fill="#ff7f9d" stroke="#e0607f" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M200 280 v8" stroke="#8a4f12" stroke-width="4" stroke-linecap="round"/>
-          <g id="mc-mouth"><path id="mc-m" d="" fill="none" stroke="#8a4f12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><ellipse id="mc-tg" cx="200" cy="310" rx="16" ry="9" fill="#ff8aa0" class="fx"/></g>
-          <g id="mc-tongue" class="fx"><path d="M178 296 Q178 346 200 346 Q222 346 222 296Z" fill="#ff7f9d" stroke="#e0607f" stroke-width="4" stroke-linejoin="round"/><path d="M200 306 v22" stroke="#e0607f" stroke-width="4" stroke-linecap="round"/></g>
-          <path d="M96 286 l-62 -10 M96 300 l-66 6 M96 314 l-56 20 M304 286 l62 -10 M304 300 l66 6 M304 314 l56 20" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
-          <path id="mc-tear" d="M122 244 q-10 18 0 26 q10 -8 0 -26Z" fill="#6fc7ff" class="fx"/>
-        </g>
-        <g id="mc-fx">
-          <text id="mc-q" x="318" y="64" font-size="64" font-weight="800" fill="#ffd84a" class="fx">?</text>
-          <text id="mc-z" x="316" y="70" font-size="56" font-weight="800" fill="#9ec5ff" class="fx">z<tspan font-size="38" dx="2" dy="-26">z</tspan></text>
-          <text id="mc-hrt" x="320" y="70" font-size="52" fill="#ff4d79" class="fx">♥</text>
-          <text id="mc-ex" x="324" y="70" font-size="64" font-weight="800" fill="#ff9d42" class="fx">!</text>
-        </g>
-      </g>
-    </svg>
+    <div class="mc" id="mc" role="img" aria-label="Мурзик">
+      <div id="mc-body">
+        <svg id="mc-tongue" viewBox="0 0 44 52" aria-hidden="true"><path d="M2 2h40v28a20 20 0 0 1-40 0Z" fill="#ff7f9d" stroke="#d95577" stroke-width="3" stroke-linejoin="round"/><path d="M22 10v26" stroke="#d95577" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <b id="mc-q" class="fx">?</b><b id="mc-z" class="fx">z<small>z</small></b><b id="mc-hrt" class="fx">♥</b><b id="mc-ex" class="fx">!</b>
+    </div>
   </div>
   <div class="v-cap" id="v-cap"></div>
   <div class="v-err" id="v-err" hidden></div>
@@ -2888,16 +2803,33 @@ $("#ai-in").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preve
 
 /* ---------- голосовой чат с Мурзиком ---------- */
 const V = { tg: 0, F: { eyes: 1, wink: null, tongue: 0, mouth: 0, look: null, ears: null, tilt: 0, sleep: 0, hold: null }, eyeC: 0, eyeS: { L: 0, R: 0 }, asked: false, eyesAsk: false, on: false, st: "idle", emo: "calm", emoAt: 0, open: 0, ctx: null, an: null, A: null, stream: null, rec: null, chunks: [], mic: null, level: 0, mouth: 0, run: false, busy: 0, pending: [], blink: 0, nextBlink: 0, look: { x: 0, y: 0, tx: 0, ty: 0, at: 0 }, ear: 0, ttsWarned: false };
+// что рисуется рядом с котом при каждом настроении (само лицо — картинка)
 const EMO_SET = {
-  happy:    { smile: 0.9, brow: -6, browY: -6, eye: "happy", cheeks: 1 },
-  sad:      { smile: -0.9, brow: 16, browY: 4, eye: "sad", tear: 1 },
-  surprised:{ smile: 0, brow: 0, browY: -16, eye: "wide", ex: 1, mouthMin: 0.4 },
-  angry:    { smile: -0.5, brow: -20, browY: 8, eye: "angry" },
-  think:    { smile: 0.1, brow: -8, browY: -4, eye: "look", q: 1 },
-  love:     { smile: 0.8, brow: 0, browY: -4, eye: "heart", cheeks: 1, hrt: 1 },
-  sleepy:   { smile: 0, brow: 6, browY: 6, eye: "sleepy", z: 1 },
-  calm:     { smile: 0.35, brow: 0, browY: 0, eye: "normal" },
+  happy: {}, sad: {}, angry: {}, calm: {},
+  surprised: { ex: 1 }, think: { q: 1 }, love: { hrt: 1 }, sleepy: { z: 1 },
 };
+const MC_FRAMES = "calm calm-talk blink wink-l wink-r happy sad sad-talk surprised angry angry-talk think love sleepy".split(" ");
+const MC_TALK = ["calm", "sad", "angry"]; // у этих настроений есть кадр с открытым ртом
+// все кадры грузим один раз при первом открытии, чтобы при смене лицо не мигало
+function vFrames() {
+  const body = $("#mc-body");
+  if (body.querySelector("img")) return;
+  MC_FRAMES.forEach((n) => {
+    const img = new Image();
+    img.src = `cat/${n}.webp`;
+    img.alt = "";
+    img.dataset.f = n;
+    if (n === "calm") img.className = "on";
+    body.prepend(img);
+  });
+}
+function vShow(name) {
+  const body = $("#mc-body"), next = body.querySelector(`img[data-f="${name}"]`), was = body.querySelector("img.on");
+  // пока новый кадр не загрузился, оставляем прежний
+  if (!next || next === was || !next.complete || !next.naturalWidth) return;
+  was?.classList.remove("on");
+  next.classList.add("on");
+}
 const vq = (s) => document.querySelector("#mc " + s);
 const VCAP = { idle: "Нажми на микрофон", listen: "Слушаю…", think: "Думаю…", speak: "" };
 function vSet(st, cap) {
@@ -2917,97 +2849,40 @@ function vDraw(t) {
   // рот: громкость голоса -> раскрытие, плавно (быстро открывается, медленнее закрывается)
   const target = sp ? Math.min(1, Math.max(0, V.level)) : 0;
   V.mouth += (target - V.mouth) * (target > V.mouth ? 0.6 : 0.3);
-  const o = Math.max(V.mouth, F.tongue ? 0.32 : 0, F.mouth ? 0.85 : 0);
-  const smile = E.smile * (sp ? 0.5 : 1);
-  const cy = 286 - smile * 9;
-  const L = 160, R = 240;
-  let d;
-  if (o < 0.07) {
-    // закрытый рот «ω» с улыбкой/грустью
-    const k = smile * 9;
-    d = `M${L} ${cy - 2} Q${(L + 200) / 2} ${cy + 12 + k * -0.3 + (smile < 0 ? -10 : 0)} 200 ${cy - 4} Q${(R + 200) / 2} ${cy + 12 + k * -0.3 + (smile < 0 ? -10 : 0)} ${R} ${cy - 2}`;
-    vq("#mc-m").setAttribute("fill", "none");
-    vq("#mc-tg").style.opacity = 0;
-  } else {
-    const w = 1 - o * 0.25;             // чем шире открыт, тем чуть уже
-    const l = 200 - 40 * w, r = 200 + 40 * w;
-    const top = 296 - smile * 4, bot = top + o * 62;
-    d = `M${l} ${cy} Q200 ${top + 2} ${r} ${cy} Q200 ${bot + o * 26} ${l} ${cy}Z`;
-    vq("#mc-m").setAttribute("fill", "#5a1a2a");
-    vq("#mc-tg").style.opacity = o > 0.35 ? 1 : 0;
-    vq("#mc-tg").setAttribute("cy", String(cy + 14 + o * 26));
-    vq("#mc-tg").setAttribute("rx", String(10 + o * 14));
-  }
-  vq("#mc-m").setAttribute("d", d);
-  V.tg += ((F.tongue ? 1 : 0) - V.tg) * 0.25;
-  const tgn = vq("#mc-tongue");
-  tgn.style.opacity = V.tg < 0.02 ? 0 : V.tg;
-  tgn.setAttribute("transform", `translate(0 ${(1 - V.tg) * -34 + (sp ? Math.sin(performance.now() / 140) * 3 : 0)})`);
-
+  // рот: открыли — держим, пока громкость заметно не упадёт, чтобы не дрожал
+  V.talking = sp && V.mouth > (V.talking ? 0.12 : 0.22);
+  const open = V.talking || F.mouth;
   // моргание
   if (t > V.nextBlink) { V.blink = t; V.nextBlink = t + 2000 + Math.random() * 3200; }
-  const bp = (t - V.blink) / 160;
-  let blink = bp >= 0 && bp < 1 ? Math.sin(bp * Math.PI) : 0;
-  const slp = E.eye === "sleepy" ? 0.62 : 0;
-  V.eyeC += ((F.sleep || F.eyes === 0 ? 1 : 0) - V.eyeC) * 0.22;
-  const closed = Math.max(blink, slp, V.eyeC);
-  // взгляд: по умолчанию блуждает, при «мысли» вверх-вправо, при прослушивании смотрит на пользователя
-  if (t > V.look.at) { V.look.at = t + 1200 + Math.random() * 2200; V.look.tx = (Math.random() - 0.5) * 12; V.look.ty = (Math.random() - 0.5) * 8; }
-  let tx = V.look.tx, ty = V.look.ty;
-  if (E.eye === "look" || V.st === "think") { tx = 10; ty = -10; }
-  if (V.st === "listen") { tx = 0; ty = 2; }
-  if (F.look) { tx = F.look.x; ty = F.look.y; }
-  V.look.x += (tx - V.look.x) * 0.12; V.look.y += (ty - V.look.y) * 0.12;
-  ["L", "R"].forEach((s) => {
-    const g = vq("#mc-eye" + s);
-    const x = s === "L" ? 144 : 256;
-    const big = E.eye === "wide" ? 1.18 : 1;
-    V.eyeS[s] += ((F.wink === s ? 1 : 0) - V.eyeS[s]) * 0.3;
-    const cl = Math.max(closed, V.eyeS[s]);
-    g.setAttribute("transform", `translate(${x} 208) scale(${big} ${big * (1 - cl * 0.92)})`);
-    const hap = E.eye === "happy", hrt = E.eye === "heart";
-    const shut = V.eyeC > 0.85 || V.eyeS[s] > 0.85;
-    g.querySelector(".w").style.opacity = hap || shut ? 0 : 1;
-    g.querySelector(".p").style.opacity = hap || hrt || shut ? 0 : 1;
-    g.querySelector(".h").style.opacity = hap || hrt || shut ? 0 : 1;
-    g.querySelector(".h2").style.opacity = hap || hrt || shut ? 0 : 1;
-    g.querySelector(".happy").style.opacity = hap && !shut ? 1 : 0;
-    g.querySelector(".heart").style.opacity = hrt && !shut ? 1 : 0;
-    g.querySelector(".shut").style.opacity = shut ? 1 : 0;
-    const pupil = E.eye === "wide" ? 12 : 19;
-    const p = g.querySelector(".p");
-    p.setAttribute("r", String(pupil));
-    const px = V.look.x, py = V.look.y;
-    p.setAttribute("cx", String(px)); p.setAttribute("cy", String(py));
-    g.querySelector(".h").setAttribute("cx", String(px + 6)); g.querySelector(".h").setAttribute("cy", String(py - 8));
-    g.querySelector(".h2").setAttribute("cx", String(px - 7)); g.querySelector(".h2").setAttribute("cy", String(py + 8));
-    // тяжёлые веки: грустный/злой/сонный взгляд
-    const lid = vq("#mc-lid" + s);
-    lid.style.opacity = E.eye === "angry" || E.eye === "sad" || E.eye === "sleepy" ? 1 : 0;
-    const tilt = E.eye === "angry" ? (s === "L" ? 14 : -14) : E.eye === "sad" ? (s === "L" ? -12 : 12) : 0;
-    lid.setAttribute("transform", `translate(0 ${E.eye === "sleepy" ? 8 : 0}) rotate(${tilt} ${s === "L" ? 144 : 256} 160)`);
-    // брови
-    const br = vq("#mc-b" + s);
-    const k = s === "L" ? 1 : -1;
-    br.setAttribute("transform", `translate(0 ${E.browY + (sp ? Math.sin(t / 180) * 2 * V.mouth : 0)}) rotate(${E.brow * k} ${s === "L" ? 144 : 256} 156)`);
-  });
-  vq("#mc-ckL").style.opacity = vq("#mc-ckR").style.opacity = E.cheeks ? 0.75 : 0;
-  vq("#mc-tear").style.opacity = E.tear ? 1 : 0;
-  vq("#mc-tear").setAttribute("transform", `translate(0 ${E.tear ? (t / 40) % 30 : 0})`);
+  const blink = t - V.blink >= 0 && t - V.blink < 150;
+  let mood = EMO_SET[V.emo] ? V.emo : "calm";
+  if (F.tongue) mood = "calm";
+  let frame = mood;
+  if (F.sleep) frame = "sleepy";
+  else if (F.eyes === 0) frame = "blink";
+  else if (F.wink) frame = "wink-" + F.wink.toLowerCase();
+  else if (open && (MC_TALK.includes(mood) || F.mouth)) frame = (MC_TALK.includes(mood) ? mood : "calm") + "-talk";
+  else if (blink && mood === "calm") frame = "blink";
+  vShow(frame);
+  V.tg += ((F.tongue ? 1 : 0) - V.tg) * 0.25;
+  const tgn = vq("#mc-tongue");
+  const front = frame === "calm" || frame === "blink" || frame.startsWith("wink") || frame === "calm-talk";
+  tgn.style.opacity = !front || V.tg < 0.02 ? 0 : 1;
+  tgn.style.transform = `scaleY(${V.tg + (sp ? Math.sin(t / 140) * 0.08 : 0)})`;
   vq("#mc-q").style.opacity = E.q ? 1 : 0;
-  vq("#mc-z").style.opacity = E.z ? 1 : 0;
+  vq("#mc-z").style.opacity = E.z || F.sleep ? 1 : 0;
   vq("#mc-ex").style.opacity = E.ex ? 1 : 0;
   vq("#mc-hrt").style.opacity = E.hrt ? 1 : 0;
-  vq("#mc-hrt").setAttribute("transform", E.hrt ? `translate(0 ${-((t / 25) % 24)})` : "");
-  // уши, дыхание, покачивание головой
+  vq("#mc-hrt").style.transform = E.hrt ? `translateY(${-((t / 25) % 24)}px)` : "";
+  // дыхание, покачивание и «взгляд»: кот поворачивается всем телом в нужную сторону
+  const lx = F.look ? F.look.x : 0, ly = F.look ? F.look.y : 0;
+  V.look.x += (lx - V.look.x) * 0.12; V.look.y += (ly - V.look.y) * 0.12;
   const breath = Math.sin(t / 700) * 0.012;
-  const bob = sp ? Math.sin(t / 150) * 2.2 * (0.4 + V.mouth) : 0;
-  const tiltH = (F.tilt ? 11 : 0) + (sp ? Math.sin(t / 420) * 2 : V.st === "think" ? 6 : V.st === "listen" ? Math.sin(t / 900) * 1.5 : 0);
-  vq("#mc-body").setAttribute("transform", `translate(200 378) rotate(${tiltH}) scale(${1 + breath} ${1 + breath * 1.4}) translate(-200 -378) translate(0 ${bob})`);
-  const ear = F.ears === "back" ? 16 : F.ears === "up" ? -9 : V.st === "listen" ? -5 : E.eye === "sad" ? 10 : (Math.sin(t / 1900) > 0.985 ? 8 : 0);
-  V.ear += (ear - V.ear) * 0.2;
-  vq("#mc-eL").setAttribute("transform", `rotate(${V.ear} 100 150)`);
-  vq("#mc-eR").setAttribute("transform", `rotate(${-V.ear} 300 150)`);
+  const bob = sp ? Math.sin(t / 150) * 0.6 * (0.4 + V.mouth) : 0;
+  const tilt = (F.tilt ? 11 : 0) + (sp ? Math.sin(t / 420) * 2 : V.st === "listen" ? Math.sin(t / 900) * 1.5 : 0) + V.look.x * 0.4;
+  const pop = Math.max(0, 1 - (t - V.emoAt) / 350); // лёгкий «подскок» при смене настроения
+  const squash = Math.sin(pop * Math.PI) * 0.06 + (sp ? V.mouth * 0.02 : 0);
+  vq("#mc-body").style.transform = `translate(${V.look.x * 0.3}%, ${bob + V.look.y * 0.25}%) rotate(${tilt}deg) scale(${1 + breath - squash * 0.5}, ${1 + breath * 1.4 + squash})`;
   // уровень для кольца микрофона
   $("#v-mic").style.setProperty("--lvl", String(1 + Math.min(0.5, V.level * 0.9)));
   requestAnimationFrame(vDraw);
@@ -3147,6 +3022,7 @@ async function vOpen() {
     V.A.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA=";
     await V.A.play().catch(() => {});
   } catch {}
+  vFrames();
   if (!V.run) { V.run = true; requestAnimationFrame(vDraw); }
   vListen();
 }

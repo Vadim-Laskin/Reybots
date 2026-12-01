@@ -560,6 +560,24 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 @keyframes bd-tail{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
 @keyframes bd-step{to{translate:0 -9px}}
 @keyframes bd-leg{to{transform:translateY(-9px)}}
+/* ---------- домашка: кот с листом (по образцу анкеты дня рождения) ---------- */
+.hwh{margin-bottom:0;border-color:rgba(46,196,120,.4);background:linear-gradient(150deg,rgba(46,196,120,.22),rgba(139,123,255,.08) 70%),var(--card)}
+.hwh-lines{stroke-dasharray:150;animation:hw-write 4s ease-in-out infinite}
+.hwh-pen{animation:hw-pen 1.2s ease-in-out infinite alternate}
+#hwlist-items>.card{animation:rise .4s ease backwards}
+#hwlist-items>.card:nth-child(2){animation-delay:.06s}#hwlist-items>.card:nth-child(3){animation-delay:.12s}#hwlist-items>.card:nth-child(n+4){animation-delay:.18s}
+#hw{overflow-x:clip;margin:0 -16px;padding:0 16px}
+.hwq-go{margin-top:10px}
+.hwq-go.busy{pointer-events:none}
+.hwq-cat{display:block;position:relative;z-index:1;width:min(62%,230px);margin:0 auto -20px;overflow:visible;pointer-events:none}
+.card.hwq-paper{--card:#eef0fb;--line:#e4e6f6;--text:#2b2833;--muted:#6b6780;color:var(--text);color-scheme:light;transform-origin:50% 0;padding-top:26px;border-radius:8px;background:#fffdf6 repeating-linear-gradient(transparent 0 31px,#dfe8f6 31px 32px);box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.hwq-go.walk{animation:bd-step .26s ease-in-out infinite alternate}
+.hwq-go.walk .bdq-leg{animation:bd-leg .26s ease-in-out infinite alternate}
+.hwq-go.walk .bdq-leg.l2{animation-direction:alternate-reverse}
+#sent{position:fixed;inset:0;z-index:57;overflow:hidden;background:rgba(8,8,14,.82);animation:fadeIn .25s ease}
+#sent[hidden]{display:none}
+@keyframes hw-write{0%{stroke-dashoffset:150}60%,100%{stroke-dashoffset:0}}
+@keyframes hw-pen{to{transform:translate(-7px,5px) rotate(-5deg)}}
 @keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -749,7 +767,14 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <h1>Домашка</h1>
   <div class="hi">Вся домашка группы.</div>
-  <button class="btn" id="hw-new"><span class="i" data-i="plus"></span>Добавить</button>
+  <div class="bdh hwh">
+    <svg viewBox="0 0 120 100" aria-hidden="true">
+      <rect x="22" y="10" width="68" height="84" rx="9" fill="#2ec478"/><rect x="30" y="16" width="54" height="72" rx="4" fill="#fffdf6"/>
+      <path class="hwh-lines" d="M38 32h38M38 44h38M38 56h30M38 68h34" stroke="#8b7bff" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+      <g class="hwh-pen"><path d="M96 20l12 8-26 42-13 6 1-14Z" fill="#ffc233"/><path d="M70 62l12 8-13 6Z" fill="#3a3140"/><path d="M96 20l4-6a4 4 0 0 1 6-1l5 3a4 4 0 0 1 1 6l-4 6Z" fill="#ec5ab4"/></g>
+    </svg>
+    <button class="bdh-add" id="hw-new"><span class="i" data-i="plus"></span><b>Добавить домашку</b></button>
+  </div>
   <div id="hwlist-items" style="margin-top:14px"></div>
 </div>
 
@@ -772,7 +797,17 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <h1 id="hw-title">Новая домашка</h1>
   <div class="hi">Выбери предмет, и бот сам отправит домашку в группу накануне ближайшей пары по нему.</div>
-  <div class="card hw-form">
+  <div class="hwq-go" id="hwq-go">
+    <svg class="hwq-cat" viewBox="0 0 220 112" aria-hidden="true">
+      <path d="M62 50L56 6l36 22ZM158 50l6-44l-36 22Z" fill="#f2a24a"/><path d="M66 38l-4-22l18 13ZM154 38l4-22l-18 13Z" fill="#ffb3c4"/>
+      <ellipse cx="110" cy="66" rx="55" ry="45" fill="#f9b35c"/>
+      <path d="M98 23l3 15M110 21v18M122 23l-3 15" stroke="#d97f2b" stroke-width="5" stroke-linecap="round"/>
+      <g class="bdq-eyes"><ellipse cx="89" cy="62" rx="8" ry="10" fill="#1d1a24"/><ellipse cx="131" cy="62" rx="8" ry="10" fill="#1d1a24"/><circle cx="92" cy="58" r="3" fill="#fff"/><circle cx="134" cy="58" r="3" fill="#fff"/></g>
+      <path d="M104 76h12l-6 7Z" fill="#ff7d97"/><path d="M110 83q-6 10-14 3M110 83q6 10 14 3" fill="none" stroke="#7a4318" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 72l28 5M46 87l28-3M174 72l-28 5M174 87l-28-3" stroke="#fff6ea" stroke-width="2.5" stroke-linecap="round"/>
+      <g fill="#fbc47e" stroke="#d97f2b" stroke-width="2.5"><ellipse class="bdq-leg" cx="48" cy="98" rx="20" ry="13"/><ellipse class="bdq-leg l2" cx="172" cy="98" rx="20" ry="13"/><path d="M41 100v10M55 100v10M165 100v10M179 100v10" fill="none" stroke-linecap="round"/></g>
+    </svg>
+  <div class="card hw-form hwq-paper" id="hwq-paper">
     <div class="h3" style="margin-top:0">На какую пару</div>
     <select id="hw-subject" style="margin-top:0"></select>
     <div id="hw-sg-box" hidden>
@@ -799,6 +834,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
     <div class="muted">До 8 вложений, каждое до 15 МБ. Нужно добавить хотя бы текст или одно вложение.</div>
     <button class="btn" id="hw-send" disabled><span class="i" data-i="send"></span><span id="hw-send-t">Отправить</span></button>
     <button class="btn ghost" id="hw-cancel" hidden><span class="i" data-i="close"></span>Отмена</button>
+  </div>
   </div>
 </div>
 
@@ -849,6 +885,8 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   </div>
   <div class="bdq-done" id="bdq-done" hidden><b>Анкета отправлена!</b><span id="bdq-date"></span></div>
 </div>
+
+<div id="sent" hidden role="status"><div class="bdq-done"><b id="sent-t"></b></div></div>
 
 <div id="apanel" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
@@ -1687,7 +1725,7 @@ function updateHwSend() {
   $("#hw-warn").hidden = !bad;
   const hasFile = HWF.some((f) => f.state === "ok");
   const sgOk = $("#hw-sg-box").hidden || $("#hw-sg").value;
-  $("#hw-send").disabled = !($("#hw-subject").value && sgOk && ($("#hw-text").value.trim() || hasFile) && !busy && !bad);
+  $("#hw-send").disabled = HWBUSY || !($("#hw-subject").value && sgOk && ($("#hw-text").value.trim() || hasFile) && !busy && !bad);
 }
 
 // предмет идёт по подгруппам (в расписании есть «1 подгруппа» / «2 подгруппа»)?
@@ -1894,6 +1932,33 @@ function renderHwAdmin() {
   HW.forEach((h) => box.append(hwCard(h, true)));
 }
 
+// кот приносит лист с формой; после отправки складывает его и уносит
+let HWBUSY = false;
+const hwqWalk = (from, to, ms) => bdqWalk(from, to, ms, $("#hwq-go"), $("#hwq-go"));
+function hwqReset() {
+  const go = $("#hwq-go");
+  [go, $("#hwq-paper")].forEach((n) => n.getAnimations().forEach((a) => a.cancel()));
+  go.classList.remove("walk", "busy");
+  go.style.visibility = "";
+}
+async function hwqSend(text) {
+  const go = $("#hwq-go");
+  try { tg?.HapticFeedback?.notificationOccurred("success"); } catch {}
+  window.scrollTo(0, 0);
+  if (!calmMotion()) {
+    const fold = $("#hwq-paper").animate([{ transform: "none" }, { transform: "rotate(5deg) scale(.42,.16)" }], { duration: 550, easing: "cubic-bezier(.5,-.2,.4,1)", fill: "forwards" });
+    await Promise.race([fold.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, 750))]);
+  }
+  await hwqWalk(0, 1.1, 900);
+  if (curScreen() !== "hw") return;
+  go.style.visibility = "hidden";
+  $("#sent-t").textContent = text;
+  $("#sent").hidden = false;
+  bdqConfetti($("#sent"));
+  await new Promise((ok) => setTimeout(ok, 1600));
+  $("#sent").hidden = true;
+}
+
 function openHw(keep) {
   if (keep !== true) resetHwForm();
   // расписание ещё не успело загрузиться: подтянем и обновим список предметов
@@ -1901,6 +1966,8 @@ function openHw(keep) {
   renderHwFiles();
   updateHwSend();
   show("hw");
+  hwqReset();
+  hwqWalk(-1.1, 0, 1000);
 }
 
 $("#hw-new").onclick = () => openHw();
@@ -1913,25 +1980,34 @@ $("#hw-cancel").onclick = () => { resetHwForm(); show("hwlist"); };
 $("#hw-text").oninput = updateHwSend;
 $("#hw-send").onclick = async () => {
   const btn = $("#hw-send");
+  if (HWBUSY) return;
   btn.disabled = true;
   if (HWF.some((f) => f.state !== "ok")) { updateHwSend(); return fail(new Error("Не все вложения загрузились")); }
   const files = HWF.map((f) => ({ file_id: f.file_id, kind: f.kind, name: f.name }));
+  HWBUSY = true;
+  $("#hwq-go").classList.add("busy");
   try {
+    let done;
     const data = { subject: $("#hw-subject").value, sg: $("#hw-sg-box").hidden ? 0 : Number($("#hw-sg").value), text: $("#hw-text").value, files, nfiles: HWF.length };
     if (HWE) {
       const r = await api("hw_edit", { id: HWE, ...data });
       HW = HW.map((x) => (x.id === HWE ? r.item : x));
-      note("#ok", "Сохранено", 3000);
+      done = "Изменения сохранены!";
     } else {
       const r = await api("hw_add", data);
       HW = [r.item, ...HW];
-      note("#ok", r.item.posted ? "Отправлено в группу" : "Добавлено", 3000);
+      done = r.item.posted ? "Отправлено в группу!" : "Домашка добавлена!";
     }
-    resetHwForm();
     renderHwMine();
     renderHwAdmin();
-    show("hwlist");
+    // пока шёл запрос, могли уйти с экрана: тогда без анимации и никуда не переключаем
+    if (curScreen() === "hw") await hwqSend(done);
+    const here = curScreen() === "hw";
+    resetHwForm();
+    if (here) show("hwlist");
   } catch (e) { fail(e); }
+  HWBUSY = false;
+  $("#hwq-go").classList.remove("busy");
   updateHwSend();
 };
 
@@ -2103,12 +2179,12 @@ function renderBd() {
 let bdqBusy = false, bdqRun = 0;
 const calmMotion = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 // кот идёт: from и to в долях ширины экрана
-function bdqWalk(from, to, ms) {
-  const go = $("#bdq-go"), w = innerWidth;
+function bdqWalk(from, to, ms, go = $("#bdq-go"), legs = $("#bdq")) {
+  const w = innerWidth;
   if (calmMotion()) return Promise.resolve();
-  $("#bdq").classList.add("walk");
+  legs.classList.add("walk");
   const a = go.animate([{ transform: `translateX(${from * w}px)` }, { transform: `translateX(${to * w}px)` }], { duration: ms, easing: to ? "ease-in" : "ease-out", fill: "forwards" });
-  return Promise.race([a.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, ms + 200))]).then(() => $("#bdq").classList.remove("walk"));
+  return Promise.race([a.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, ms + 200))]).then(() => legs.classList.remove("walk"));
 }
 function bdqDays() {
   const day = $("#bd-day"), max = BD_DAYS[Number($("#bd-month").value) - 1] || 31, was = Number(day.value);
@@ -2146,12 +2222,12 @@ function closeBdForm() {
   $("#bdq").hidden = true;
   $("#bdq").classList.remove("walk");
 }
-function bdqConfetti() {
+function bdqConfetti(box = $("#bdq")) {
   if (calmMotion()) return;
   for (let i = 0; i < 40; i++) {
     const c = el("i", "bdq-conf");
     c.style.background = ["#8b7bff", "#ec5ab4", "#ff8c46", "#ffc233", "#4ade80", "#4cc2ff"][i % 6];
-    $("#bdq").append(c);
+    box.append(c);
     const x = (Math.random() - 0.5) * innerWidth, y = -80 - Math.random() * 240, r = Math.random() * 900 - 450;
     c.animate([
       { transform: "translate(0,0) rotate(0deg)", opacity: 1 },

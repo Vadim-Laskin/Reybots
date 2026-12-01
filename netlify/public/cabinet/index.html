@@ -433,6 +433,15 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 #go-games .ic .i{animation-name:t-beat!important}
 #go-apanel .ic .i{animation-name:t-pulse!important}
 #go-lehi .ic .i{animation-name:t-bounce!important}
+/* реестр «Рыцари и оруженосцы» */
+.kn{display:grid;grid-template-columns:1fr minmax(32px,90px) 1fr;align-items:center;text-align:center;border:1px solid rgba(150,160,190,.35);border-radius:14px;padding:18px 10px;margin-bottom:12px;animation:kn-up .6s var(--d) both}
+.kn div{display:grid;gap:2px;min-width:0}
+.kn small{opacity:.65}
+.kn b{font-size:19px}
+.kn i{height:3px;background:linear-gradient(90deg,#5a7dff,#f0b02f);transform-origin:left;animation:kn-draw .7s calc(var(--d) + .4s) both}
+@keyframes kn-up{from{opacity:0;transform:translateY(22px)}}
+@keyframes kn-draw{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.kn,.kn i{animation:none}}
 /* значки админ-панели */
 .tiles .item[data-ic="headphones"] .ic .i{animation-name:t-bounce}
 .tiles .item[data-ic="homework"] .ic .i{animation-name:t-write;transform-origin:20% 90%}
@@ -867,6 +876,16 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div id="ap-tree" class="tiles"></div>
 </div>
 
+<div id="knights" class="screen" hidden>
+  <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
+  <div class="crumbs">Админ-панель › Участники › Реестр</div>
+  <h1>Рыцари и оруженосцы</h1>
+  <div class="hi">Кто к кому приписан</div>
+  <div class="kn" style="--d:0.1s"><div><small>Рыцарь</small><b>Кирилл</b></div><i></i><div><small>Оруженосец</small><b>Рома</b></div></div>
+  <div class="kn" style="--d:0.35s"><div><small>Рыцарь</small><b>Артур</b></div><i></i><div><small>Оруженосец</small><b>Начын</b></div></div>
+  <div class="kn" style="--d:0.6s"><div><small>Рыцарь</small><b>Лёха</b></div><i></i><div><small>Оруженосец</small><b>Стёпа</b></div></div>
+</div>
+
 <div id="admin" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <div class="crumbs">Админ-панель › Контент › Звуки</div>
@@ -1195,7 +1214,7 @@ async function togglePlay(id, btn) {
 
 /* ---------- навигация ---------- */
 // куда ведёт «Назад» с вложенных экранов (по умолчанию на главную)
-const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", requests: "apanel" };
+const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", requests: "apanel", knights: "apanel" };
 function show(id) {
   stopAudio();
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
@@ -3261,6 +3280,7 @@ const ADMIN_TREE = [
     rows: [
       { icon: "users", title: "Пользователи", desc: "Таблица: подгруппа, ДР, уведомления", open: openUsers },
       { icon: "users", title: "Подгруппы", desc: "Кто в какой подгруппе", open: openPeople },
+      { icon: "shield", title: "Реестр", desc: "Рыцари и оруженосцы", open: () => show("knights") },
     ],
   },
   {

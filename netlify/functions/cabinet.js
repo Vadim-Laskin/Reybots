@@ -1491,13 +1491,15 @@ async function main(event) {
       const recent = body.voice ? [] : await murStickers.loadRecent(st, user.id);
       let memory = null; // не прочиталась: отвечаем без памяти и ничего в неё не пишем
       try { memory = await murMemory.load(st, user.id); } catch (e) { console.log("memory read failed:", e.message); }
-      const r = await ai.chat(messages, context + (memory ? murMemory.note(memory) : "") + (body.voice ? VOICE_NOTE + faceNote(body.face) : murMood.NOTE + murStickers.note(catalog, recent)));
+      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murMood.NOTE + murStickers.note(catalog, recent)), memory ? murMemory.note(memory) : "");
       // метки памяти убираем из ответа раньше всех остальных
       const mem = murMemory.extract(r.text);
       r.text = mem.text;
       let learned = [];
       if (memory) {
-        try { learned = (await murMemory.add(st, user.id, mem.found)).map((x) => ({ k: x.k, t: x.t })); }
+        // явные просьбы («запомни…», «зови меня…») записываем сами, даже если модель забыла про метку
+        const asked = murMemory.direct(messages[messages.length - 1].content);
+        try { learned = (await murMemory.add(st, user.id, [...asked, ...mem.found.filter((f) => !asked.some((a) => a.k === f.k))])).map((x) => ({ k: x.k, t: x.t })); }
         catch (e) { console.log("memory save failed:", e.message); }
       }
       // ИИ ничего не меняет сам: он только предлагает действия, человек подтверждает кнопкой

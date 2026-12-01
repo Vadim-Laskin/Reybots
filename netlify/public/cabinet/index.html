@@ -286,6 +286,11 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .ai-tired{width:72px;height:7px;border-radius:5px;background:rgba(127,127,127,.28);overflow:hidden;margin-right:2px}
 .ai-tired i{display:block;height:100%;width:0;border-radius:5px;background:hsl(130,65%,45%);transition:width .6s,background .6s}
 .ai-head small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.ai-mem-btn{border:1px solid var(--line);border-radius:12px;padding:8px 11px;background:var(--bg);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.ai-mem-btn[aria-expanded="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+#ai-mem[hidden],.ai-box.mem #ai-msgs,.ai-box.mem .ai-sug,.ai-box.mem .ai-form{display:none}
+.ai-mem-row{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.35}
+.ai-mem-row span{flex:1;min-width:0;overflow-wrap:anywhere}
 .ai-msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .ai-m{max-width:86%;padding:9px 12px;border-radius:16px;font-size:15px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word}
 .ai-m.md{white-space:normal}
@@ -913,9 +918,11 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
     <div class="ai-head">
       <b id="ai-name">Мурзик<small>ИИ-кот · тест</small></b>
       <div class="ai-tired" id="ai-tired" role="img" aria-label="Усталость"><i></i></div>
+      <button type="button" class="ai-mem-btn" id="ai-mem-btn" aria-expanded="false">Память</button>
       <button class="sq" id="ai-x" aria-label="Закрыть"><span class="i" data-i="close"></span></button>
     </div>
     <div class="ai-msgs" id="ai-msgs"></div>
+    <div class="ai-msgs" id="ai-mem" hidden></div>
     <div class="ai-sug" id="ai-sug"></div>
     <form class="ai-form" id="ai-form">
       <textarea id="ai-in" rows="1" maxlength="1000" placeholder="Спроси Мурзика"></textarea>
@@ -1176,6 +1183,7 @@ function back() {
   if (!$("#vis").hidden) return closeVis();
   if (window.ReyEgg?.back()) return;
   if (!$("#vchat").hidden) return vClose();
+  if (!$("#aichat").hidden && !$("#ai-mem").hidden) return memView(false);
   if (!$("#aichat").hidden) return closeAi();
   if (!$("#imgv").hidden) { $("#imgv").hidden = true; return; }
   if (!$("#modal").hidden) return closeModal();
@@ -2420,6 +2428,7 @@ function aiIntro() {
     "Мурзик — искусственный интеллект и может ошибаться. Важное (расписание, сроки, оценки) проверяй сам.",
     "Не пиши ему пароли, паспортные данные и чужие личные данные.",
     "Он видит расписание, домашку, материалы, дни рождения и твои заявки.",
+    "Он запоминает факты о тебе и твои поправки. Посмотреть и стереть их можно кнопкой «Память».",
     "Может предложить поставить тебе подгруппу, отправить идею для бота или указать день рождения, но только после твоего нажатия «Подтвердить».",
     "С домашкой Мурзик помогает плохо и отвечает в рамках законов РФ.",
   ].forEach((t) => ul.append(el("li", null, t)));
@@ -2471,7 +2480,53 @@ function aiAction(a) {
   $("#ai-msgs").append(c);
   $("#ai-msgs").scrollTop = 1e6;
 }
+/* ---------- память Мурзика: что он запомнил и какие выводы сделал ---------- */
+const aiLearned = (list) => (list || []).forEach((x) => aiNote((x.k === "lesson" ? "🐾 Мурзик сделал вывод: " : "🐾 Мурзик запомнил: ") + x.t));
+function memView(open) {
+  $("#aichat .ai-box").classList.toggle("mem", open);
+  $("#ai-mem").hidden = !open;
+  $("#ai-mem-btn").setAttribute("aria-expanded", String(open));
+}
+function memRender(items) {
+  const box = $("#ai-mem");
+  box.replaceChildren(el("div", "muted", "Это твоя личная память Мурзика. Он пополняет её сам, пока вы общаетесь. Лишнее можно удалить."));
+  [["fact", "Что помнит о тебе"], ["lesson", "Чему научился"]].forEach(([k, title]) => {
+    box.append(el("b", null, title));
+    const list = items.filter((x) => x.k === k);
+    if (!list.length) box.append(el("div", "muted", "Пока пусто"));
+    list.forEach((x) => {
+      const row = el("div", "ai-mem-row"), del = el("button", "sq");
+      del.setAttribute("aria-label", "Забыть");
+      setIcon(del, "trash");
+      del.onclick = async () => {
+        del.disabled = true;
+        try { memRender((await api("ai_mem_del", { id: x.id })).items); } catch (e) { del.disabled = false; fail(e); }
+      };
+      row.append(el("span", null, x.t), del);
+      box.append(row);
+    });
+  });
+  if (items.length) {
+    const all = el("button", "btn ghost", "Забыть всё");
+    all.onclick = () => ask("Стереть всю память Мурзика о тебе?", async () => {
+      try {
+        memRender((await api("ai_mem_del", { all: true })).items);
+        AIH.length = 0; // иначе он тут же «вспомнит» всё из переписки
+      } catch (e) { fail(e); }
+    });
+    box.append(all);
+  }
+}
+$("#ai-mem-btn").onclick = async () => {
+  const open = $("#ai-mem").hidden;
+  memView(open);
+  if (!open) return;
+  $("#ai-mem").replaceChildren(el("div", "muted", "Загрузка…"));
+  try { memRender((await api("ai_mem")).items); }
+  catch (e) { $("#ai-mem").replaceChildren(el("div", "muted", e.message)); }
+};
 function closeAi() {
+  memView(false);
   $("#aichat").hidden = true;
   if (tg && document.querySelector(".screen:not([hidden])")?.id === "home") tg.BackButton.hide();
 }
@@ -2498,6 +2553,7 @@ async function aiSend(text) {
       if (r.reply) await new Promise((done) => setTimeout(done, 700)); // даём стикеру появиться, потом печатаем
     }
     if (r.reply) await aiType(r.reply);
+    aiLearned(r.learned);
     (r.actions || []).forEach(aiAction); // карточки подтверждения — после того, как ответ дописан
     await aiTricks(r.tricks);
   } catch (e) {
@@ -2890,6 +2946,7 @@ async function vSend(blob) {
     if (!V.on || id !== V.busy) return;
     AIH.push({ role: "assistant", content: r.reply });
     aiBubble("bot", r.reply, true);
+    aiLearned(r.learned);
     if (typeof r.fatigue === "number") setTired(r.fatigue);
     (r.actions || []).forEach((a) => V.pending.push(a));
     const hint = r.actions?.length ? " (Действие подтверди в текстовом чате.)" : "";

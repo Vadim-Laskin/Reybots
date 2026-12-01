@@ -20,6 +20,7 @@ const { loadTest, saveTest, applyTestMode, realChat } = require("../../lib/testm
 const { sendDayTo } = require("../../lib/render");
 const HOLIDAYS = require("../../lib/holidays");
 const ai = require("../../lib/ai");
+const murMemory = require("../../lib/memory");
 const lehi = require("../../lib/lehi");
 // пока ИИ только для админа; чтобы открыть всем участникам — переменная окружения AI_FOR_ALL=1
 const AI_FOR_ALL = process.env.AI_FOR_ALL === "1";
@@ -1442,6 +1443,13 @@ async function main(event) {
     }
   }
 
+  // память Мурзика: каждый видит и стирает только свою
+  if (body.action === "ai_mem" || body.action === "ai_mem_del") {
+    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "ИИ пока доступен только админу" });
+    const items = body.action === "ai_mem" ? await murMemory.load(st, user.id) : await murMemory.remove(st, user.id, String(body.id || ""), body.all === true);
+    return out(200, { items });
+  }
+
   if (body.action === "ai_chat") {
     if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "ИИ пока доступен только админу" });
     const messages = ai.cleanMessages(body.messages);
@@ -1481,7 +1489,17 @@ async function main(event) {
     try {
       const catalog = body.voice ? [] : await murStickers.catalog(st);
       const recent = body.voice ? [] : await murStickers.loadRecent(st, user.id);
-      const r = await ai.chat(messages, context + (body.voice ? VOICE_NOTE + faceNote(body.face) : murMood.NOTE + murStickers.note(catalog, recent)));
+      let memory = null; // не прочиталась: отвечаем без памяти и ничего в неё не пишем
+      try { memory = await murMemory.load(st, user.id); } catch (e) { console.log("memory read failed:", e.message); }
+      const r = await ai.chat(messages, context + (memory ? murMemory.note(memory) : "") + (body.voice ? VOICE_NOTE + faceNote(body.face) : murMood.NOTE + murStickers.note(catalog, recent)));
+      // метки памяти убираем из ответа раньше всех остальных
+      const mem = murMemory.extract(r.text);
+      r.text = mem.text;
+      let learned = [];
+      if (memory) {
+        try { learned = (await murMemory.add(st, user.id, mem.found)).map((x) => ({ k: x.k, t: x.t })); }
+        catch (e) { console.log("memory save failed:", e.message); }
+      }
       // ИИ ничего не меняет сам: он только предлагает действия, человек подтверждает кнопкой
       const actions = [];
       let skipped = false; // идея без просьбы человека
@@ -1506,13 +1524,13 @@ async function main(event) {
       // в ответе была только метка настроения: показываем мордочку
       if (!body.voice && feel.tagged && !found.text && !found.stickers.length && !actions.length) found.text = murMood.FACE[feel.mood];
       await murStickers.saveRecent(st, user.id, recent, found.stickers);
-      const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : skipped ? "Мяу? Если хочешь предложить улучшение, напиши «идея: …»." : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
+      const reply = found.text || (actions.length ? "Подтверди действие кнопкой ниже." : found.stickers.length ? "" : learned.length ? "Мур, запомнил!" : skipped ? "Мяу? Если хочешь предложить улучшение, напиши «идея: …»." : "Не совсем понял, что нужно сделать. Уточни, пожалуйста: для идеи нужен текст (от 5 символов), для даты рождения число и месяц.");
       const fat = Math.max(r.fatigue || 0, hits.length / AI_LIMIT);
       if (body.voice) {
         const v = voiceReply(reply);
-        return out(200, { reply: v.text || reply, emotion: v.emotion, acts: v.acts, actions: actions.slice(0, 3), fatigue: fat });
+        return out(200, { reply: v.text || reply || (learned.length ? "Мур, запомнил!" : "Мяу?"), learned, emotion: v.emotion, acts: v.acts, actions: actions.slice(0, 3), fatigue: fat });
       }
-      return out(200, { reply, mood: feel.mood, tricks: murMood.tricks(feel.mood, did.chosen, messages, actions.length > 0), stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
+      return out(200, { reply, learned, mood: feel.mood, tricks: murMood.tricks(feel.mood, did.chosen, messages, actions.length > 0), stickers: found.stickers, actions: actions.slice(0, 3), fatigue: fat });
     } catch (e) {
       return out(e.status || 502, { fatigue: e.status === 429 ? 1 : undefined, error: e.message + (e.diag && admin ? " " + e.diag + ` [адрес сайта: ${event.headers?.host || "?"}]` : "") });
     }

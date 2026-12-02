@@ -884,9 +884,9 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div class="crumbs">Админ-панель › Участники › Реестр</div>
   <h1>Рыцари и оруженосцы</h1>
   <div class="hi">Кто к кому приписан</div>
-  <div class="kn" style="--d:0.1s"><div><small>Рыцарь</small><a class="tg" href="https://t.me/Dwarfing2" target="_blank" rel="noopener"><b>Кирилл</b><span>@Dwarfing2</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" href="https://t.me/Krisralic" target="_blank" rel="noopener"><b>Рома</b><span>@Krisralic</span></a></div></div>
-  <div class="kn" style="--d:0.35s"><div><small>Рыцарь</small><a class="tg" href="https://t.me/RotaEbik" target="_blank" rel="noopener"><b>Артур</b><span>@RotaEbik</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" href="https://t.me/arthouse_735" target="_blank" rel="noopener"><b>Начын</b><span>@arthouse_735</span></a></div></div>
-  <div class="kn" style="--d:0.6s"><div><small>Рыцарь</small><a class="tg" href="https://t.me/Huy_s_gorbI" target="_blank" rel="noopener"><b>Лёха</b><span>@Huy_s_gorbI</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" href="https://t.me/kubrik1488" target="_blank" rel="noopener"><b>Стёпа</b><span>@kubrik1488</span></a></div></div>
+  <div class="kn" style="--d:0.1s"><div><small>Рыцарь</small><a class="tg" data-n="Кирилл" href="https://t.me/Dwarfing2" target="_blank" rel="noopener"><b>Кирилл</b><span>@Dwarfing2</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" data-n="Рома" href="https://t.me/Krisralic" target="_blank" rel="noopener"><b>Рома</b><span>@Krisralic</span></a></div></div>
+  <div class="kn" style="--d:0.35s"><div><small>Рыцарь</small><a class="tg" data-n="Артур" href="https://t.me/RotaEbik" target="_blank" rel="noopener"><b>Артур</b><span>@RotaEbik</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" data-n="Начын" href="https://t.me/arthouse_735" target="_blank" rel="noopener"><b>Начын</b><span>@arthouse_735</span></a></div></div>
+  <div class="kn" style="--d:0.6s"><div><small>Рыцарь</small><a class="tg" data-n="Лёха" href="https://t.me/Huy_s_gorbI" target="_blank" rel="noopener"><b>Лёха</b><span>@Huy_s_gorbI</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" data-n="Стёпа" href="https://t.me/kubrik1488" target="_blank" rel="noopener"><b>Стёпа</b><span>@kubrik1488</span></a></div></div>
 </div>
 
 <div id="admin" class="screen" hidden>
@@ -3282,6 +3282,14 @@ function openKnights() {
   } while (rows.every((r, i) => r === old[i])); // порядок всегда отличается от прошлого
   rows.forEach((r, i) => { r.style.setProperty("--d", 0.1 + i * 0.25 + "s"); box.append(r); });
   show("knights");
+  // юзернеймы могли поменяться: спрашиваем актуальные, при ошибке остаются прежние
+  api("registry").then((r) => (r.people || []).forEach((p) => {
+    const a = box.querySelector('a.tg[data-n="' + p.name + '"]');
+    if (!a) return;
+    const span = a.querySelector("span");
+    if (p.username) { a.href = "https://t.me/" + p.username; span.textContent = "@" + p.username; }
+    else { a.removeAttribute("href"); span.textContent = ""; }
+  })).catch(() => {});
 }
 
 /* ---------- админ-панель: разделы и подразделы ---------- */

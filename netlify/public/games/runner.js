@@ -403,15 +403,17 @@
         var lp = P(side * 2.2, zA, 3.45), lq = P(side * 2.2 - side * 0.4, zA, 3.45);
         cx.strokeStyle = "#555c66"; cx.lineWidth = Math.max(1, 0.1 * LW * F / (F + zA)); cx.beginPath(); cx.moveTo(lp[0], lp[1]); cx.lineTo(lq[0], lq[1]); cx.stroke();
       }
-      // мост-портал
-      if (i % 11 === 0 && side > 0) {
-        var zs3 = Math.max(zA, NEAR);
-        if (zA > NEAR) { faceX(-2.35, zA, zA + 0.5, 0, 4.6, "#4d5560"); faceX(2.35, zA, zA + 0.5, 0, 4.6, "#4d5560"); }
-        faceY(4.4, -2.5, 2.5, zA, zA + 0.5, "#3b424c"); faceZ(zA, -2.5, 2.5, 4.4, 4.9, "#5d6672");
-        if (zA > NEAR) { faceZ(zA, -2.2, 2.2, 4.0, 4.4, "#e8c200"); }
-      }
       cx.globalAlpha = 1;
     }
+  }
+
+  function drawBridge(zA, fadeK) {
+    if (zA <= -1) return; // над головой не рисуем: иначе перекрывает пол-экрана
+    cx.globalAlpha = fadeK * clamp((zA + 1) / 3, 0, 1);
+    faceX(-2.35, zA, zA + 0.5, 0, 4.6, "#4d5560"); faceX(2.35, zA, zA + 0.5, 0, 4.6, "#4d5560");
+    faceY(4.4, -2.5, 2.5, zA, zA + 0.5, "#3b424c"); faceZ(zA, -2.5, 2.5, 4.4, 4.9, "#5d6672");
+    faceZ(zA, -2.2, 2.2, 4.0, 4.4, "#e8c200");
+    cx.globalAlpha = 1;
   }
 
   /* ================= объекты ================= */
@@ -480,7 +482,7 @@
     }
     faceY(TH, x0, x1, zc, z1, col.light);
     faceY(TH + 0.01, x0 + 0.25, x1 - 0.25, zc, z1, shade(col.light, -0.12));
-    for (i = 0; i < it.len; i += 3) { var vz = z0 + i + 1; if (vz > zc) faceY(TH + 0.03, x0 + 0.3, x1 - 0.3, vz, vz + 0.8, "#6b7280"); }
+    for (i = 0; i + 2 < it.len; i += 3) { var vz = z0 + i + 1; if (vz > zc) faceY(TH + 0.03, x0 + 0.3, x1 - 0.3, vz, vz + 0.8, "#6b7280"); }
     if (z0 > NEAR + 0.2) {
       faceZ(z0, x0, x1, 0, TH, col.body);
       faceZ(z0, x0, x1, 0, 0.35, "#2a2d33");
@@ -613,9 +615,13 @@
     if (g.shake > 0) cx.translate((Math.random() - 0.5) * 14 * dpr * g.shake * 2, (Math.random() - 0.5) * 14 * dpr * g.shake * 2);
     drawSky(); drawGround();
     var ops = [], seg = 6, i0 = Math.floor(g.z / seg), imax = i0 + Math.ceil(ZMAX / seg) + 1, i;
+    // 1) фон по бокам от путей — он никогда не загораживает пути, поэтому рисуется строго ПЕРВЫМ
     for (i = imax; i >= i0 - 1; i--) {
-      (function (ii) { var zA = ii * seg - g.z; ops.push({ z: zA + seg, f: function () { drawSeg(ii, zA, zA + seg, clamp((ZMAX - zA) / 22, 0, 1)); } }); })(i);
+      var zA = i * seg - g.z, fk = clamp((ZMAX - zA) / 22, 0, 1);
+      drawSeg(i, zA, zA + seg, fk);
+      if (i % 11 === 0) (function (za, f) { ops.push({ z: za + 0.5, f: function () { drawBridge(za, f); } }); })(zA, fk);
     }
+    // 2) всё, что на путях: поезда, пандусы, препятствия, монеты, герой, охранник
     var hz = cx.createLinearGradient(0, HOR - H * 0.1, 0, HOR + H * 0.16); hz.addColorStop(0, "rgba(223,241,255,0)"); hz.addColorStop(0.38, "rgba(223,241,255,.8)"); hz.addColorStop(1, "rgba(223,241,255,0)");
     for (i = 0; i < g.items.length; i++) (function (it) {
       var rel = it.z - g.z; if (rel > ZMAX || rel + (it.len || 0.4) < NEAR) return;

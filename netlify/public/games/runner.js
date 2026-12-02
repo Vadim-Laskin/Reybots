@@ -30,7 +30,7 @@
   var cv, cx, W = 300, H = 600, dpr = 1, LW = 100, U = 90, HOR = 200, G0 = 480, HC = 3.5, TOP = 0;
   var host, onExit, ui = null, raf = 0, last = 0, running = false, bound = false, paused = false;
   var save = load(), imgs = {}, g = null;
-  var F = 7, ZMAX = 84, TH = 2.2, GRAV = 36, NEAR = -2.7;
+  var F = 7, ZMAX = 84, TH = 2.2, GRAV = 36, NEAR = -(F - 1), JETY = 4.8, JUMP = 10.4, JUMP2 = 11.4;
 
   function load() {
     try { var s = JSON.parse(localStorage.getItem(KEY) || "{}"); return { best: s.best || 0, coins: s.coins || 0, skin: s.skin || "student" }; }
@@ -61,7 +61,7 @@
     var s = skinById(save.skin);
     g = {
       demo: !!demo, skin: s, chaser: s.id === "guard" ? skinById("zigulya") : skinById("guard"),
-      z: 0, speed: demo ? 20 : 15, lane: 1, prev: 1, pos: 1, y: 0, vy: 0, roll: 0, t: 0, camX: 0,
+      z: 0, speed: demo ? 20 : 15, lane: 1, prev: 1, pos: 1, y: 0, vy: 0, roll: 0, t: 0, camX: 0, camY: 0, jetZ: 0,
       coins: 0, items: [], nextAt: 34, hits: 0, invul: 0, chase: 0, guardT: demo ? 0 : 3.2, chaseZ: -7, over: false, win: false,
       station: 0, banner: "", bannerT: 0, shake: 0, flash: 0, stumble: 0,
       jet: 0, mag: 0, sneak: 0, x2: 0, fx: [], dust: 0, botT: 0, run: 0, last: "", sect: 0
@@ -128,7 +128,7 @@
       if ((it.k !== "ramp" && !(it.k === "train" && it.top)) || Math.abs(g.pos - it.lane) > 0.5) continue;
       if (g.z < it.z || g.z > it.z + it.len) continue;
       var h = it.k === "ramp" ? (g.z - it.z) / it.len * TH : TH;
-      if (g.y >= h - 0.5 && h > best) best = h;
+      if (g.y >= h - (it.k === "ramp" ? 0.5 : 0.25) && h > best) best = h;
     }
     return best;
   }
@@ -153,7 +153,7 @@
     g.run += sp * dt * 0.55;
     if (g.demo) { g.botT -= dt; if (g.botT <= 0) { g.botT = 1.1 + Math.random() * 1.4; g.prev = g.lane; g.lane = Math.floor(Math.random() * 3); } }
     g.pos += (g.lane - g.pos) * Math.min(1, dt * 12);
-    g.camX += ((g.pos - 1) * 0.5 - g.camX) * Math.min(1, dt * 5);
+    g.camX += ((g.pos - 1) * 0.96 - g.camX) * Math.min(1, dt * 9);
     if (g.roll > 0) g.roll -= dt;
     if (g.invul > 0) g.invul -= dt;
     if (g.stumble > 0) g.stumble -= dt;
@@ -171,12 +171,21 @@
     var gh = groundH();
     if (g.jet > 0) {
       g.jet -= dt; g.vy = 0;
-      g.y += (3.4 + Math.sin(g.t * 5) * 0.12 - g.y) * Math.min(1, dt * 4);
+      g.y += (JETY + Math.sin(g.t * 5) * 0.12 - g.y) * Math.min(1, dt * 3.2);
       if (g.jet <= 0) { g.invul = Math.max(g.invul, 1.2); g.vy = 0; }
+      // дорожка монет в воздухе на высоте полёта (только на ту дистанцию, что успеем пролететь)
+      var lim = g.z + Math.min(ZMAX - 6, sp * g.jet - 6);
+      if (g.jetZ < g.z + 12) g.jetZ = g.z + 12;
+      while (g.jetZ < lim) {
+        add("coin", clamp(Math.floor((Math.sin(g.jetZ * 0.045) + 1) * 1.5), 0, 2), g.jetZ, { y: JETY + 0.6 });
+        g.jetZ += 1.8;
+      }
     } else {
       g.vy -= GRAV * dt; g.y += g.vy * dt;
       if (g.y <= gh) { g.y = gh; g.vy = 0; }
     }
+    var base = g.jet > 0 ? g.y : gh, camT = g.jet > 0 ? g.y * 0.5 : base * 0.82 + (g.y - base) * 0.25;
+    g.camY += (camT - g.camY) * Math.min(1, dt * 5);
     if (g.y <= gh + 0.02 && g.vy <= 0 && !g.demo && g.jet <= 0) { // пыль из-под ног
       g.dust -= dt; if (g.dust <= 0) { g.dust = 0.07; g.fx.push({ x: W / 2 + (g.pos - 1) * LW + (Math.random() - 0.5) * 20 * dpr, y: PY(0, gh) , vx: (Math.random() - 0.5) * 60 * dpr, vy: -30 * dpr, l: 0.4, m: 0.4, c: "#d8d2c4", r: 4 * dpr }); }
     }
@@ -192,7 +201,7 @@
       var it = g.items[i];
       if (it.vz) it.z -= it.vz * dt;
       var rel = it.z - g.z, len = it.len || 0.4;
-      if (rel + len < -3.2) { g.items.splice(i, 1); continue; }
+      if (rel + len < NEAR - 0.5) { g.items.splice(i, 1); continue; }
       if (g.demo) continue;
       var dl = Math.abs(g.pos - it.lane);
       if (it.k === "coin" || it.k === "pu") {
@@ -207,8 +216,8 @@
       if (g.jet > 0 || g.invul > 0) continue;
       if (dl > 0.55 || g.z + 0.3 < it.z || g.z - 0.3 > it.z + len) continue;
       if (it.k === "barrier" && g.y < 0.68) hit(false);
-      else if (it.k === "bar" && g.roll <= 0 && g.y < 1.05) hit(false);
-      else if (it.k === "train" && g.y < TH - 0.35) hit(g.z - it.z > 1.0);
+      else if (it.k === "bar" && !(g.roll > 0 && g.y < 0.6) && g.y < 3.4) hit(false);
+      else if (it.k === "train" && g.y < TH - 0.25) hit(g.z - it.z > 1.0);
     }
     for (i = g.fx.length - 1; i >= 0; i--) {
       var f = g.fx[i]; f.l -= dt; if (f.l <= 0) { g.fx.splice(i, 1); continue; }
@@ -217,7 +226,7 @@
   }
   function power(t) {
     tone(520, 0.3, "triangle", 0.1, 1040);
-    if (t === "jet") { g.jet = 6; g.vy = 0; g.invul = 7; }
+    if (t === "jet") { g.jet = 6; g.vy = 0; g.invul = 7; g.jetZ = g.z + 14; }
     else if (t === "mag") g.mag = 10;
     else if (t === "sneak") g.sneak = 12;
     else if (t === "x2") g.x2 = 12;
@@ -235,7 +244,7 @@
   /* ================= управление ================= */
   function left() { if (canAct() && g.lane > 0) { g.prev = g.lane; g.lane--; tone(300, 0.06, "sine", 0.03, 200); } }
   function right() { if (canAct() && g.lane < 2) { g.prev = g.lane; g.lane++; tone(300, 0.06, "sine", 0.03, 200); } }
-  function jump() { if (canAct() && g.jet <= 0 && g.y <= groundH() + 0.05) { g.vy = g.sneak > 0 ? 17 : 12.4; g.roll = 0; tone(480, 0.12, "sine", 0.06, 820); } }
+  function jump() { if (canAct() && g.jet <= 0 && g.y <= groundH() + 0.05) { g.vy = g.sneak > 0 ? JUMP2 : JUMP; g.roll = 0; tone(480, 0.12, "sine", 0.06, 820); } }
   function slide() { if (canAct()) { if (g.y > groundH() + 0.05) g.vy = -18; g.roll = 0.75; tone(240, 0.12, "sawtooth", 0.03, 120); } }
   function canAct() { return running && g && !g.over && !g.demo && ui && ui.play && !paused; }
   function onKey(e) {
@@ -282,8 +291,8 @@
     LW = Math.min(W * 0.27, H * 0.2); U = LW * 0.92; HOR = H * 0.36; G0 = H * 0.82; HC = (G0 - HOR) / U;
     TOP = ui && ui.top ? ui.top * dpr : 0;
   }
-  function P(x, z, h) { var k = F / (F + z); return [W / 2 + (x - g.camX) * LW * k, HOR + (G0 - HOR) * k - (h || 0) * U * k]; }
-  function PY(z, h) { var k = F / (F + z); return HOR + (G0 - HOR) * k - (h || 0) * U * k; }
+  function P(x, z, h) { var k = F / (F + z); return [W / 2 + (x - g.camX) * LW * k, HOR + (G0 - HOR) * k - ((h || 0) - g.camY) * U * k]; }
+  function PY(z, h) { var k = F / (F + z); return HOR + (G0 - HOR) * k - ((h || 0) - g.camY) * U * k; }
   function quad(a, b, c, d, fill) {
     cx.fillStyle = fill; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.lineTo(c[0], c[1]); cx.lineTo(d[0], d[1]); cx.closePath(); cx.fill();
   }
@@ -434,13 +443,17 @@
     faceZ(zc, x0, x1, hb - 0.06, hb, "#fff");
   }
   function drawBar(it, z0) {
-    var x0 = it.lane - 1 - 0.44, x1 = it.lane - 1 + 0.44, z1 = z0 + 0.5, zc = Math.max(z0, NEAR + 0.2);
-    faceZ(zc, x0, x0 + 0.12, 0, 1.75, "#59606b"); faceZ(zc, x1 - 0.12, x1, 0, 1.75, "#59606b");
-    faceX(g.camX > x1 ? x1 : x0, zc, z1, 1.05, 1.65, "#9f1a1a");
-    faceY(1.65, x0, x1, zc, z1, "#f1f5f9");
-    faceZ(zc, x0, x1, 1.05, 1.65, "#f8fafc");
+    var x0 = it.lane - 1 - 0.46, x1 = it.lane - 1 + 0.46, z1 = z0 + 0.6, zc = Math.max(z0, NEAR + 0.2), H0 = 1.05, H1 = 3.4;
+    faceZ(zc, x0, x0 + 0.14, 0, H1, "#59606b"); faceZ(zc, x1 - 0.14, x1, 0, H1, "#59606b");
+    var sx = g.camX > x1 ? x1 : g.camX < x0 ? x0 : null;
+    if (sx !== null) faceX(sx, zc, z1, H0, H1, "#2a303b");
+    faceY(H1, x0, x1, zc, z1, "#cfd5de");
+    faceZ(zc, x0, x1, H0, H1, "#3a4150");
+    faceZ(zc, x0 + 0.1, x1 - 0.1, 2.9, 3.3, "#facc15");
     var n = 6, w = (x1 - x0) / n;
-    for (var i = 0; i < n; i += 2) faceZ(zc, x0 + i * w, x0 + (i + 1) * w, 1.05, 1.65, "#e11d2e");
+    for (var i = 0; i < n; i += 2) faceZ(zc, x0 + i * w, x0 + (i + 1) * w, H0, H0 + 0.5, "#e11d2e");
+    for (i = 1; i < n; i += 2) faceZ(zc, x0 + i * w, x0 + (i + 1) * w, H0, H0 + 0.5, "#f8fafc");
+    faceZ(zc, x0 + 0.2, x1 - 0.2, 1.85, 2.65, "#e11d2e"); faceZ(zc, x0 + 0.3, x1 - 0.3, 2.2, 2.3, "#fff");
   }
   function drawRamp(it, z0) {
     var x0 = it.lane - 1 - 0.44, x1 = it.lane - 1 + 0.44, z1 = z0 + it.len, zc = Math.max(z0, NEAR + 0.2), hh = (zc - z0) / it.len * TH;
@@ -589,7 +602,7 @@
   }
   function drawChaser() {
     if (g.chaseZ < -3.3) return;
-    var z = g.chaseZ, k = F / (F + z), uu = LW * 0.3 * k, x = W / 2 + (g.pos - 1 - g.camX * (1 - 0)) * LW * k * 0 + (W / 2 + (g.pos - 1 - g.camX) * LW - W / 2) * k, y = PY(z, 0);
+    var z = g.chaseZ, k = F / (F + z), uu = LW * 0.3 * k, x = W / 2 + (g.pos - 1 - g.camX) * LW * k, y = PY(z, 0);
     cx.fillStyle = "rgba(0,0,0,.3)"; cx.beginPath(); cx.ellipse(x, y, uu * 0.9, uu * 0.28, 0, 0, 7); cx.fill();
     char(cx, g.chaser, x, y, uu, { ph: g.run * 2 + 1.5, view: "back" });
   }
@@ -607,7 +620,7 @@
     for (i = 0; i < g.items.length; i++) (function (it) {
       var rel = it.z - g.z; if (rel > ZMAX || rel + (it.len || 0.4) < NEAR) return;
       var fade = clamp((ZMAX - rel) / 24, 0, 1);
-      ops.push({ z: rel + (it.k === "train" ? it.len * 0.5 : it.k === "ramp" ? it.len * 0.3 : 0), f: function () {
+      ops.push({ z: rel + (it.k === "train" || it.k === "ramp" ? it.len : 0), f: function () {
         cx.globalAlpha = fade;
         if (it.k === "coin") drawCoin(it, rel); else if (it.k === "pu") drawPu(it, rel);
         else if (it.k === "barrier") drawBarrier(it, rel); else if (it.k === "bar") drawBar(it, rel);

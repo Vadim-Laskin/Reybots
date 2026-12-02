@@ -258,7 +258,7 @@ function loadTelegram() {
 /* ---------- каталог игр: новую игру достаточно добавить сюда ---------- */
 const GAMES = [
   { title: "Блоки", desc: "60 уровней · головоломка", src: "/cabinet/blocks.js", api: () => window.ReyBlocks, root: "#blocks", intro: () => blocksIntro(), art: blocksArt },
-  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
+  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt, adminOnly: true },
   { title: "Неон-трасса", desc: "3D-гонка · играется горизонтально", src: "/games/racer.js", api: () => window.ReyRacer, root: "#racer", intro: () => racerIntro(), art: racerArt },
 ];
 
@@ -288,7 +288,9 @@ async function post(fn, body) {
   if (!r.ok) throw Object.assign(new Error(j.error || "Ошибка " + r.status), { status: r.status, relogin: j.relogin });
   return j;
 }
-function forget() { set(SESSION, null); set(OK, null); set(PENDING, null); IDEAS = null; ideasAdmin = false; }
+const ADM = "rey-games-isadmin"; // временно: часть игр видна только админам
+const isAdm = () => get(ADM) === "1";
+function forget() { set(ADM, null); set(SESSION, null); set(OK, null); set(PENDING, null); IDEAS = null; ideasAdmin = false; }
 async function check() {
   const initData = tg?.initData || "";
   const session = initData ? "" : appSession() || get(SESSION);
@@ -301,6 +303,7 @@ async function check() {
       return gate("Игры доступны только участникам группы.", initData || appSession() ? [] : ["other"]);
     }
     set(OK, "1");
+    set(ADM, info.isAdmin ? "1" : null);
     library();
   } catch (e) {
     if (initData && e.status === 401) return gate("Закройте окно и откройте игры из Telegram заново.");
@@ -505,6 +508,7 @@ function card(game, i) {
   b.onclick = () => { last = i; launch(game); };
   return b;
 }
+const visibleGames = () => GAMES.filter((g) => !g.adminOnly || isAdm());
 function library() {
   if (current) { current.api().close(); current = null; }
   view("home");
@@ -512,8 +516,8 @@ function library() {
   soon.className = "game soon";
   soon.type = "button";
   soon.innerHTML = "<u>+</u>Предложить игру";
-  soon.onclick = () => { last = GAMES.length; openIdeas(); };
-  $("#lib").replaceChildren(...GAMES.map(card), soon);
+  soon.onclick = () => { last = visibleGames().length; openIdeas(); };
+  $("#lib").replaceChildren(...visibleGames().map(card), soon);
   $("#lib").children[last]?.focus({ preventScroll: true });
 }
 const scripts = {};

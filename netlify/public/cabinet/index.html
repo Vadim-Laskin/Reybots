@@ -437,6 +437,9 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .kn{display:grid;grid-template-columns:1fr minmax(32px,90px) 1fr;align-items:center;text-align:center;border:1px solid rgba(150,160,190,.35);border-radius:14px;padding:18px 10px;margin-bottom:12px;animation:kn-up .6s var(--d) both}
 .kn div{display:grid;gap:2px;min-width:0}
 .kn small{opacity:.65}
+.kn a.tg{display:grid;gap:1px;color:inherit;text-decoration:none;min-width:0}
+.kn a.tg span{font-size:12px;color:#5a7dff;overflow-wrap:anywhere}
+.kn a.tg:active{opacity:.6}
 .kn b{font-size:19px}
 .kn i{height:3px;background:linear-gradient(90deg,#5a7dff,#f0b02f);transform-origin:left;animation:kn-draw .7s calc(var(--d) + .4s) both}
 @keyframes kn-up{from{opacity:0;transform:translateY(22px)}}
@@ -879,11 +882,11 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 <div id="knights" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <div class="crumbs">Админ-панель › Участники › Реестр</div>
-  <h1>Хозяева и рабы</h1>
+  <h1>Рыцари и оруженосцы</h1>
   <div class="hi">Кто к кому приписан</div>
-  <div class="kn" style="--d:0.1s"><div><small>Хозяин</small><b>Кирилл</b></div><i></i><div><small>Раб</small><b>Рома</b></div></div>
-  <div class="kn" style="--d:0.35s"><div><small>Хозяин</small><b>Артур</b></div><i></i><div><small>Раб</small><b>Начын</b></div></div>
-  <div class="kn" style="--d:0.6s"><div><small>Хозяин</small><b>Лёха</b></div><i></i><div><small>Раб</small><b>Стёпа</b></div></div>
+  <div class="kn" style="--d:0.1s"><div><small>Рыцарь</small><a class="tg" href="https://t.me/Dwarfing2" target="_blank" rel="noopener"><b>Кирилл</b><span>@Dwarfing2</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" href="https://t.me/Krisralic" target="_blank" rel="noopener"><b>Рома</b><span>@Krisralic</span></a></div></div>
+  <div class="kn" style="--d:0.35s"><div><small>Рыцарь</small><a class="tg" href="https://t.me/RotaEbik" target="_blank" rel="noopener"><b>Артур</b><span>@RotaEbik</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" href="https://t.me/arthouse_735" target="_blank" rel="noopener"><b>Начын</b><span>@arthouse_735</span></a></div></div>
+  <div class="kn" style="--d:0.6s"><div><small>Рыцарь</small><a class="tg" href="https://t.me/Huy_s_gorbI" target="_blank" rel="noopener"><b>Лёха</b><span>@Huy_s_gorbI</span></a></div><i></i><div><small>Оруженосец</small><a class="tg" href="https://t.me/kubrik1488" target="_blank" rel="noopener"><b>Стёпа</b><span>@kubrik1488</span></a></div></div>
 </div>
 
 <div id="admin" class="screen" hidden>
@@ -3266,6 +3269,9 @@ $("#v-mic").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden && V.on) { vStopRec(); try { V.A.pause(); } catch {} V.busy++; V.stopPlay && V.stopPlay(); vSet("idle", VCAP.idle); } });
 
 /* ---------- реестр: при каждом заходе строки меняются местами ---------- */
+document.querySelectorAll("#knights a.tg").forEach((a) => a.addEventListener("click", (e) => {
+  if (tg?.openTelegramLink) { e.preventDefault(); tg.openTelegramLink(a.href); }
+}));
 function openKnights() {
   const box = $("#knights"), old = [...box.querySelectorAll(".kn")], rows = [...old];
   do {

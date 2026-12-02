@@ -207,6 +207,7 @@ header,h2.sec{animation:rise .5s backwards}
 
 <div id="play" hidden>
   <div id="racer" hidden></div>
+  <div id="runner" hidden></div>
   <div id="blocks"></div>
   <div id="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> фигура · <kbd>←↑↓→</kbd> двигать · <kbd>Enter</kbd> поставить · <kbd>S</kbd> сменить · <kbd>R</kbd> заново · <kbd>Backspace</kbd> назад · <kbd>F</kbd> весь экран</div>
 </div>
@@ -257,6 +258,7 @@ function loadTelegram() {
 /* ---------- каталог игр: новую игру достаточно добавить сюда ---------- */
 const GAMES = [
   { title: "Блоки", desc: "60 уровней · головоломка", src: "/cabinet/blocks.js", api: () => window.ReyBlocks, root: "#blocks", intro: () => blocksIntro(), art: blocksArt },
+  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
   { title: "Неон-трасса", desc: "3D-гонка · играется горизонтально", src: "/games/racer.js", api: () => window.ReyRacer, root: "#racer", intro: () => racerIntro(), art: racerArt },
 ];
 
@@ -476,6 +478,19 @@ function racerArt() {
 <path d="M135 170L-30 400H330L165 170Z" fill="#190d38"/><path d="M135 170L-30 400" stroke="#ff3f86" stroke-width="5"/><path d="M165 170L330 400" stroke="#3fe4ff" stroke-width="5"/>
 <path d="M150 180V195M150 210V235M150 260V300" stroke="#8d6bff" stroke-width="4"/>
 <path d="M150 228L186 290L150 278L114 290Z" fill="#e8ecff" stroke="#8d6bff" stroke-width="3"/><path d="M137 290H163L150 316Z" fill="#3fe4ff"/></svg>`;
+  return art;
+}
+function runnerArt() {
+  const art = document.createElement("div"); art.style.cssText = "position:absolute;inset:0";
+  art.innerHTML = `<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+<defs><linearGradient id="rn1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#cfe9ff"/></linearGradient></defs>
+<rect width="300" height="400" fill="url(#rn1)"/><rect y="120" width="300" height="280" fill="#4b5563"/>
+<rect x="10" y="60" width="60" height="70" fill="#8793a6"/><rect x="230" y="40" width="60" height="90" fill="#a6b0c0"/>
+<path d="M135 120L-20 400H320L165 120Z" fill="#2b3040"/><path d="M150 120V400" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-dasharray="14 12"/>
+<rect x="196" y="230" width="62" height="70" rx="6" fill="#1d4ed8"/><rect x="204" y="238" width="46" height="22" fill="#e0f2fe"/>
+<circle cx="110" cy="260" r="9" fill="#ffd23f"/><circle cx="110" cy="220" r="9" fill="#ffd23f"/>
+<rect x="132" y="290" width="40" height="52" rx="12" fill="#3b82f6"/><circle cx="152" cy="272" r="20" fill="#f3c9a2"/><path d="M132 270a20 20 0 0 1 40 0z" fill="#2b1d12"/>
+<path d="M142 340L132 372M162 340L176 368" stroke="#334155" stroke-width="12" stroke-linecap="round"/></svg>`;
   return art;
 }
 function card(game, i) {

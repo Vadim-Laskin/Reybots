@@ -10,19 +10,22 @@
     { at: 0,    name: "Выход из дома" },
     { at: 400,  name: "Остановка" },
     { at: 900,  name: "Переход через дорогу" },
-    { at: 1500, name: "Вход в университет" },
+    { at: 1500, name: "Вход в колледж" },
     { at: 2100, name: "Вахта" },
-    { at: 2800, name: "Аудитория — успел!" }
+    { at: 2800, name: "Кабинет — успел!" }
   ];
-  // Персонажи. need — сколько метров лучшего забега нужно, чтобы открыть.
+  // Персонажи. role: "run" — за кого бежим, "chase" — от кого убегаем. need — метров рекорда, чтобы открыть бегуна.
   var SKINS = [
-    { id: "student", name: "Студент", need: 0, skin: "#f1c27d", hair: "#3a2415", style: "short", top: "#2f6fe0", top2: "#ffffff", bottom: "#2c3a57", shoes: "#f4f4f4", out: "hoodie", bag: "#ffb81c" },
-    { id: "guard", name: "Охранник", need: 0, skin: "#e8b88a", hair: "#222222", style: "guard", top: "#1f2a44", top2: "#facc15", bottom: "#10172a", shoes: "#0b0f1a", out: "uniform", text: "ОХРАНА" },
-    { id: "mir", name: "Мир Михайловна", need: 500, skin: "#f3cfae", hair: "#c8c0b8", style: "bun", top: "#7b3fb8", top2: "#f4e9ff", bottom: "#3b2a5a", shoes: "#2b2233", out: "cardigan", skirt: true, glasses: true },
-    { id: "zigulya", name: "Зигуля", need: 1000, skin: "#f0c8a0", hair: "#4a2e1b", style: "pony", top: "#0e9f8e", top2: "#e6fffb", bottom: "#161b26", shoes: "#161b26", out: "blazer", glasses: true, text: "π" },
-    { id: "g1", name: "Одногруппник 1", need: 1500, skin: "#e9b98f", hair: "#111111", style: "short", top: "#d93636", top2: "#ffffff", bottom: "#33415c", shoes: "#ffffff", out: "hoodie", bag: "#222a3a" },
-    { id: "g2", name: "Одногруппница 2", need: 2000, skin: "#f3cfae", hair: "#8a4f24", style: "pony", top: "#f59e0b", top2: "#fff7e0", bottom: "#3b5a8a", shoes: "#ffffff", out: "jacket", bag: "#e11d48" },
-    { id: "g3", name: "Одногруппник 3", need: 2500, skin: "#d9a577", hair: "#2a2a2a", style: "cap", top: "#1fa650", top2: "#ffffff", bottom: "#2a2f3a", shoes: "#f4f4f4", out: "jacket", bag: "#3b82f6" }
+    { id: "student", role: "run", name: "Студент", need: 0, skin: "#f1c27d", hair: "#3a2415", style: "short", top: "#2f6fe0", top2: "#ffffff", bottom: "#2c3a57", shoes: "#f4f4f4", out: "hoodie", bag: "#ffb81c" },
+    { id: "g1", role: "run", name: "Группа 1", need: 500, skin: "#e9b98f", hair: "#111111", style: "short", top: "#d93636", top2: "#ffffff", bottom: "#33415c", shoes: "#ffffff", out: "hoodie", bag: "#222a3a" },
+    { id: "g2", role: "run", name: "Группа 2", need: 1000, skin: "#f3cfae", hair: "#8a4f24", style: "pony", top: "#f59e0b", top2: "#fff7e0", bottom: "#3b5a8a", shoes: "#ffffff", out: "jacket", bag: "#e11d48" },
+    { id: "g3", role: "run", name: "Группа 3", need: 1500, skin: "#d9a577", hair: "#2a2a2a", style: "cap", top: "#1fa650", top2: "#ffffff", bottom: "#2a2f3a", shoes: "#f4f4f4", out: "jacket", bag: "#3b82f6" },
+    { id: "guard", role: "chase", name: "Охранник", need: 0, skin: "#e8b88a", hair: "#222222", style: "guard", top: "#1f2a44", top2: "#facc15", bottom: "#10172a", shoes: "#0b0f1a", out: "uniform", text: "ОХРАНА" },
+    // Мира Михайловна: худая, строгая, белая рубашка в вертикальную сине-голубую полоску
+    { id: "mir", role: "chase", name: "Мира Михайловна", need: 0, skin: "#f4d9c4", hair: "#8a8176", style: "bun", top: "#f6f8fc", top2: "#cfe3f7", bottom: "#262b36", shoes: "#15171c", out: "stripes", mood: "angry", wide: 0.84 },
+    // Ольга Юрьевна: добрая, полнее, тёмное платье до колен
+    { id: "olga", role: "chase", name: "Ольга Юрьевна", need: 0, skin: "#f0c7a3", hair: "#5a3828", style: "bob", top: "#2a2838", top2: "#e8e6f0", bottom: "#2a2838", shoes: "#1c1b25", out: "dress", skirt: true, skirtLen: 0.86, skirtW: 0.98, mood: "kind", wide: 1.26 },
+    { id: "zigulya", role: "chase", name: "Зигуля", need: 0, skin: "#f0c8a0", hair: "#4a2e1b", style: "pony", top: "#0e9f8e", top2: "#e6fffb", bottom: "#161b26", shoes: "#161b26", out: "blazer", glasses: true, text: "π" }
   ];
   var KEY = "rey-runner";
 
@@ -33,9 +36,16 @@
   var F = 7, ZMAX = 84, TH = 2.2, GRAV = 36, NEAR = -(F - 1), JETY = 4.8, JUMP = 10.4, JUMP2 = 11.4;
 
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(KEY) || "{}"); return { best: s.best || 0, coins: s.coins || 0, skin: s.skin || "student" }; }
-    catch (e) { return { best: 0, coins: 0, skin: "student" }; }
+    var d = { best: 0, coins: 0, skin: "student", chaser: "guard" };
+    try {
+      var s0 = JSON.parse(localStorage.getItem(KEY) || "{}");
+      d.best = s0.best || 0; d.coins = s0.coins || 0;
+      if (s0.skin && roleOf(s0.skin) === "run") d.skin = s0.skin;
+      if (s0.chaser && roleOf(s0.chaser) === "chase") d.chaser = s0.chaser;
+    } catch (e) {}
+    return d;
   }
+  function roleOf(id) { for (var i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) return SKINS[i].role; return ""; }
   function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
   function skinById(id) { for (var i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) return SKINS[i]; return SKINS[0]; }
   function photo(id) {
@@ -60,7 +70,7 @@
   function newRun(demo) {
     var s = skinById(save.skin);
     g = {
-      demo: !!demo, skin: s, chaser: s.id === "guard" ? skinById("zigulya") : skinById("guard"),
+      demo: !!demo, skin: s, chaser: skinById(save.chaser),
       z: 0, speed: demo ? 20 : 15, lane: 1, prev: 1, pos: 1, y: 0, vy: 0, roll: 0, t: 0, camX: 0, camY: 0, jetZ: 0,
       coins: 0, items: [], nextAt: 34, hits: 0, invul: 0, chase: 0, guardT: demo ? 0 : 3.2, chaseZ: -7, over: false, win: false,
       station: 0, banner: "", bannerT: 0, shake: 0, flash: 0, stumble: 0,
@@ -703,6 +713,27 @@
 
   /* ================= персонажи ================= */
   // o: ph — фаза бега, air, tuck (угол кувырка), lean, view ('back'|'front'), jet, stumble, t, alpha
+  function faceFront(c, s, x, y, r) {
+    c.lineCap = "round";
+    if (s.mood === "angry") { // строгое лицо: прищур, сведённые брови, опущенные уголки рта, впалые щёки
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x - r * 0.38, y + r * 0.13, r * 0.2, r * 0.12, 0, 0, 7); c.ellipse(x + r * 0.38, y + r * 0.13, r * 0.2, r * 0.12, 0, 0, 7); c.fill();
+      c.fillStyle = "#1a0f0a"; c.beginPath(); c.arc(x - r * 0.35, y + r * 0.14, r * 0.095, 0, 7); c.arc(x + r * 0.35, y + r * 0.14, r * 0.095, 0, 7); c.fill();
+      c.strokeStyle = "#2a1a12"; c.lineWidth = r * 0.15; c.beginPath(); c.moveTo(x - r * 0.7, y - r * 0.2); c.lineTo(x - r * 0.12, y + r * 0.01); c.moveTo(x + r * 0.7, y - r * 0.2); c.lineTo(x + r * 0.12, y + r * 0.01); c.stroke();
+      c.strokeStyle = "rgba(110,60,45,.55)"; c.lineWidth = r * 0.05; c.beginPath(); c.moveTo(x - r * 0.06, y - r * 0.12); c.lineTo(x - r * 0.06, y + r * 0.04); c.moveTo(x + r * 0.06, y - r * 0.12); c.lineTo(x + r * 0.06, y + r * 0.04);
+      c.moveTo(x - r * 0.62, y + r * 0.42); c.lineTo(x - r * 0.46, y + r * 0.7); c.moveTo(x + r * 0.62, y + r * 0.42); c.lineTo(x + r * 0.46, y + r * 0.7); c.stroke();
+      c.strokeStyle = "#7a2418"; c.lineWidth = r * 0.1; c.beginPath(); c.arc(x, y + r * 0.82, r * 0.3, Math.PI + 0.35, Math.PI * 2 - 0.35); c.stroke();
+    } else if (s.mood === "kind") { // добрая улыбка, мягкие брови, румянец
+      c.fillStyle = "rgba(240,120,120,.3)"; c.beginPath(); c.arc(x - r * 0.62, y + r * 0.4, r * 0.22, 0, 7); c.arc(x + r * 0.62, y + r * 0.4, r * 0.22, 0, 7); c.fill();
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x - r * 0.38, y + r * 0.1, r * 0.2, r * 0.23, 0, 0, 7); c.ellipse(x + r * 0.38, y + r * 0.1, r * 0.2, r * 0.23, 0, 0, 7); c.fill();
+      c.fillStyle = "#3a2214"; c.beginPath(); c.arc(x - r * 0.37, y + r * 0.12, r * 0.12, 0, 7); c.arc(x + r * 0.37, y + r * 0.12, r * 0.12, 0, 7); c.fill();
+      c.strokeStyle = "#4a2e20"; c.lineWidth = r * 0.07; c.beginPath(); c.arc(x - r * 0.38, y - r * 0.02, r * 0.28, Math.PI + 0.5, Math.PI * 2 - 0.5); c.arc(x + r * 0.38, y - r * 0.02, r * 0.28, Math.PI + 0.5, Math.PI * 2 - 0.5); c.stroke();
+      c.strokeStyle = "#b0502c"; c.lineWidth = r * 0.1; c.beginPath(); c.arc(x, y + r * 0.3, r * 0.42, 0.2, Math.PI - 0.2); c.stroke();
+    } else {
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x - r * 0.38, y + r * 0.1, r * 0.2, r * 0.24, 0, 0, 7); c.ellipse(x + r * 0.38, y + r * 0.1, r * 0.2, r * 0.24, 0, 0, 7); c.fill();
+      c.fillStyle = "#23160c"; c.beginPath(); c.arc(x - r * 0.36, y + r * 0.12, r * 0.12, 0, 7); c.arc(x + r * 0.4, y + r * 0.12, r * 0.12, 0, 7); c.fill();
+      c.strokeStyle = "#a0471d"; c.lineWidth = r * 0.1; c.beginPath(); c.arc(x, y + r * 0.35, r * 0.34, 0.25, Math.PI - 0.25); c.stroke();
+    }
+  }
   function head(c, s, x, y, r, view, o) {
     var im = photo(s.id);
     if (im) {
@@ -721,6 +752,7 @@
     if (back) {
       if (st !== "cap" && st !== "guard") { c.fillStyle = hg; c.beginPath(); c.arc(x, y - r * 0.05, r * 1.04, 0, 7); c.fill(); }
       if (st === "bun") { c.fillStyle = hg; c.beginPath(); c.arc(x, y - r * 1.02, r * 0.42, 0, 7); c.fill(); c.strokeStyle = "#e11d74"; c.lineWidth = r * 0.12; c.beginPath(); c.arc(x, y - r * 0.7, r * 0.36, 0, 7); c.stroke(); }
+      if (st === "bob") { c.fillStyle = hg; c.beginPath(); c.ellipse(x, y + r * 0.45, r * 1.1, r * 0.78, 0, 0, 7); c.fill(); }
       if (st === "pony") { c.strokeStyle = s.hair; c.lineWidth = r * 0.5; c.lineCap = "round"; var sw = Math.sin(o.ph || 0) * r * 0.45; c.beginPath(); c.moveTo(x, y + r * 0.1); c.quadraticCurveTo(x + sw, y + r * 0.9, x + sw * 1.4, y + r * 1.5); c.stroke(); }
       if (st === "cap" || st === "guard") {
         c.fillStyle = hg; c.beginPath(); c.arc(x, y + r * 0.1, r * 1.0, 0, Math.PI); c.fill();
@@ -734,10 +766,9 @@
       if (st === "cap" || st === "guard") { c.fillStyle = st === "guard" ? "#101827" : "#e8f5ee"; c.arc(x, y - r * 0.1, r * 1.06, Math.PI, 0); c.fill(); c.fillRect(x - r * 1.0, y - r * 0.12, r * 2.0, r * 0.22); c.fillStyle = st === "guard" ? "#facc15" : s.top; c.fillRect(x - r * 0.18, y - r * 0.78, r * 0.36, r * 0.3); c.fillStyle = st === "guard" ? "#0a0f1a" : "#c9ddd0"; c.beginPath(); c.ellipse(x, y + r * 0.1, r * 1.1, r * 0.2, 0, 0, 7); c.fill(); }
       else { c.arc(x, y - r * 0.15, r * 1.05, Math.PI * 1.02, Math.PI * 1.98); c.lineTo(x + r * 0.7, y - r * 0.3); c.quadraticCurveTo(x, y - r * 0.75, x - r * 0.7, y - r * 0.3); c.fill();
         if (st === "bun") { c.beginPath(); c.arc(x, y - r * 1.12, r * 0.4, 0, 7); c.fill(); }
-        if (st === "pony") { c.beginPath(); c.ellipse(x + r * 1.0, y + r * 0.1, r * 0.25, r * 0.6, 0.3, 0, 7); c.fill(); } }
-      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x - r * 0.38, y + r * 0.1, r * 0.2, r * 0.24, 0, 0, 7); c.ellipse(x + r * 0.38, y + r * 0.1, r * 0.2, r * 0.24, 0, 0, 7); c.fill();
-      c.fillStyle = "#23160c"; c.beginPath(); c.arc(x - r * 0.36, y + r * 0.12, r * 0.12, 0, 7); c.arc(x + r * 0.4, y + r * 0.12, r * 0.12, 0, 7); c.fill();
-      c.strokeStyle = "#a0471d"; c.lineWidth = r * 0.1; c.lineCap = "round"; c.beginPath(); c.arc(x, y + r * 0.35, r * 0.34, 0.25, Math.PI - 0.25); c.stroke();
+        if (st === "pony") { c.beginPath(); c.ellipse(x + r * 1.0, y + r * 0.1, r * 0.25, r * 0.6, 0.3, 0, 7); c.fill(); }
+        if (st === "bob") { c.beginPath(); c.ellipse(x - r * 0.98, y + r * 0.35, r * 0.3, r * 0.75, 0.1, 0, 7); c.ellipse(x + r * 0.98, y + r * 0.35, r * 0.3, r * 0.75, -0.1, 0, 7); c.fill(); } }
+      faceFront(c, s, x, y, r);
       if (s.glasses) { c.strokeStyle = "#111"; c.lineWidth = r * 0.09; c.beginPath(); c.arc(x - r * 0.38, y + r * 0.1, r * 0.3, 0, 7); c.arc(x + r * 0.38, y + r * 0.1, r * 0.3, 0, 7); c.moveTo(x - r * 0.08, y + r * 0.1); c.lineTo(x + r * 0.08, y + r * 0.1); c.stroke(); }
     }
   }
@@ -765,7 +796,7 @@
       head(c, s, 0, -u * 0.55, u * 0.5, view, o); shoe(c, -u * 0.4, u * 0.78, u, s); shoe(c, u * 0.4, u * 0.78, u, s);
       c.restore(); return;
     }
-    c.translate(0, bounce); c.rotate(lean);
+    c.translate(0, bounce); c.rotate(lean); if (s.wide) c.scale(s.wide, 1);
     var hipY = -u * 1.55, shY = -u * 2.75, ex = back ? 1 : 1;
     var legCol = s.skirt ? "#f1c9a8" : s.bottom;
     // ранец реактивный
@@ -782,7 +813,13 @@
       if (s.skirt && !back) limb(c, side * u * 0.26, hipY, fx, fy - u * 0.15, u * 0.44, legCol);
       shoe(c, fx, fy, u, s, lift);
     }
-    if (s.skirt) { c.fillStyle = s.bottom; c.beginPath(); c.moveTo(-u * 0.55, hipY - u * 0.35); c.lineTo(u * 0.55, hipY - u * 0.35); c.lineTo(u * 0.75, hipY + u * 0.5); c.lineTo(-u * 0.75, hipY + u * 0.5); c.fill(); c.fillStyle = "rgba(0,0,0,.14)"; c.beginPath(); c.moveTo(0, hipY - u * 0.35); c.lineTo(u * 0.55, hipY - u * 0.35); c.lineTo(u * 0.75, hipY + u * 0.5); c.lineTo(0, hipY + u * 0.5); c.fill(); }
+    if (s.skirt) {
+      var skw = s.skirtW || 0.75, skl = s.skirtLen || 0.5;
+      c.fillStyle = s.bottom; c.beginPath(); c.moveTo(-u * 0.55, hipY - u * 0.35); c.lineTo(u * 0.55, hipY - u * 0.35); c.lineTo(u * skw, hipY + u * skl); c.lineTo(-u * skw, hipY + u * skl); c.fill();
+      c.fillStyle = "rgba(0,0,0,.16)"; c.beginPath(); c.moveTo(0, hipY - u * 0.35); c.lineTo(u * 0.55, hipY - u * 0.35); c.lineTo(u * skw, hipY + u * skl); c.lineTo(0, hipY + u * skl); c.fill();
+      c.strokeStyle = "rgba(255,255,255,.1)"; c.lineWidth = u * 0.04; c.beginPath(); c.moveTo(-u * 0.25, hipY - u * 0.3); c.lineTo(-u * skw * 0.55, hipY + u * skl); c.moveTo(u * 0.2, hipY - u * 0.3); c.lineTo(u * skw * 0.5, hipY + u * skl); c.stroke();
+      c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(-u * skw, hipY + u * skl - u * 0.05, u * skw * 2, u * 0.05);
+    }
     // руки сзади-торса
     var swing = o.air || o.jet ? 0 : Math.sin(ph);
     var armUp = o.air ? -u * 0.4 : 0;
@@ -790,13 +827,19 @@
     var tg = c.createLinearGradient(-u * 0.65, 0, u * 0.65, 0); tg.addColorStop(0, shade(s.top, 0.18)); tg.addColorStop(0.55, s.top); tg.addColorStop(1, shade(s.top, -0.25));
     c.fillStyle = tg; c.beginPath();
     c.moveTo(-u * 0.5, hipY - u * 0.1); c.lineTo(u * 0.5, hipY - u * 0.1); c.lineTo(u * 0.66, shY + u * 0.1); c.quadraticCurveTo(0, shY - u * 0.18, -u * 0.66, shY + u * 0.1); c.closePath(); c.fill();
+    if (s.out === "stripes") { // белая рубашка в вертикальную сине-голубую полоску
+      c.save(); c.clip();
+      for (var sp2 = -u * 0.72; sp2 < u * 0.72; sp2 += u * 0.17) { c.fillStyle = "#3d82d4"; c.fillRect(sp2, shY - u * 0.3, u * 0.06, u * 2); c.fillStyle = "#9ccff5"; c.fillRect(sp2 + u * 0.085, shY - u * 0.3, u * 0.05, u * 2); }
+      c.restore();
+      c.fillStyle = "#eef4fb"; c.beginPath(); c.moveTo(-u * 0.3, shY + u * 0.02); c.lineTo(-u * 0.02, shY + u * 0.34); c.lineTo(0, shY - u * 0.06); c.fill(); c.beginPath(); c.moveTo(u * 0.3, shY + u * 0.02); c.lineTo(u * 0.02, shY + u * 0.34); c.lineTo(0, shY - u * 0.06); c.fill();
+    }
     c.lineCap = "round"; c.strokeStyle = "rgba(0,0,0,.13)"; c.lineWidth = u * 0.05; // складки ткани
     c.beginPath(); c.moveTo(-u * 0.3, hipY - u * 0.2); c.quadraticCurveTo(-u * 0.1, hipY - u * 0.7, -u * 0.35, shY + u * 0.5); c.moveTo(u * 0.25, hipY - u * 0.25); c.quadraticCurveTo(u * 0.05, hipY - u * 0.8, u * 0.3, shY + u * 0.55); c.stroke();
     c.strokeStyle = "rgba(255,238,190,.34)"; c.lineWidth = u * 0.07; c.beginPath(); c.moveTo(u * 0.5, hipY - u * 0.1); c.lineTo(u * 0.66, shY + u * 0.1); c.stroke(); // контровой свет справа
     if (s.out === "hoodie" || s.out === "jacket") { c.fillStyle = shade(s.top, -0.18); c.fillRect(-u * 0.52, hipY - u * 0.28, u * 1.04, u * 0.22); }
     if (s.out === "hoodie" && back) { c.fillStyle = shade(s.top, -0.12); c.beginPath(); c.ellipse(0, shY - u * 0.02, u * 0.5, u * 0.3, 0, 0, 7); c.fill(); }
     if (s.out === "uniform") { c.fillStyle = s.top2; c.fillRect(-u * 0.6, hipY - u * 0.95, u * 1.2, u * 0.16); c.fillRect(-u * 0.6, hipY - u * 0.6, u * 1.2, u * 0.12); c.fillStyle = "#10172a"; c.fillRect(-u * 0.52, hipY - u * 0.15, u * 1.04, u * 0.14); }
-    if ((s.out === "blazer" || s.out === "cardigan") && !back) { c.fillStyle = s.top2; c.beginPath(); c.moveTo(-u * 0.28, shY + u * 0.05); c.lineTo(0, shY + u * 0.7); c.lineTo(u * 0.28, shY + u * 0.05); c.fill(); }
+    if ((s.out === "blazer" || s.out === "cardigan" || s.out === "dress") && !back) { c.fillStyle = s.top2; c.beginPath(); c.moveTo(-u * 0.28, shY + u * 0.05); c.lineTo(0, shY + u * 0.7); c.lineTo(u * 0.28, shY + u * 0.05); c.fill(); }
     if (s.out === "blazer" && back) { c.strokeStyle = shade(s.top, -0.3); c.lineWidth = u * 0.06; c.beginPath(); c.moveTo(0, shY + u * 0.2); c.lineTo(0, hipY); c.stroke(); }
     if (s.text && back) { c.fillStyle = s.out === "uniform" ? "#facc15" : s.top2; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 " + u * (s.text.length > 2 ? 0.3 : 0.6) + "px sans-serif"; c.fillText(s.text, 0, shY + u * 0.6); }
     if (s.bag && back) {
@@ -815,7 +858,7 @@
     }
     // шея и голова
     c.fillStyle = shade(s.skin, -0.2); c.fillRect(-u * 0.15, shY - u * 0.3, u * 0.3, u * 0.4);
-    head(c, s, 0, shY - u * 0.6, u * 0.62, view, o);
+    c.save(); if (s.wide) c.scale((1 + (s.wide - 1) * 0.35) / s.wide, 1); head(c, s, 0, shY - u * 0.6, u * 0.62, view, o); c.restore();
     c.restore();
   }
 
@@ -934,10 +977,12 @@
     raf = requestAnimationFrame(frame);
   }
   function drawMenuHero() {
-    var s = skinById(save.skin), uu = Math.min(W * 0.17, H * 0.1), x = W / 2, y = H * 0.56 + Math.sin(g.t * 5) * 3 * dpr;
-    var gl = cx.createRadialGradient(x, y - uu * 2, 0, x, y - uu * 2, uu * 4); gl.addColorStop(0, "rgba(139,123,255,.35)"); gl.addColorStop(1, "rgba(139,123,255,0)"); cx.fillStyle = gl; cx.fillRect(0, 0, W, H);
-    cx.fillStyle = "rgba(0,0,0,.35)"; cx.beginPath(); cx.ellipse(x, H * 0.56 + 4 * dpr, uu * 1.1, uu * 0.3, 0, 0, 7); cx.fill();
-    char(cx, s, x, y, uu, { ph: g.t * 9, view: "front", t: g.t });
+    var s = skinById(save.skin), ch = skinById(save.chaser), uu = Math.min(W * 0.14, H * 0.075), fy = H * 0.5, bob = Math.sin(g.t * 5) * 3 * dpr;
+    var x1 = W * 0.37, x2 = W * 0.73, u2 = uu * 0.92;
+    var gl = cx.createRadialGradient(W / 2, fy - uu * 2, 0, W / 2, fy - uu * 2, uu * 5); gl.addColorStop(0, "rgba(139,123,255,.32)"); gl.addColorStop(1, "rgba(139,123,255,0)"); cx.fillStyle = gl; cx.fillRect(0, 0, W, H);
+    blob(x2, fy + 4 * dpr, u2 * 1.3, u2 * 0.36, 0.45); blob(x1, fy + 4 * dpr, uu * 1.3, uu * 0.36, 0.5);
+    char(cx, ch, x2, fy + Math.sin(g.t * 4 + 1) * 2 * dpr, u2, { ph: g.t * 8 + 2, view: "front", t: g.t });
+    char(cx, s, x1, fy + bob, uu, { ph: g.t * 9, view: "front", t: g.t });
   }
 
   /* ================= экраны ================= */
@@ -948,11 +993,12 @@
     "#rn .ov>*{pointer-events:auto}#rn .ov[hidden]{display:none}" +
     "#rn .ttl{font-size:clamp(30px,8.5vw,52px);font-weight:900;font-style:italic;line-height:1;color:#fff;text-shadow:0 3px 0 #5b2aa8,0 6px 16px rgba(60,20,140,.6);letter-spacing:.5px;transform:rotate(-2deg)}" +
     "#rn .sub{font-size:14px;font-weight:800;color:#fff;margin-top:8px;text-shadow:0 1px 0 #3b1d78,0 2px 8px rgba(0,0,0,.7)}" +
-    "#rn .bot{width:100%;max-width:560px;display:flex;flex-direction:column;gap:12px;align-items:center}" +
-    "#rn .skins{display:flex;gap:10px;overflow-x:auto;width:100%;padding:6px 6px 10px;scroll-snap-type:x proximity;scrollbar-width:none}#rn .skins::-webkit-scrollbar{display:none}" +
-    "#rn .sk{flex:none;scroll-snap-align:center;width:92px;background:rgba(18,22,44,.82);border:2px solid #343a62;border-radius:18px;padding:6px 4px 8px;color:#fff;font:inherit;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(4px)}" +
-    "#rn .sk.on{border-color:#ffd23f;background:rgba(60,48,110,.9)}#rn .sk[disabled]{opacity:.5}#rn .sk canvas{width:64px;height:78px;display:block;margin:0 auto 4px}" +
-    "#rn .sk small{display:block;font-weight:700;color:#9fb0d6;font-size:11px}" +
+    "#rn .bot{width:100%;max-width:560px;display:flex;flex-direction:column;gap:8px;align-items:center}" +
+    "#rn .skins{display:flex;gap:8px;overflow-x:auto;width:100%;padding:4px 6px 6px;scroll-snap-type:x proximity;scrollbar-width:none}#rn .skins::-webkit-scrollbar{display:none}" +
+    "#rn .sk{flex:none;scroll-snap-align:center;width:80px;background:rgba(18,22,44,.82);border:2px solid #343a62;border-radius:16px;padding:4px 3px 6px;color:#fff;font:inherit;font-size:11px;font-weight:800;line-height:1.15;cursor:pointer;backdrop-filter:blur(4px)}" +
+    "#rn .lbl{align-self:flex-start;font-size:12px;font-weight:900;letter-spacing:.8px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);padding-left:8px;margin-bottom:-6px}#rn .grp{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px}" +
+    "#rn .sk.on{border-color:#ffd23f;background:rgba(60,48,110,.9)}#rn .sk[disabled]{opacity:.5}#rn .sk canvas{width:54px;height:66px;display:block;margin:0 auto 2px}" +
+    "#rn .sk small{display:block;font-weight:700;color:#9fb0d6;font-size:10px}" +
     "#rn button.go{border:0;border-bottom:5px solid #1b8f3c;border-radius:20px;background:linear-gradient(#5be07a,#2fbf56);color:#fff;font:inherit;font-weight:900;font-size:22px;letter-spacing:1px;padding:14px 56px;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.25);box-shadow:0 8px 22px rgba(0,0,0,.4)}" +
     "#rn button.go:active{transform:translateY(3px);border-bottom-width:2px}" +
     "#rn button.sec{white-space:nowrap;border:0;border-radius:14px;background:rgba(18,22,44,.8);color:#fff;font:inherit;font-weight:700;padding:10px 18px;cursor:pointer}" +
@@ -1004,16 +1050,24 @@
     var c = canvas.getContext("2d"); c.clearRect(0, 0, canvas.width, canvas.height);
     char(c, s, canvas.width / 2, canvas.height - 14, 25, { ph: 0.6, view: "front", t: 0 });
   }
-  function skinCard(s) {
-    var open = save.best >= s.need, b = document.createElement("button");
-    b.className = "sk" + (save.skin === s.id ? " on" : ""); b.type = "button"; b.disabled = !open;
+  function skinCard(s, kind) {
+    var cur = (kind === "run" ? save.skin : save.chaser) === s.id, open = kind === "run" ? save.best >= s.need : true, b = document.createElement("button");
+    b.className = "sk" + (cur ? " on" : ""); b.type = "button"; b.disabled = !open;
     var c = document.createElement("canvas"); c.width = 128; c.height = 156; drawCard(c, s);
     var t = document.createElement("div"); t.textContent = s.name;
-    var sm = document.createElement("small"); sm.textContent = open ? (save.skin === s.id ? "выбран" : "открыт") : "🔒 " + s.need + " м";
+    var sm = document.createElement("small"); sm.textContent = open ? (cur ? "выбран" : "\u00a0") : "🔒 " + s.need + " м";
     b.append(c, t, sm);
-    b.onclick = function () { save.skin = s.id; store(); showMenu(); };
+    b.onclick = function () { if (kind === "run") save.skin = s.id; else save.chaser = s.id; store(); showMenu(); };
     ui.cards.push([c, s]);
     return b;
+  }
+  function skinRow(label, kind) {
+    var grp = document.createElement("div"); grp.className = "grp";
+    var l = document.createElement("div"); l.className = "lbl"; l.textContent = label;
+    var row = document.createElement("div"); row.className = "skins";
+    row.append.apply(row, SKINS.filter(function (s) { return s.role === kind; }).map(function (s) { return skinCard(s, kind); }));
+    grp.append(l, row);
+    return grp;
   }
   function showMenu() {
     paused = false; ui.pov.hidden = true; ui.pause.hidden = true;
@@ -1025,22 +1079,25 @@
     var sb = document.createElement("div"); sb.className = "sub"; sb.textContent = "Рекорд " + save.best + " м · монет " + save.coins;
     top.append(h, sb);
     var bot = document.createElement("div"); bot.className = "bot";
-    var skins = document.createElement("div"); skins.className = "skins"; skins.append.apply(skins, SKINS.map(skinCard));
+    var r1 = skinRow("ТЫ", "run"), r2 = skinRow("ОТ КОГО БЕЖИШЬ", "chase");
     var go = document.createElement("button"); go.className = "go"; go.type = "button"; go.textContent = "▶ БЕЖАТЬ"; go.onclick = start;
     var row = document.createElement("div"); row.className = "row";
     var ex = document.createElement("button"); ex.className = "sec"; ex.type = "button"; ex.textContent = "← Выход"; ex.onclick = function () { if (onExit) onExit(); };
     var hint = document.createElement("div"); hint.className = "chip"; hint.textContent = "Свайпы: ← → прыжок ↑ подкат ↓";
     row.append(ex, hint);
-    bot.append(skins, go, row);
+    bot.append(r1, r2, go, row);
     ov.append(top, bot);
-    var on = skins.querySelector(".on"); if (on) setTimeout(function () { on.scrollIntoView({ inline: "center", block: "nearest" }); }, 0);
+    setTimeout(function () { var on = ov.querySelectorAll(".sk.on"); for (var i = 0; i < on.length; i++) on[i].scrollIntoView({ inline: "center", block: "nearest" }); }, 0);
   }
   function showEnd(d, sc, rec) {
     if (!running || !ui) return;
     ui.play = false; ui.pause.hidden = true; ui.menuHero = false;
     var ov = ui.pov; ov.hidden = false; ov.replaceChildren();
     var p = document.createElement("div"); p.className = "panel";
-    var h = document.createElement("h2"); h.textContent = g && g.win ? "Успел на пару! 🎓" : "Поймали! 🚨";
+    var won = g && g.win, ch = g ? g.chaser : null;
+    if (!won && ch) { var pc = document.createElement("canvas"); pc.width = 128; pc.height = 156; pc.style.cssText = "width:80px;height:98px"; drawCard(pc, ch); p.append(pc); }
+    var h = document.createElement("h2"); h.textContent = won ? "Успел на пару! 🎓" : !ch ? "Поймали! 🚨" : ch.id === "guard" ? "Охранник поймал! 🚨" : ch.name + " поймала!";
+    h.style.fontSize = "24px";
     var big = document.createElement("div"); big.className = "big"; big.textContent = sc;
     var pp = document.createElement("p"); pp.textContent = d + " м · монет " + g.coins + (rec ? " · новый рекорд!" : " · рекорд " + save.best + " м");
     var go = document.createElement("button"); go.className = "go"; go.type = "button"; go.textContent = "↻ ЕЩЁ РАЗ"; go.onclick = function () { ui.pov.hidden = true; start(); };

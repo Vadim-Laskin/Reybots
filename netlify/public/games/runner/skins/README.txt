@@ -1,1 +1,3 @@
-Сюда кладите фото персонажей: student.png, guard.png, mir.png, zigulya.png, g1.png, g2.png, g3.png (квадратные, лицо по центру).
+Фото персонажей (по желанию): квадратные PNG с лицом по центру.
+Бегуны: student.png, g1.png, g2.png, g3.png
+Преследователи: guard.png (охранник), mir.png (Мира Михайловна), olga.png (Ольга Юрьевна), zigulya.png

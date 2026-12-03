@@ -66,6 +66,7 @@
   }
 
   /* ================= забег ================= */
+  var intro = null, introOff = 0;
   function newRun(demo) {
     var s = skinById(save.skin);
     g = {
@@ -211,7 +212,7 @@
       if (it.vz) it.z -= it.vz * dt;
       var rel = it.z - g.z, len = it.len || 0.4;
       if (rel + len < NEAR - 0.5) { g.items.splice(i, 1); continue; }
-      if (g.demo) continue;
+      if (g.demo && !(intro && it.k === "coin")) continue;
       var dl = Math.abs(g.pos - it.lane);
       if (it.k === "coin" || it.k === "pu") {
         if (g.mag > 0 && it.k === "coin" && rel < 9 && rel > -1.5) { it.lane += (g.pos - it.lane) * Math.min(1, dt * 9); it.z -= rel * Math.min(1, dt * 6); it.y += (g.y + 0.6 - it.y) * Math.min(1, dt * 8); rel = it.z - g.z; dl = Math.abs(g.pos - it.lane); }
@@ -869,13 +870,15 @@
   }
   function drawHero() {
     var uu = LW * 0.3, x = W / 2 + (g.pos - 1 - g.camX) * LW, gh = groundH(), y = PY(0, g.y);
+    if (intro) { cx.save(); cx.translate(0, introOff); }
     var sh = clamp(1 - (g.y - gh) * 0.18, 0.4, 1), hgt = Math.max(0, g.y - gh);
     blob(x - uu * (0.35 + hgt * 0.3), PY(0, gh) + uu * 0.04, uu * 1.35 * sh, uu * 0.46 * sh, 0.55 * sh);
     blob(x, PY(0, gh), uu * 0.62 * sh, uu * 0.2 * sh, 0.45 * sh);
     char(cx, g.skin, x, y, uu, heroPose());
+    if (intro) cx.restore();
   }
   function drawChaser() {
-    if (g.chaseZ < -3.3) return;
+    if (g.chaseZ < (intro ? -5.6 : -3.3)) return;
     var z = g.chaseZ, k = F / (F + z), uu = LW * 0.3 * k, x = W / 2 + (g.pos - 1 - g.camX) * LW * k, y = PY(z, 0);
     blob(x - uu * 0.35, y + uu * 0.04, uu * 1.35, uu * 0.46, 0.5); blob(x, y, uu * 0.62, uu * 0.2, 0.4);
     char(cx, g.chaser, x, y, uu, { ph: g.run * 2 + 1.5, view: "back" });
@@ -917,7 +920,7 @@
     for (i = 0; i < g.fx.length; i++) { var f = g.fx[i]; cx.globalAlpha = clamp(f.l / f.m, 0, 1); cx.fillStyle = f.c; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }
     cx.globalAlpha = 1;
     // линии скорости
-    if (g.speed > 20 && !g.demo) { cx.strokeStyle = "rgba(255,255,255,.22)"; cx.lineWidth = 2 * dpr; for (i = 0; i < 7; i++) { var a = hash(i * 9 + Math.floor(g.t * 12)) * 7, rr = (0.25 + hash(i * 3 + Math.floor(g.t * 12)) * 0.2) * H, x0 = W / 2 + Math.cos(a) * rr, y0 = HOR + (G0 - HOR) * 0.5 + Math.sin(a) * rr * 0.9; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x0 + Math.cos(a) * rr * 0.25, y0 + Math.sin(a) * rr * 0.25); cx.stroke(); } }
+    if (g.speed > 20 && (!g.demo || intro)) { cx.strokeStyle = "rgba(255,255,255,.22)"; cx.lineWidth = 2 * dpr; for (i = 0; i < 7; i++) { var a = hash(i * 9 + Math.floor(g.t * 12)) * 7, rr = (0.25 + hash(i * 3 + Math.floor(g.t * 12)) * 0.2) * H, x0 = W / 2 + Math.cos(a) * rr, y0 = HOR + (G0 - HOR) * 0.5 + Math.sin(a) * rr * 0.9; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x0 + Math.cos(a) * rr * 0.25, y0 + Math.sin(a) * rr * 0.25); cx.stroke(); } }
     cx.restore();
     if (Q >= 1) { // цветокоррекция: тёплый свет от солнца справа-сверху и холодные тени слева-снизу
       var cg = cx.createLinearGradient(W, 0, 0, H); cg.addColorStop(0, "rgba(255,176,96,.16)"); cg.addColorStop(0.5, "rgba(255,255,255,0)"); cg.addColorStop(1, "rgba(40,78,160,.2)");
@@ -968,12 +971,41 @@
   function frame(ts) {
     if (!running) return;
     var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
+    if (intro) stepIntro(dt);
     if (g && !paused) { step(dt); }
     qEma += (dt - qEma) * 0.05;
     if (qEma > 0.031 && Q > 0 && ui && ui.play) { if (++qSlow > 45) { Q--; qSlow = 0; qEma = 0.02; } } else qSlow = Math.max(0, qSlow - 1);
     if (g) draw();
     if (g && ui && !ui.play && ui.menuHero) drawMenuHero();
     raf = requestAnimationFrame(frame);
+  }
+  /* ================= заставка: тот же движок, что и в игре ================= */
+  function ease(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  function startIntro() {
+    newRun(true); g.menuHero = false; g.botT = 1e9; g.nextAt = 1e9; g.speed = 7; g.chaseZ = -6;
+    ui.play = false; ui.menuHero = false; ui.ov.hidden = true; ui.pov.hidden = true; ui.pause.hidden = true;
+    intro = { t: 0, hit: false, done: false }; introOff = H * 0.6;
+    add("train", 0, 16, { len: 24, col: COLS[1], vz: 0 }); add("train", 2, 46, { len: 20, col: COLS[4], vz: 0 }); add("train", 0, 70, { len: 18, col: COLS[2], vz: 0 });
+    coinsLine(1, 9, 10, 1.9);
+    var box = document.createElement("div"); box.className = "itl"; box.innerHTML = "<b>БЕГОМ ДО ПАРЫ!</b><i>не опоздай на урок</i>";
+    var fl = document.createElement("div"); fl.className = "iflash";
+    ui.itl = [box, fl]; ui.box.append(box, fl);
+    for (var i = 0; i < 6; i++) (function (k) { setTimeout(function () { if (intro) tone(95 + (k % 2) * 20, 0.1, "triangle", 0.05); }, 250 + k * 170); })(i);
+    tone(60, 1.2, "sawtooth", 0.04, 240);
+  }
+  function stepIntro(dt) {
+    var t = (intro.t += dt);
+    g.speed = 7 + 19 * ease(t / 2.2);
+    introOff = H * 0.6 * (1 - ease(t / 0.95));
+    g.chaseZ = t < 0.8 ? -4.4 : -4.4 + 2.0 * ease((t - 0.8) / 1.3);
+    if (t > 1.35 && !intro.hit) { intro.hit = true; g.shake = 0.18; [392, 523, 659, 784].forEach(function (f, i) { setTimeout(function () { tone(f, 0.5, "square", 0.04); }, 70 * i); }); }
+    if (t > 3.4 && !intro.done) endIntro();
+  }
+  function endIntro() {
+    if (!intro || intro.done) return;
+    intro.done = true;
+    if (ui && ui.itl) ui.itl[0].classList.add("iout");
+    setTimeout(function () { if (!running || !ui) return; intro = null; introOff = 0; showMenu(); if (ui.itl) { ui.itl.forEach(function (e) { e.remove(); }); ui.itl = null; } }, 330);
   }
   function drawMenuHero() {
     var s = skinById(save.skin), ch = skinById(save.chaser), uu = Math.min(W * 0.14, H * 0.075), fy = H * 0.5, bob = Math.sin(g.t * 5) * 3 * dpr;
@@ -1005,6 +1037,12 @@
     "#rn .chip{font-size:12px;background:rgba(10,14,30,.62);border-radius:14px;padding:7px 12px;font-weight:800;font-size:14px}" +
     "#rn .pause{position:absolute;right:12px;top:calc(var(--top,0px) + 12px);width:42px;height:42px;border:0;border-radius:14px;background:rgba(10,14,30,.6);color:#fff;font-size:18px;font-weight:900;cursor:pointer}" +
     "#rn .pause[hidden]{display:none}" +
+    "#rn .itl{position:absolute;left:0;right:0;top:calc(var(--top,0px) + 7%);text-align:center;pointer-events:none}" +
+    "#rn .itl b{display:block;font-size:clamp(28px,9vw,56px);font-weight:900;font-style:italic;line-height:1;white-space:nowrap;color:#fff;text-shadow:0 3px 0 #5b2aa8,0 6px 16px rgba(60,20,140,.6);animation:rn-slam .7s 1.35s cubic-bezier(.2,1.3,.4,1) backwards}" +
+    "#rn .itl i{display:block;font-style:normal;margin-top:10px;font-size:clamp(15px,4.6vw,22px);font-weight:800;color:#fff;text-shadow:0 1px 0 #3b1d78,0 2px 8px rgba(0,0,0,.8);animation:rn-sub .5s 1.85s backwards}" +
+    "#rn .iflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;animation:rn-flash .6s 1.35s ease-out}" +
+    "#rn .iout{animation:rn-out .35s forwards}" +
+    "@keyframes rn-slam{from{opacity:0;transform:scale(3.2) skewX(-16deg)}}@keyframes rn-sub{from{opacity:0;transform:translateY(14px)}}@keyframes rn-flash{20%{opacity:.85}}@keyframes rn-out{to{opacity:0}}" +
     "#rn .panel{margin:auto;background:rgba(14,18,40,.92);border:2px solid #3a4075;border-radius:24px;padding:22px 26px;display:flex;flex-direction:column;gap:12px;align-items:center;min-width:min(86vw,320px)}" +
     "#rn .panel h2{margin:0;font-size:30px;font-weight:900}#rn .big{font-size:44px;font-weight:900;color:#ffd23f;line-height:1}#rn .panel p{margin:0;color:#aab6dd;font-size:14px}";
 
@@ -1117,7 +1155,8 @@
   root.ReyRunner = {
     open: function (el, exit) {
       host = el; onExit = exit; running = true; ui = null; paused = false;
-      el.hidden = false; ensureUi(); measure(); showMenu();
+      el.hidden = false; ensureUi(); measure(); intro = null; startIntro();
+      ui.box.addEventListener("pointerdown", function () { if (intro && intro.t > 0.5) endIntro(); });
       if (!bound) { bound = true; window.addEventListener("resize", function () { if (ui) measure(); }); window.addEventListener("keydown", onKey); }
       cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame);
       setTimeout(measure, 150);

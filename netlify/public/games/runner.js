@@ -1083,8 +1083,9 @@
     var row = document.createElement("div"); row.className = "row";
     var ex = document.createElement("button"); ex.className = "sec"; ex.type = "button"; ex.textContent = "← Выход"; ex.onclick = function () { if (onExit) onExit(); };
     var hint = document.createElement("div"); hint.className = "chip"; hint.textContent = "Свайпы: ← → прыжок ↑ подкат ↓";
-    row.append(ex, hint);
-    bot.append(r1, r2, go, row);
+    var lb = document.createElement("button"); lb.className = "sec"; lb.type = "button"; lb.textContent = "🏆 Лидеры"; lb.onclick = function () { if (root.ReyLB) root.ReyLB.open("runner"); };
+    row.append(ex, lb);
+    bot.append(r1, r2, go, row, hint);
     ov.append(top, bot);
     setTimeout(function () { var on = ov.querySelectorAll(".sk.on"); for (var i = 0; i < on.length; i++) on[i].scrollIntoView({ inline: "center", block: "nearest" }); }, 0);
   }
@@ -1101,7 +1102,9 @@
     var pp = document.createElement("p"); pp.textContent = d + " м · монет " + g.coins + (rec ? " · новый рекорд!" : " · рекорд " + save.best + " м");
     var go = document.createElement("button"); go.className = "go"; go.type = "button"; go.textContent = "↻ ЕЩЁ РАЗ"; go.onclick = function () { ui.pov.hidden = true; start(); };
     var m = document.createElement("button"); m.className = "sec"; m.type = "button"; m.textContent = "Меню и герои"; m.onclick = function () { ui.pov.hidden = true; showMenu(); };
-    p.append(h, big, pp, go, m); ov.append(p);
+    var lb = document.createElement("button"); lb.className = "sec"; lb.type = "button"; lb.textContent = "🏆 Таблица лидеров"; lb.onclick = function () { if (root.ReyLB) root.ReyLB.open("runner"); };
+    try { if (root.ReyLB) root.ReyLB.sync(); } catch (e) {}
+    p.append(h, big, pp, go, lb, m); ov.append(p);
   }
   function start() {
     newRun(false); g.menuHero = false; ui.ov.hidden = true; ui.pov.hidden = true; ui.menuHero = false; ui.play = true; paused = false;

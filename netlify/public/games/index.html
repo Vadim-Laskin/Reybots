@@ -81,6 +81,10 @@ kbd{font:inherit;font-weight:700;color:var(--text);background:var(--card);border
 .lb-row.me{outline:2px solid var(--accent)}.lb-row .pl{width:34px;font-weight:900;font-size:18px;text-align:center}
 .lb-row .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb-row .sc{font-weight:900;color:var(--green)}
 #board .note{color:var(--muted);margin:10px 0}
+#lbm{position:fixed;inset:0;z-index:250;background:rgba(5,6,12,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)}
+#lbm[hidden]{display:none}
+#lbm .box{width:min(440px,100%);max-height:90vh;overflow:auto;background:#12162a;border-radius:22px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#lbm h2{margin:0 0 4px;font-size:22px}#lbm .btn{margin-top:14px;width:100%}
 .idea .adm .btn,.idea .del{padding:8px 12px;font-size:13px;background:var(--line)}
 .idea .adm .btn.main{background:var(--accent)}
 .idea .del{margin-top:10px}
@@ -227,6 +231,7 @@ header,h2.sec{animation:rise .5s backwards}
   <div id="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> фигура · <kbd>←↑↓→</kbd> двигать · <kbd>Enter</kbd> поставить · <kbd>S</kbd> сменить · <kbd>R</kbd> заново · <kbd>Backspace</kbd> назад · <kbd>F</kbd> весь экран</div>
 </div>
 
+<div id="lbm" hidden><div class="box"><h2 id="lbm-t"></h2><div class="note" id="lbm-n" style="color:var(--muted);margin:6px 0"></div><div id="lbm-l"></div><button id="lbm-x" class="btn main" type="button">Закрыть</button></div></div>
 <div id="toast" hidden></div>
 
 <script src="/plane.js"></script>
@@ -474,10 +479,12 @@ function openBoard(id) {
     const b = document.createElement("button"); b.className = "btn" + (g === boardGame ? " on" : ""); b.type = "button"; b.textContent = g.title;
     b.onclick = () => openBoard(g.id); return b;
   }));
-  const list = $("#board-list"), note = $("#board-note"), g = boardGame;
+  lbRender(boardGame, $("#board-list"), $("#board-note"), () => boardGame);
+}
+function lbRender(g, list, note, still) {
   list.replaceChildren(); note.textContent = "Загружаю…";
   lbSync().then(() => lbPost("lb_get", g.id)).then((r) => {
-    if (boardGame !== g) return;
+    if (still() !== g) return;
     const what = g.unit === "★" ? "Считаются собранные звёзды" : "Считается лучшая дистанция";
     note.textContent = r.top.length ? what + (r.mine && r.mine.place > 20 ? ` · ты на ${r.mine.place} месте: ${r.mine.score} ${g.unit}` : "") : "Пока никого нет. Сыграй первым!";
     list.replaceChildren(...r.top.map((x) => {
@@ -487,9 +494,20 @@ function openBoard(id) {
       }
       return row;
     }));
-  }).catch((e) => { if (boardGame === g) note.textContent = e.status ? e.message : "Нет связи с сервером."; });
+  }).catch((e) => { if (still() === g) note.textContent = e.status ? e.message : "Нет связи с сервером."; });
 }
 $("#lb-open").onclick = () => openBoard();
+// таблица прямо из игры: окно поверх игры, сама игра не закрывается
+let lbm = null;
+window.ReyLB = {
+  open(id) {
+    const g = GAMES.find((x) => x.id === id); if (!g) return;
+    lbm = g; $("#lbm-t").textContent = "🏆 " + g.title; $("#lbm").hidden = false;
+    lbRender(g, $("#lbm-l"), $("#lbm-n"), () => lbm);
+  },
+  sync() { lbSync(); },
+};
+$("#lbm-x").onclick = () => { lbm = null; $("#lbm").hidden = true; };
 $("#board-back").onclick = () => library();
 function openIdeas() { view("ideas"); loadIdeas(); }
 $("#ideas-back").onclick = () => library();

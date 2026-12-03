@@ -401,7 +401,7 @@
     var got = Object.keys(save.stars).reduce(function (s, k) { return s + save.stars[k]; }, 0);
     var mute = btn(save.mute ? "🔇" : "🔊", function () { save.mute = !save.mute; persist(); mute.textContent = save.mute ? "🔇" : "🔊"; });
     mute.setAttribute("aria-label", "Звук");
-    top.append(btn("←", function () { api.onExit(); }), el("h1", null, "Блоки"), el("b", null, "★ " + got + "/" + TOTAL * 3), mute);
+    top.append(btn("←", function () { api.onExit(); }), el("h1", null, "Блоки"), el("b", null, "★ " + got + "/" + TOTAL * 3), btn("🏆", function () { if (root.ReyLB) root.ReyLB.open("blocks"); }), mute);
     host.append(top);
     var cur = 1;
     while (cur < TOTAL && stars(cur) > 0) cur++;
@@ -658,6 +658,7 @@
       box.append(btn("Ещё раз", function () { start(n); }, "main"));
     }
     if (o.win) box.append(btn("Переиграть", function () { start(n); }));
+    if (o.win) try { root.ReyLB && root.ReyLB.sync(); } catch (e) {}
     box.append(btn("К уровням", showMap));
     m.append(box); doc.body.append(m);
   }

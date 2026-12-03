@@ -555,7 +555,7 @@
       grid.append(b);
     })(i);
     var row = el("div", "rc-row");
-    row.append(btn("∞ Бесконечный заезд" + (save.best ? " · рекорд " + save.best + " м" : ""), function () { start(0); }, "main"), btn("🛒 Магазин", openShop));
+    row.append(btn("∞ Бесконечный заезд" + (save.best ? " · рекорд " + save.best + " м" : ""), function () { start(0); }, "main"), btn("🛒 Магазин", openShop), btn("🏆 Лидеры", function () { if (root.ReyLB) root.ReyLB.open("racer"); }));
     m.append(top, grid, row);
     layer.append(m);
   }
@@ -764,7 +764,8 @@
       else text = "Пройдено " + Math.floor((G.dist / spec(n).length) * 100) + "% · " + text;
       beep([330, 247, 165], 0.16, "sawtooth", 0.07); haptic("lose");
     }
-    buttons.push(btn("Заново", function () { start(n); }, o.win ? "" : "main"), btn("В меню", showMenu));
+    try { if (root.ReyLB) root.ReyLB.sync(); } catch (e) {}
+    buttons.push(btn("Заново", function () { start(n); }, o.win ? "" : "main"), btn("🏆", function () { if (root.ReyLB) root.ReyLB.open("racer"); }), btn("В меню", showMenu));
     modal(title, text, buttons, extra);
   }
 

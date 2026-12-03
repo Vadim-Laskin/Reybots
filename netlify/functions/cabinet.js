@@ -675,7 +675,11 @@ async function main(event) {
   const asLehi = async () => (admin && !!TM.on) || (await lehi.isTarget(st, user));
   // реестр «Рыцари и оруженосцы»: актуальные юзернеймы по закреплённым ID; сюда доходят только участники группы
   if (body.action === "registry") {
-    return out(200, { people: await registry.resolve(st) });
+    return out(200, await registry.view(st, user.id));
+  }
+  if (body.action === "registry_set") {
+    const r = await registry.setSquire(st, user.id, String(body.squire || ""));
+    return r.error ? out(r.status, { error: r.error }) : out(200, r);
   }
 
   if (body.action === "lehi_names") {

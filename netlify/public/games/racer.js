@@ -579,8 +579,7 @@
     var tab = shop.tab, m = el("div", "rc-shop"), top = el("div", "rc-top"), tabs = el("div", "rc-row");
     var go = function (fn, id) { return function () { fn(); showShop(id); }; };
     var tag = function (b, id) { b.dataset.id = id; return b; };
-    top.append(btn("←", showMenu), el("h1", null, "Магазин"), btn("+500 (тест)", go(function () { save.wallet += 500; persist(); }, "test")), el("span", "rc-wallet", "💎 " + save.wallet));
-    tag(top.children[2], "test");
+    top.append(btn("←", showMenu), el("h1", null, "Магазин"), el("span", "rc-wallet", "💎 " + save.wallet));
     [["ship", "Корабль"], ["bg", "Фон"], ["ai", "✨ От ИИ"]].forEach(function (t) {
       tabs.append(tag(btn(t[1], go(function () { shop.tab = t[0]; }, t[0]), t[0] === tab ? "on" : ""), t[0]));
     });

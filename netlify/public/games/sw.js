@@ -1,5 +1,5 @@
 // сначала сеть, без связи — сохранённая копия (только файлы игрового приложения)
-const CACHE = "rey-games-4";
+const CACHE = "rey-games-5";
 const FILES = ["/games/", "/games/manifest.webmanifest", "/games/icon-192.png", "/cabinet/blocks.js", "/games/racer.js", "/games/runner.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

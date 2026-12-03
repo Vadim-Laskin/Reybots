@@ -16,16 +16,15 @@
   ];
   // Персонажи. role: "run" — за кого бежим, "chase" — от кого убегаем. need — метров рекорда, чтобы открыть бегуна.
   var SKINS = [
-    { id: "student", role: "run", name: "Студент", need: 0, skin: "#f1c27d", hair: "#3a2415", style: "short", top: "#2f6fe0", top2: "#ffffff", bottom: "#2c3a57", shoes: "#f4f4f4", out: "hoodie", bag: "#ffb81c" },
-    { id: "g1", role: "run", name: "Группа 1", need: 500, skin: "#e9b98f", hair: "#111111", style: "short", top: "#d93636", top2: "#ffffff", bottom: "#33415c", shoes: "#ffffff", out: "hoodie", bag: "#222a3a" },
-    { id: "g2", role: "run", name: "Группа 2", need: 1000, skin: "#f3cfae", hair: "#8a4f24", style: "pony", top: "#f59e0b", top2: "#fff7e0", bottom: "#3b5a8a", shoes: "#ffffff", out: "jacket", bag: "#e11d48" },
-    { id: "g3", role: "run", name: "Группа 3", need: 1500, skin: "#d9a577", hair: "#2a2a2a", style: "cap", top: "#1fa650", top2: "#ffffff", bottom: "#2a2f3a", shoes: "#f4f4f4", out: "jacket", bag: "#3b82f6" },
+    { id: "student", role: "run", name: "Студент 1", need: 0, skin: "#f1c27d", hair: "#3a2415", style: "short", top: "#2f6fe0", top2: "#ffffff", bottom: "#2c3a57", shoes: "#f4f4f4", out: "hoodie", bag: "#ffb81c" },
+    { id: "g1", role: "run", name: "Студент 2", need: 500, skin: "#e9b98f", hair: "#111111", style: "short", top: "#d93636", top2: "#ffffff", bottom: "#33415c", shoes: "#ffffff", out: "hoodie", bag: "#222a3a" },
+    { id: "g2", role: "run", name: "Студент 3", need: 1000, skin: "#f3cfae", hair: "#8a4f24", style: "pony", top: "#f59e0b", top2: "#fff7e0", bottom: "#3b5a8a", shoes: "#ffffff", out: "jacket", bag: "#e11d48" },
+    { id: "g3", role: "run", name: "Студент 4", need: 1500, skin: "#d9a577", hair: "#2a2a2a", style: "cap", top: "#1fa650", top2: "#ffffff", bottom: "#2a2f3a", shoes: "#f4f4f4", out: "jacket", bag: "#3b82f6" },
     { id: "guard", role: "chase", name: "Охранник", need: 0, skin: "#e8b88a", hair: "#222222", style: "guard", top: "#1f2a44", top2: "#facc15", bottom: "#10172a", shoes: "#0b0f1a", out: "uniform", text: "ОХРАНА" },
     // Мира Михайловна: худая, строгая, белая рубашка в вертикальную сине-голубую полоску
-    { id: "mir", role: "chase", name: "Мира Михайловна", need: 0, skin: "#f4d9c4", hair: "#8a8176", style: "bun", top: "#f6f8fc", top2: "#cfe3f7", bottom: "#262b36", shoes: "#15171c", out: "stripes", mood: "angry", wide: 0.84 },
+    { id: "mir", role: "chase", name: "Мира Михайловна", need: 0, skin: "#f4d9c4", hair: "#8a8176", style: "short", top: "#f6f8fc", top2: "#cfe3f7", bottom: "#262b36", shoes: "#15171c", out: "stripes", mood: "angry", wide: 0.84 },
     // Ольга Юрьевна: добрая, полнее, тёмное платье до колен
-    { id: "olga", role: "chase", name: "Ольга Юрьевна", need: 0, skin: "#f0c7a3", hair: "#5a3828", style: "bob", top: "#2a2838", top2: "#e8e6f0", bottom: "#2a2838", shoes: "#1c1b25", out: "dress", skirt: true, skirtLen: 0.86, skirtW: 0.98, mood: "kind", wide: 1.26 },
-    { id: "zigulya", role: "chase", name: "Зигуля", need: 0, skin: "#f0c8a0", hair: "#4a2e1b", style: "pony", top: "#0e9f8e", top2: "#e6fffb", bottom: "#161b26", shoes: "#161b26", out: "blazer", glasses: true, text: "π" }
+    { id: "olga", role: "chase", name: "Ольга Юрьевна", need: 0, skin: "#f0c7a3", hair: "#5a3828", style: "bob", top: "#2a2838", top2: "#e8e6f0", bottom: "#2a2838", shoes: "#1c1b25", out: "dress", skirt: true, skirtLen: 0.86, skirtW: 0.6, mood: "kind", wide: 1.26 }
   ];
   var KEY = "rey-runner";
 

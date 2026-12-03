@@ -75,12 +75,9 @@ kbd{font:inherit;font-weight:700;color:var(--text);background:var(--card);border
 .idea .adm{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 #ideas .adm .row{justify-content:flex-start;margin-bottom:10px}
 #ideas h2.sec{margin-top:26px}
-#board .tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
-#board .tabs .btn{flex:none;padding:10px 16px}#board .tabs .btn.on{background:var(--accent);color:#fff}
 .lb-row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 14px;margin-top:8px}
 .lb-row.me{outline:2px solid var(--accent)}.lb-row .pl{width:34px;font-weight:900;font-size:18px;text-align:center}
 .lb-row .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb-row .sc{font-weight:900;color:var(--green)}
-#board .note{color:var(--muted);margin:10px 0}
 #lbm{position:fixed;inset:0;z-index:250;background:rgba(5,6,12,.82);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px)}
 #lbm[hidden]{display:none}
 #lbm .box{width:min(440px,100%);max-height:90vh;overflow:auto;background:#12162a;border-radius:22px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
@@ -198,17 +195,8 @@ header,h2.sec{animation:rise .5s backwards}
     <button id="logout" class="btn">Выйти</button>
   </header>
   <h2 class="sec">Доступные игры</h2>
-  <button id="lb-open" class="btn">🏆 Таблица лидеров</button>
   <div id="lib"></div>
   <div id="hint"><span><kbd>←</kbd> <kbd>→</kbd> выбор</span><span><kbd>Enter</kbd> запуск</span><span><kbd>F</kbd> игровой режим</span></div>
-</div>
-
-<div id="board" hidden>
-  <button id="board-back" class="btn">← К играм</button>
-  <h1>🏆 Таблица лидеров</h1>
-  <div class="tabs" id="board-tabs"></div>
-  <div class="note" id="board-note"></div>
-  <div id="board-list"></div>
 </div>
 
 <div id="ideas" hidden>
@@ -283,8 +271,8 @@ const GAMES = [
 ];
 
 function view(id) {
-  for (const v of ["gate", "home", "ideas", "board", "play"]) $("#" + v).hidden = v !== id;
-  try { id === "play" || id === "ideas" || id === "board" ? tg?.BackButton.show() : tg?.BackButton.hide(); } catch {}
+  for (const v of ["gate", "home", "ideas", "play"]) $("#" + v).hidden = v !== id;
+  try { id === "play" || id === "ideas" ? tg?.BackButton.show() : tg?.BackButton.hide(); } catch {}
   window.scrollTo(0, 0);
 }
 let toastTimer = 0;
@@ -470,17 +458,6 @@ function lbPost(action, game, score) {
   const session = initData ? "" : appSession() || get(SESSION);
   return post("cabinet", { action, game, score, initData, session });
 }
-let boardGame = null;
-function openBoard(id) {
-  view("board");
-  const games = visibleGames();
-  boardGame = games.find((g) => g.id === id) || games[0];
-  $("#board-tabs").replaceChildren(...games.map((g) => {
-    const b = document.createElement("button"); b.className = "btn" + (g === boardGame ? " on" : ""); b.type = "button"; b.textContent = g.title;
-    b.onclick = () => openBoard(g.id); return b;
-  }));
-  lbRender(boardGame, $("#board-list"), $("#board-note"), () => boardGame);
-}
 function lbRender(g, list, note, still) {
   list.replaceChildren(); note.textContent = "Загружаю…";
   lbSync().then(() => lbPost("lb_get", g.id)).then((r) => {
@@ -496,7 +473,6 @@ function lbRender(g, list, note, still) {
     }));
   }).catch((e) => { if (still() === g) note.textContent = e.status ? e.message : "Нет связи с сервером."; });
 }
-$("#lb-open").onclick = () => openBoard();
 // таблица прямо из игры: окно поверх игры, сама игра не закрывается
 let lbm = null;
 window.ReyLB = {
@@ -508,7 +484,6 @@ window.ReyLB = {
   sync() { lbSync(); },
 };
 $("#lbm-x").onclick = () => { lbm = null; $("#lbm").hidden = true; };
-$("#board-back").onclick = () => library();
 function openIdeas() { view("ideas"); loadIdeas(); }
 $("#ideas-back").onclick = () => library();
 $("#idea-text").oninput = () => ($("#idea-count").textContent = `${$("#idea-text").value.length}/600`);

@@ -402,35 +402,6 @@ async function gameIdeas({ st, body, user, admin }) {
   // ошибку чтения не глотаем: иначе следующая запись стёрла бы все предложения
   const all = (await st.get("game-ideas", { type: "json" })) || {};
   const save = () => st.setJSON("game-ideas", all);
-  /* ---------- таблица лидеров игр: у каждого участника хранится лучший результат в каждой игре ---------- */
-  if (body.action === "lb_submit" || body.action === "lb_get") {
-    const LB_MAX = { blocks: 180, runner: 200000, racer: 200000 }; // потолок правдоподобного результата
-    const game = String(body.game || "");
-    if (!LB_MAX[game]) return out(400, { error: "Нет такой игры" });
-    const key = "lb-" + game;
-    let table = {};
-    try { table = (await st.get(key, { type: "json" })) || {}; } catch (e) { console.log("lb read failed:", e.message); }
-    if (body.action === "lb_submit") {
-      const score = Math.floor(Number(body.score));
-      if (!Number.isFinite(score) || score < 1 || score > LB_MAX[game]) return out(400, { error: "Плохой результат" });
-      const me = table[user.id];
-      const name = (user.first_name || user.username || "Игрок").slice(0, 30);
-      if (!me || score > me.s || me.n !== name) {
-        table[user.id] = { n: name, s: Math.max(score, me ? me.s : 0), t: me && score <= me.s ? me.t : Date.now() };
-        try { await st.setJSON(key, table); } catch (e) { console.log("lb save failed:", e.message); }
-      }
-    }
-    const rows = Object.entries(table)
-      .map(([id, r]) => ({ id, name: r.n, score: r.s, ts: r.t }))
-      .sort((x, y) => y.score - x.score || x.ts - y.ts);
-    const mine = rows.findIndex((r) => r.id === String(user.id));
-    return out(200, {
-      top: rows.slice(0, 20).map((r, i) => ({ place: i + 1, name: r.name, score: r.score, me: r.id === String(user.id) })),
-      mine: mine < 0 ? null : { place: mine + 1, score: rows[mine].score },
-      total: rows.length,
-    });
-  }
-
   if (body.action === "gidea_list") {
     const items = Object.values(all).sort((a, b) => b.ts - a.ts).map((i) => gameIdeaView(i, user.id));
     return out(200, { items, admin });
@@ -966,6 +937,35 @@ async function main(event) {
     return out(200, { item: ideaView(i, user.id) });
   }
   
+  /* ---------- таблица лидеров игр: у каждого участника хранится лучший результат в каждой игре ---------- */
+  if (body.action === "lb_submit" || body.action === "lb_get") {
+    const LB_MAX = { blocks: 180, runner: 200000, racer: 200000 }; // потолок правдоподобного результата
+    const game = String(body.game || "");
+    if (!LB_MAX[game]) return out(400, { error: "Нет такой игры" });
+    const key = "lb-" + game;
+    let table = {};
+    try { table = (await st.get(key, { type: "json" })) || {}; } catch (e) { console.log("lb read failed:", e.message); }
+    if (body.action === "lb_submit") {
+      const score = Math.floor(Number(body.score));
+      if (!Number.isFinite(score) || score < 1 || score > LB_MAX[game]) return out(400, { error: "Плохой результат" });
+      const me = table[user.id];
+      const name = (user.first_name || user.username || "Игрок").slice(0, 30);
+      if (!me || score > me.s || me.n !== name) {
+        table[user.id] = { n: name, s: Math.max(score, me ? me.s : 0), t: me && score <= me.s ? me.t : Date.now() };
+        try { await st.setJSON(key, table); } catch (e) { console.log("lb save failed:", e.message); }
+      }
+    }
+    const rows = Object.entries(table)
+      .map(([id, r]) => ({ id, name: r.n, score: r.s, ts: r.t }))
+      .sort((x, y) => y.score - x.score || x.ts - y.ts);
+    const mine = rows.findIndex((r) => r.id === String(user.id));
+    return out(200, {
+      top: rows.slice(0, 20).map((r, i) => ({ place: i + 1, name: r.name, score: r.score, me: r.id === String(user.id) })),
+      mine: mine < 0 ? null : { place: mine + 1, score: rows[mine].score },
+      total: rows.length,
+    });
+  }
+
   if (String(body.action || "").startsWith("gidea_")) return gameIdeas({ st, body, user, admin });
 
     /* ---------- домашка ---------- */

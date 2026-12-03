@@ -312,6 +312,7 @@ async function check() {
     }
     set(OK, "1");
     set(ADM, info.isAdmin ? "1" : null);
+    await cloudPull();
     library();
   } catch (e) {
     if (initData && e.status === 401) return gate("Закройте окно и откройте игры из Telegram заново.");
@@ -473,6 +474,52 @@ function lbRender(g, list, note, still) {
     }));
   }).catch((e) => { if (still() === g) note.textContent = e.status ? e.message : "Нет связи с сервером."; });
 }
+/* ---------- облачное сохранение: сливаем сохранение с телефона и с сервера, берём лучшее ---------- */
+const SAVE_KEYS = { blocks: "rey-blocks", racer: "rey-racer", runner: "rey-runner" };
+const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+const maxMap = (a, b) => { const r = { ...(isObj(a) ? a : {}) }; for (const k in isObj(b) ? b : {}) r[k] = Math.max(+r[k] || 0, +b[k] || 0); return r; };
+const union = (a, b) => ({ ...(isObj(b) ? b : {}), ...(isObj(a) ? a : {}) });
+function mergeSave(game, L, C) { // L — с телефона, C — с сервера
+  L = isObj(L) ? L : {}; C = isObj(C) ? C : {};
+  const r = { ...C, ...L }; // настройки и выбор: приоритет у телефона, если там что-то есть
+  if (game === "blocks" || game === "racer") r.stars = maxMap(L.stars, C.stars);
+  if (game === "racer") {
+    r.top = maxMap(L.top, C.top); r.best = Math.max(+L.best || 0, +C.best || 0); r.wallet = Math.max(+L.wallet || 0, +C.wallet || 0);
+    r.owned = union(L.owned, C.owned); r.use = Object.keys(isObj(L.use) ? L.use : {}).length ? L.use : (C.use || {});
+    r.made = (Array.isArray(L.made) ? L.made : []).length >= (Array.isArray(C.made) ? C.made : []).length ? L.made || [] : C.made;
+  }
+  if (game === "runner") { r.best = Math.max(+L.best || 0, +C.best || 0); r.coins = Math.max(+L.coins || 0, +C.coins || 0); }
+  return r;
+}
+const readLocal = (g) => { try { return JSON.parse(localStorage.getItem(SAVE_KEYS[g]) || "{}"); } catch { return {}; } };
+let pulled = false, lastPushed = {};
+async function cloudPull() { // перед запуском игр: игры читают сохранение один раз при загрузке
+  try {
+    const r = await Promise.race([cloudPost("save_get"), new Promise((_, no) => setTimeout(() => no(new Error("t")), 5000))]);
+    for (const g in SAVE_KEYS) {
+      if (!r.saves[g]) continue;
+      const merged = mergeSave(g, readLocal(g), r.saves[g]);
+      try { localStorage.setItem(SAVE_KEYS[g], JSON.stringify(merged)); } catch {}
+    }
+    pulled = true;
+  } catch {}
+}
+async function cloudPush(keepalive) { // после игры и при сворачивании: отправляем то, что изменилось
+  if (!pulled || get(OK) !== "1") return; // пока не подтянули облако, не затираем его
+  for (const g in SAVE_KEYS) {
+    let raw = ""; try { raw = localStorage.getItem(SAVE_KEYS[g]) || ""; } catch {}
+    if (!raw || raw === "{}" || lastPushed[g] === raw) continue;
+    try { await cloudPost("save_put", { game: g, data: JSON.parse(raw) }, keepalive); lastPushed[g] = raw; } catch {}
+  }
+}
+function cloudPost(action, extra, keepalive) {
+  const initData = tg?.initData || "";
+  const session = initData ? "" : appSession() || get(SESSION);
+  return fetch("/.netlify/functions/cabinet", {
+    method: "POST", keepalive: !!keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, initData, session, ...extra }),
+  }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; });
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) cloudPush(true); });
 // таблица прямо из игры: окно поверх игры, сама игра не закрывается
 let lbm = null;
 window.ReyLB = {
@@ -481,7 +528,7 @@ window.ReyLB = {
     lbm = g; $("#lbm-t").textContent = "🏆 " + g.title; $("#lbm").hidden = false;
     lbRender(g, $("#lbm-l"), $("#lbm-n"), () => lbm);
   },
-  sync() { lbSync(); },
+  sync() { lbSync(); cloudPush(); },
 };
 $("#lbm-x").onclick = () => { lbm = null; $("#lbm").hidden = true; };
 function openIdeas() { view("ideas"); loadIdeas(); }
@@ -561,7 +608,7 @@ function card(game, i) {
 const visibleGames = () => GAMES.filter((g) => !g.adminOnly || isAdm());
 function library() {
   if (current) { current.api().close(); current = null; }
-  setTimeout(lbSync, 0);
+  setTimeout(() => { lbSync(); cloudPush(); }, 0);
   view("home");
   const soon = document.createElement("button");
   soon.className = "game soon";

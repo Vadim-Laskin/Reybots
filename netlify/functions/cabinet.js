@@ -966,6 +966,25 @@ async function main(event) {
     });
   }
 
+  /* ---------- облачное сохранение игр: прогресс, монеты, скины переживают очистку кеша и смену телефона ---------- */
+  if (body.action === "save_get" || body.action === "save_put") {
+    const key = "sv-" + user.id, GAMES_OK = ["blocks", "racer", "runner"];
+    let all = {};
+    try { all = (await st.get(key, { type: "json" })) || {}; } catch (e) { console.log("save read failed:", e.message); if (body.action === "save_put") return out(500, { error: "Не удалось прочитать сохранение" }); }
+    if (body.action === "save_put") {
+      const game = String(body.game || "");
+      if (!GAMES_OK.includes(game) || !body.data || typeof body.data !== "object" || Array.isArray(body.data)) return out(400, { error: "Плохое сохранение" });
+      const raw = JSON.stringify(body.data);
+      if (raw.length > 30000) return out(400, { error: "Сохранение слишком большое" });
+      all[game] = { d: body.data, t: Date.now() };
+      try { await st.setJSON(key, all); } catch (e) { console.log("save write failed:", e.message); return out(500, { error: "Не удалось сохранить" }); }
+      return out(200, { ok: true });
+    }
+    const saves = {};
+    for (const g of GAMES_OK) if (all[g]) saves[g] = all[g].d;
+    return out(200, { saves });
+  }
+
   if (String(body.action || "").startsWith("gidea_")) return gameIdeas({ st, body, user, admin });
 
     /* ---------- домашка ---------- */

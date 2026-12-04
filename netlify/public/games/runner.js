@@ -94,11 +94,49 @@
   function add(k, lane, z, o) { var it = { k: k, lane: lane, z: z }; if (o) for (var p in o) it[p] = o[p]; g.items.push(it); return it; }
   function coinsLine(lane, z, n, step, y) { for (var i = 0; i < n; i++) add("coin", lane, z + i * (step || 1.7), { y: y || 0.6 }); }
   function pick(n, ex) { var l; do { l = Math.floor(Math.random() * n); } while (l === ex); return l; }
+  function laneClear(l, z0, len, vz) { // свободна ли полоса на пути движущегося поезда: иначе он поедет сквозь чужие препятствия
+    var path = (z0 - g.z) * (vz || 9) / 16 + 3; // пока герой добежит до поезда, тот проедет столько метров навстречу
+    for (var i = 0; i < g.items.length; i++) { var o = g.items[i]; if (o.lane === l && o.z + (o.len || 0.4) > z0 - path && o.z < z0 + len + 1) return false; }
+    return true;
+  }
+  function shuffle3() { var a = [0, 1, 2], i, j, t; for (i = 2; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function hardSection(z0) { // сложные секции: на каждой есть хотя бы один проход
+    var r = Math.random(), L = shuffle3(), c = function () { return COLS[Math.floor(Math.random() * COLS.length)]; }, i;
+    if (r < 0.28) { // поезд + барьер + перекладина: одна полоса поезд, одна прыжок, одна подкат
+      var tl = 8 + Math.floor(Math.random() * 6);
+      add("train", L[0], z0, { len: tl, col: c(), vz: 0 }); add("barrier", L[1], z0 + 2, { len: 0.7 }); add("bar", L[2], z0 + 2, { len: 0.5 });
+      coinsLine(L[1], z0 - 1, 3); coinsLine(L[2], z0 - 1, 3);
+      return tl + 4;
+    }
+    if (r < 0.52) { // ряды барьеров и перекладина подряд: прыжок, прыжок, подкат
+      for (i = 0; i < 3; i++) if (i !== L[0]) add("barrier", i, z0, { len: 0.7 });
+      for (i = 0; i < 3; i++) if (i !== L[1]) add("barrier", i, z0 + 5, { len: 0.7 });
+      for (i = 0; i < 3; i++) if (i !== L[2]) add("bar", i, z0 + 10, { len: 0.5 });
+      coinsLine(L[0], z0 - 1, 4); coinsLine(L[2], z0 + 8, 4);
+      return 13;
+    }
+    if (r < 0.78) { // поезда едут навстречу: две полосы заняты, нужная свободна
+      var tl2 = 10 + Math.floor(Math.random() * 6), n = 0;
+      for (i = 1; i < 3; i++) {
+        var vzz = 9 + Math.floor(Math.random() * 4);
+        if (laneClear(L[i], z0 + i * 2, tl2, vzz)) { add("train", L[i], z0 + i * 2, { len: tl2, col: c(), vz: vzz }); n++; } else add("barrier", L[i], z0, { len: 0.7 });
+      }
+      coinsLine(L[0], z0, 8);
+      return tl2 + 8;
+    }
+    // слалом из поездов в шахматном порядке
+    for (i = 0; i < 3; i++) add("train", L[i], z0 + i * 11, { len: 8, col: c(), vz: 0 });
+    for (i = 0; i < 3; i++) { var o = L[(i + 1) % 3]; add("barrier", o, z0 + i * 11 + 4, { len: 0.7 }); }
+    coinsLine(L[0], z0 + 12, 5);
+    return 34;
+  }
   function section() {
-    var z0 = g.nextAt, len = 8, free = Math.floor(Math.random() * 3), r = Math.random(), l, i;
+    var z0 = g.nextAt, len = 8, free = Math.floor(Math.random() * 3), r = Math.random(), l, i, dif = clamp(g.z / 1400, 0, 1);
     if (g.sect < 2) r = g.sect === 0 ? 0.1 : 0.4; // в начале попроще
     g.sect++;
-    if (r < 0.14) { // дорожка монет
+    if (g.sect > 3 && Math.random() < 0.12 + dif * 0.4) {
+      len = hardSection(z0);
+    } else if (r < 0.14) { // дорожка монет
       coinsLine(free, z0, 9); len = 16;
     } else if (r < 0.32) { // барьеры — прыгать
       for (l = 0; l < 3; l++) if (l !== free) add("barrier", l, z0, { len: 0.7 });
@@ -110,7 +148,7 @@
       coinsLine(free, z0 - 1, 5); len = 6;
     } else if (r < 0.66) { // поезда — объезжать
       var two = Math.random() < 0.55, tl = 9 + Math.floor(Math.random() * 8), col = COLS[Math.floor(Math.random() * COLS.length)];
-      for (l = 0; l < 3; l++) if (l !== free && (two || l === (free + 1) % 3)) add("train", l, z0, { len: tl, col: COLS[Math.floor(Math.random() * COLS.length)], vz: !two && Math.random() < 0.4 ? 9 : 0 });
+      for (l = 0; l < 3; l++) if (l !== free && (two || l === (free + 1) % 3)) add("train", l, z0, { len: tl, col: COLS[Math.floor(Math.random() * COLS.length)], vz: !two && Math.random() < 0.4 && laneClear(l, z0, tl, 9) ? 9 : 0 });
       coinsLine(free, z0, 8); len = tl + 2;
     } else if (r < 0.84) { // пандус на крышу поезда
       var rl = Math.floor(Math.random() * 3);
@@ -128,7 +166,7 @@
       add("pu", free, z0, { t: types[Math.floor(Math.random() * types.length)], y: 0.8 });
       coinsLine(free, z0 + 3, 5); len = 10;
     }
-    g.nextAt = z0 + len + 10 + g.speed * 0.34 + Math.random() * 5;
+    g.nextAt = z0 + len + 7 + (1 - dif) * 5 + g.speed * 0.24 + Math.random() * 4; // с дистанцией препятствия идут плотнее
   }
 
   function groundH() { // высота опоры под героем: пандус и крыша поезда
@@ -157,7 +195,7 @@
   function step(dt) {
     if (g.over) return;
     g.t += dt;
-    if (!g.demo) g.speed = Math.min(34, g.speed + dt * (g.speed < 17 + g.z / 220 ? 2.2 : 0.3));
+    if (!g.demo) g.speed = Math.min(34, g.speed + dt * (g.speed < 18 + g.z / 170 ? 2.4 : 0.3));
     var sp = g.speed * (g.jet > 0 ? 1.25 : 1);
     g.tol = Math.min(1.4, sp * dt * TH / 5.5 + Math.abs(g.vy) * dt); // допуск на размер кадра: на лагах за кадр пролетаем много, и герой не должен «проваливаться» с пандуса мимо крыши
     g.z += sp * dt;
@@ -210,7 +248,14 @@
     var cxp = W / 2 + (g.pos - 1 - g.camX) * LW;
     for (var i = g.items.length - 1; i >= 0; i--) {
       var it = g.items[i];
-      if (it.vz) it.z -= it.vz * dt;
+      if (it.vz) {
+        it.z -= it.vz * dt;
+        for (var qi = 0; qi < g.items.length; qi++) {
+          var oq = g.items[qi];
+          if (oq === it || oq.lane !== it.lane || oq.vz) continue;
+          if (oq.z + (oq.len || 0.4) > it.z - 0.2 && oq.z < it.z + it.len && oq.z < it.z) { it.z += it.vz * dt; it.vz = 0; break; }
+        }
+      }
       var rel = it.z - g.z, len = it.len || 0.4;
       if (rel + len < NEAR - 0.5) { g.items.splice(i, 1); continue; }
       if (g.demo && !(intro && it.k === "coin")) continue;

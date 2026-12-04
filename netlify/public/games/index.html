@@ -266,7 +266,7 @@ function loadTelegram() {
 /* ---------- каталог игр: новую игру достаточно добавить сюда ---------- */
 const GAMES = [
   { title: "Блоки", desc: "60 уровней · головоломка", id: "blocks", unit: "★", scoreOf: () => { const s = JSON.parse(get("rey-blocks") || "{}").stars || {}; return Object.values(s).reduce((a, b) => a + (+b || 0), 0); }, src: "/cabinet/blocks.js", api: () => window.ReyBlocks, root: "#blocks", intro: () => blocksIntro(), art: blocksArt },
-  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", id: "runner", unit: "м", scoreOf: () => JSON.parse(get("rey-runner") || "{}").best || 0, src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt, adminOnly: true },
+  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", id: "runner", unit: "м", scoreOf: () => JSON.parse(get("rey-runner") || "{}").best || 0, src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
   { title: "Неон-трасса", desc: "3D-гонка · играется горизонтально", id: "racer", unit: "м", scoreOf: () => JSON.parse(get("rey-racer") || "{}").best || 0, src: "/games/racer.js", api: () => window.ReyRacer, root: "#racer", intro: () => racerIntro(), art: racerArt },
 ];
 

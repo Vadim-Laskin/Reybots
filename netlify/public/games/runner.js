@@ -539,6 +539,59 @@
   }
 
   var WALLS = ["#c9c3b6", "#b4bcc6", "#d4b9a0", "#aeb8a8"], BLD = ["#b8735a", "#c7b79c", "#8d9db5", "#a7a09a", "#9c6f7d", "#6f8fa3"], PAINT = ["#ff3d7f", "#ffd23f", "#2ee6a6", "#3d8bff", "#ff7a2f", "#a64dff", "#ffffff"];
+
+  /* ---------- фасады домов: заранее нарисованные картинки (окна, этажи, балконы, кондиционеры), плотные на любой дальности ---------- */
+  var FAC = {}, FPPM = 28, FW = 12, FH = 9.8;
+  function buildFac(ci, lit) {
+    var c = document.createElement("canvas"); c.width = FW * FPPM; c.height = Math.round(FH * FPPM);
+    var t = c.getContext("2d"), w = c.width, h = c.height, bc = BLD[ci], n = ci * 977 + (lit ? 131 : 7), i, r, k, x, y;
+    var g0 = t.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, shade(bc, lit ? 0.3 : 0)); g0.addColorStop(1, shade(bc, lit ? 0.18 : -0.12));
+    t.fillStyle = g0; t.fillRect(0, 0, w, h);
+    for (i = 0; i < 1400; i++) { x = rnd(n++) * w; y = rnd(n++) * h; t.fillStyle = rnd(n++) > 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.06)"; t.fillRect(x, y, 1 + rnd(n++) * 2, 1 + rnd(n++) * 2); }
+    for (r = 0; r < 7; r++) {
+      var hb = 0.9 + r * 1.4, yb = h - hb * FPPM, wh = 0.85 * FPPM;
+      t.fillStyle = "rgba(0,0,0,.14)"; t.fillRect(0, yb + 0.55 * FPPM, w, 3); t.fillStyle = "rgba(255,255,255,.16)"; t.fillRect(0, yb + 0.55 * FPPM + 3, w, 2); // перекрытие этажа
+      for (k = 0; k < 8; k++) {
+        var wx = (0.35 + k * 1.5) * FPPM, ww = 0.9 * FPPM, hv = rnd(n++), top = yb - wh;
+        var gg = t.createLinearGradient(0, top, 0, yb);
+        if (hv > 0.62) { gg.addColorStop(0, "#ffe9ae"); gg.addColorStop(1, "#f2b45c"); }
+        else if (hv > 0.5) { gg.addColorStop(0, "#efd29c"); gg.addColorStop(1, "#d3a964"); }
+        else if (lit) { gg.addColorStop(0, "#a4c8ea"); gg.addColorStop(1, "#5f88b6"); }
+        else { gg.addColorStop(0, "#3d5d7e"); gg.addColorStop(1, "#1f354c"); }
+        t.fillStyle = "rgba(0,0,0,.35)"; t.fillRect(wx - 2, top - 2, ww + 4, wh + 4);
+        t.fillStyle = gg; t.fillRect(wx, top, ww, wh);
+        if (hv <= 0.5) { t.fillStyle = "rgba(255,255,255,.26)"; t.beginPath(); t.moveTo(wx + ww * 0.1, yb); t.lineTo(wx + ww * 0.55, yb); t.lineTo(wx + ww * 0.95, top); t.lineTo(wx + ww * 0.5, top); t.closePath(); t.fill(); }
+        t.fillStyle = "rgba(255,255,255,.45)"; t.fillRect(wx + ww * 0.48, top, 2, wh); t.fillRect(wx, top + wh * 0.38, ww, 2); // рама
+        t.fillStyle = lit ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.25)"; t.fillRect(wx - 3, yb + 1, ww + 6, 3); // подоконник
+        if (hv < 0.13 && r > 0) { t.fillStyle = "#9aa1aa"; t.fillRect(wx - 6, yb + 4, ww + 12, 4); t.fillStyle = "rgba(40,46,56,.7)"; for (i = 0; i <= 8; i++) t.fillRect(wx - 6 + i * ((ww + 11) / 8), yb - 9, 2, 13); t.fillRect(wx - 6, yb - 9, ww + 12, 2); }
+        else if (hv > 0.88) { t.fillStyle = "#b9bec6"; t.fillRect(wx + ww + 4, yb - 12, 13, 10); t.fillStyle = "#6c727b"; t.beginPath(); t.arc(wx + ww + 10, yb - 7, 3.5, 0, 7); t.fill(); }
+      }
+    }
+    t.fillStyle = "rgba(0,0,0,.28)"; t.fillRect(0, h - 0.3 * FPPM, w, 0.3 * FPPM);
+    var og = t.createLinearGradient(0, 0, 0, h); og.addColorStop(0, lit ? "rgba(255,244,214,.14)" : "rgba(12,22,50,.18)"); og.addColorStop(1, lit ? "rgba(255,244,214,0)" : "rgba(12,22,50,.34)");
+    t.fillStyle = og; t.fillRect(0, 0, w, h);
+    FAC[ci * 2 + (lit ? 1 : 0)] = c;
+  }
+  function warmFac(j) { // по одной картинке за раз, чтобы не подвешивать кадр
+    if (j >= BLD.length * 2) return;
+    if (!FAC[j]) buildFac(j >> 1, j & 1);
+    setTimeout(function () { warmFac(j + 1); }, 16);
+  }
+  function drawFacade(i, side, xs, zA, zB, bh, ci, lit) {
+    var tx = FAC[ci * 2 + (lit ? 1 : 0)]; if (!tx) return;
+    var segW = zB - zA, half = hash(i * 13 + side) > 0.5 ? 0.5 : 0, N = zA < 14 ? 4 : zA < 40 ? 2 : 1;
+    var ph = Math.min(bh, FH), sh = ph * FPPM, sy = tx.height - sh, j;
+    for (j = 0; j < N; j++) {
+      var z1 = Math.max(zA + segW * j / N, NEAR + 0.05), z2 = zA + segW * (j + 1) / N;
+      if (z2 <= z1 + 0.01) continue;
+      var u0 = half + 0.5 * ((z1 - zA) / segW), u1 = half + 0.5 * ((z2 - zA) / segW), sx = u0 * tx.width, sw = (u1 - u0) * tx.width;
+      var TL = P(xs, z1, ph), TR = P(xs, z2, ph), BL = P(xs, z1, 0);
+      cx.save();
+      cx.transform((TR[0] - TL[0]) / sw, (TR[1] - TL[1]) / sw, (BL[0] - TL[0]) / sh, (BL[1] - TL[1]) / sh, TL[0], TL[1]);
+      cx.drawImage(tx, sx, sy, sw + 0.6, sh, 0, 0, sw + 0.6, sh);
+      cx.restore();
+    }
+  }
   function drawSeg(i, zA, zB, fadeK) {
     var near = Q >= 2 && zA < 16;
     for (var side = -1; side <= 1; side += 2) {
@@ -547,24 +600,10 @@
       // здание за стеной: слева — на солнце, справа — в тени
       if (sd > 0.28) {
         var bh = 4 + hash(i * 3 + side) * 6, bc = BLD[Math.floor(sd * 100) % BLD.length], xs = xB;
-        fvx(xs, zc, zB, 0, bh, lit ? shade(bc, 0.24) : shade(bc, -0.06), lit ? shade(bc, -0.1) : shade(bc, -0.4));
+        if (!(Q >= 1 && FAC[(Math.floor(sd * 100) % BLD.length) * 2 + (lit ? 1 : 0)])) fvx(xs, zc, zB, 0, bh, lit ? shade(bc, 0.24) : shade(bc, -0.06), lit ? shade(bc, -0.1) : shade(bc, -0.4));
         faceY(bh, side * 3.6, side * 7.6, zc, zB, lit ? shade(bc, 0.3) : shade(bc, -0.18));
         faceX(xs, zc, zB, bh - 0.24, bh, lit ? shade(bc, 0.38) : shade(bc, -0.22));
-        if (zA > 0.5 && zA < (Q >= 1 ? 42 : 28)) { // окна, балконы, кондиционеры
-          var rows = Math.floor(bh / 1.4), cols = Math.max(1, Math.round((zB - zA) / 1.5));
-          for (var r = 0; r < rows; r++) for (var c2 = 0; c2 < cols; c2++) {
-            var zs = zA + (zB - zA) * (c2 / cols + 0.12 / cols * 2), ze = zA + (zB - zA) * ((c2 + 0.6) / cols), hb = 0.9 + r * 1.4, ht = 1.7 + r * 1.4, hv = hash(i * 31 + r * 7 + c2);
-            if (near) faceX(xs, zs - 0.05, ze + 0.05, hb - 0.06, ht + 0.06, lit ? shade(bc, 0.4) : shade(bc, -0.3));
-            faceX(xs, zs, ze, hb, ht, hv > 0.62 ? "#ffd98c" : hv > 0.5 ? "#e6c288" : (lit ? "#7aa6d2" : "#2f4966"));
-            if (near) {
-              if (hv <= 0.5) faceX(xs, zs, ze, ht - 0.32, ht, lit ? "rgba(255,255,255,.34)" : "rgba(150,195,255,.2)");
-              else faceX(xs, zs, zs + (ze - zs) * 0.38, hb, ht, "rgba(255,255,255,.35)");
-              faceX(xs, zs - 0.06, ze + 0.06, hb - 0.1, hb - 0.02, lit ? shade(bc, 0.42) : shade(bc, -0.26));
-              if (hv > 0.86 && zA < 24) box(side > 0 ? xs - 0.42 : xs, side > 0 ? xs : xs + 0.42, zs - 0.1, ze + 0.1, hb - 0.22, hb - 0.02, "#b5bac2", "#8b919a", "#767c85", "#c2c8d0");
-              else if (hv < 0.12 && zA < 24) box(side > 0 ? xs - 0.3 : xs, side > 0 ? xs : xs + 0.3, zs, zs + 0.5, hb + 0.2, hb + 0.65, "#d9dde2", "#a7acb4", "#8f959d", "#e6e9ed");
-            }
-          }
-        }
+        if (Q >= 1) drawFacade(i, side, xs, zA, zB, bh, Math.floor(sd * 100) % BLD.length, lit);
         if (near && hash(i * 5 + side * 3) > 0.7 && zA > 1) box(side > 0 ? xs + 0.6 : xs - 2.6, side > 0 ? xs + 2.6 : xs - 0.6, zA + 1, zA + 3, bh, bh + 1.1, shade(bc, -0.1), shade(bc, -0.2), shade(bc, -0.3), shade(bc, 0.1)); // надстройка на крыше
       }
       // стена вдоль платформы
@@ -988,6 +1027,7 @@
     newRun(true); g.menuHero = false; g.botT = 1e9; g.nextAt = 1e9; g.speed = 7; g.chaseZ = -6;
     ui.play = false; ui.menuHero = false; ui.ov.hidden = true; ui.pov.hidden = true; ui.pause.hidden = true;
     intro = { t: 0, hit: false, done: false }; introOff = H * 0.6;
+    warmFac(0);
     SKINS.forEach(function (k) { photo(k.id); }); // фото лиц тоже подгружаем заранее
     // всё, что бывает в игре, мелькает по бокам: пока идёт заставка, движок успевает построить текстуры и «разогреть» отрисовку каждого вида объектов
     add("barrier", 0, 12, { len: 0.7 }); add("train", 0, 20, { len: 14, col: COLS[1], vz: 0 }); add("bar", 0, 44, { len: 0.5 }); add("train", 0, 58, { len: 16, col: COLS[2], vz: 0 });

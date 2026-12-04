@@ -138,7 +138,7 @@
       if ((it.k !== "ramp" && !(it.k === "train" && it.top)) || Math.abs(g.pos - it.lane) > 0.5) continue;
       if (g.z < it.z || g.z > it.z + it.len) continue;
       var h = it.k === "ramp" ? (g.z - it.z) / it.len * TH : TH;
-      if (g.y >= h - (it.k === "ramp" ? 0.5 : 0.25) && h > best) best = h;
+      if (g.y >= h - (it.k === "ramp" ? 0.5 : 0.25) - (g.tol || 0) && h > best) best = h;
     }
     return best;
   }
@@ -159,6 +159,7 @@
     g.t += dt;
     if (!g.demo) g.speed = Math.min(34, g.speed + dt * (g.speed < 17 + g.z / 220 ? 2.2 : 0.3));
     var sp = g.speed * (g.jet > 0 ? 1.25 : 1);
+    g.tol = Math.min(1.4, sp * dt * TH / 5.5 + Math.abs(g.vy) * dt); // допуск на размер кадра: на лагах за кадр пролетаем много, и герой не должен «проваливаться» с пандуса мимо крыши
     g.z += sp * dt;
     g.run += sp * dt * 0.55;
     if (g.demo) { g.botT -= dt; if (g.botT <= 0) { g.botT = 1.1 + Math.random() * 1.4; g.prev = g.lane; g.lane = Math.floor(Math.random() * 3); } }
@@ -227,7 +228,7 @@
       if (dl > 0.55 || g.z + 0.3 < it.z || g.z - 0.3 > it.z + len) continue;
       if (it.k === "barrier" && g.y < 0.68) hit(false);
       else if (it.k === "bar" && !(g.roll > 0 && g.y < 0.6) && g.y < 3.4) hit(false);
-      else if (it.k === "train" && g.y < TH - 0.25) hit(g.z - it.z > 1.0);
+      else if (it.k === "train" && g.y < TH - 0.25 - g.tol) hit(g.z - it.z > 1.0);
     }
     for (i = g.fx.length - 1; i >= 0; i--) {
       var f = g.fx[i]; f.l -= dt; if (f.l <= 0) { g.fx.splice(i, 1); continue; }

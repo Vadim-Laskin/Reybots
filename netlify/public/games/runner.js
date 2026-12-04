@@ -894,15 +894,15 @@
     var ops = [], seg = 6, i0 = Math.floor(g.z / seg), imax = i0 + Math.ceil(ZMAX / seg) + 1, i;
     // 1) фон по бокам от путей — он никогда не загораживает пути, поэтому рисуется строго ПЕРВЫМ
     for (i = imax; i >= i0 - 1; i--) {
-      var zA = i * seg - g.z, fk = clamp((ZMAX - zA) / 40, 0, 1);
+      var zA = i * seg - g.z, fk = clamp((ZMAX - zA) / 12, 0, 1);
       drawSeg(i, zA, zA + seg, fk);
       if (i % 11 === 0) (function (za, f) { ops.push({ z: za + 0.5, f: function () { drawBridge(za, f); } }); })(zA, fk);
     }
     // 2) всё, что на путях: поезда, пандусы, препятствия, монеты, герой, охранник
-    var hz = cx.createLinearGradient(0, HOR - H * 0.1, 0, HOR + H * 0.16); hz.addColorStop(0, "rgba(223,241,255,0)"); hz.addColorStop(0.38, "rgba(223,241,255,.8)"); hz.addColorStop(1, "rgba(223,241,255,0)");
+    var hz = cx.createLinearGradient(0, HOR - H * 0.06, 0, HOR + H * 0.1); hz.addColorStop(0, "rgba(223,241,255,0)"); hz.addColorStop(0.4, "rgba(223,241,255,.5)"); hz.addColorStop(1, "rgba(223,241,255,0)");
     for (i = 0; i < g.items.length; i++) (function (it) {
       var rel = it.z - g.z; if (rel > ZMAX || rel + (it.len || 0.4) < NEAR) return;
-      var fade = clamp((ZMAX - rel) / 30, 0, 1);
+      var fade = clamp((ZMAX - rel) / 10, 0, 1);
       ops.push({ z: rel + (it.k === "train" || it.k === "ramp" ? it.len : 0), f: function () {
         cx.globalAlpha = fade;
         if (it.k === "coin") drawCoin(it, rel); else if (it.k === "pu") drawPu(it, rel);
@@ -915,7 +915,7 @@
     ops.sort(function (a, b) { return b.z - a.z; });
     var hazed = false;
     for (i = 0; i < ops.length; i++) { ops[i].f(); }
-    cx.fillStyle = hz; cx.fillRect(0, HOR - H * 0.1, W, H * 0.26);
+    cx.fillStyle = hz; cx.fillRect(0, HOR - H * 0.06, W, H * 0.16);
     flushGlow();
     // частицы
     for (i = 0; i < g.fx.length; i++) { var f = g.fx[i]; cx.globalAlpha = clamp(f.l / f.m, 0, 1); cx.fillStyle = f.c; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }

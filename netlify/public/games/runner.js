@@ -35,10 +35,10 @@
   var F = 7, ZMAX = 120, TH = 2.2, GRAV = 36, NEAR = -(F - 1), JETY = 4.8, JUMP = 10.4, JUMP2 = 11.4;
 
   function load() {
-    var d = { best: 0, coins: 0, skin: "student", chaser: "guard" };
+    var d = { best: 0, bestScore: 0, coins: 0, skin: "student", chaser: "guard" };
     try {
       var s0 = JSON.parse(localStorage.getItem(KEY) || "{}");
-      d.best = s0.best || 0; d.coins = s0.coins || 0;
+      d.best = s0.best || 0; d.coins = s0.coins || 0; d.bestScore = Math.max(s0.bestScore || 0, d.best); // очки не меньше метров
       if (s0.skin && roleOf(s0.skin) === "run") d.skin = s0.skin;
       if (s0.chaser && roleOf(s0.chaser) === "chase") d.chaser = s0.chaser;
     } catch (e) {}
@@ -291,8 +291,9 @@
   function end() {
     var d = dist(), sc = score();
     save.coins += g.coins;
-    var rec = d > save.best;
-    if (rec) save.best = d;
+    if (d > save.best) save.best = d;
+    var rec = sc > save.bestScore;
+    if (rec) save.bestScore = sc;
     store();
     setTimeout(function () { showEnd(d, sc, rec); }, 900);
   }
@@ -1224,7 +1225,7 @@
     var ov = ui.ov; ov.hidden = false; ov.replaceChildren();
     var top = document.createElement("div");
     var h = document.createElement("div"); h.className = "ttl"; h.textContent = "БЕГОМ ДО ПАРЫ!";
-    var sb = document.createElement("div"); sb.className = "sub"; sb.textContent = "Рекорд " + save.best + " м · монет " + save.coins;
+    var sb = document.createElement("div"); sb.className = "sub"; sb.textContent = "Рекорд " + save.bestScore + " очков · монет " + save.coins;
     top.append(h, sb);
     var bot = document.createElement("div"); bot.className = "bot";
     var r1 = skinRow("ТЫ", "run"), r2 = skinRow("ОТ КОГО БЕЖИШЬ", "chase");
@@ -1248,7 +1249,7 @@
     var h = document.createElement("h2"); h.textContent = won ? "Успел на пару! 🎓" : !ch ? "Поймали! 🚨" : ch.id === "guard" ? "Охранник поймал! 🚨" : ch.name + " поймала!";
     h.style.fontSize = "24px";
     var big = document.createElement("div"); big.className = "big"; big.textContent = sc;
-    var pp = document.createElement("p"); pp.textContent = d + " м · монет " + g.coins + (rec ? " · новый рекорд!" : " · рекорд " + save.best + " м");
+    var pp = document.createElement("p"); pp.textContent = d + " м · монет " + g.coins + (rec ? " · новый рекорд!" : " · рекорд " + save.bestScore + " очков");
     var go = document.createElement("button"); go.className = "go"; go.type = "button"; go.textContent = "↻ ЕЩЁ РАЗ"; go.onclick = function () { ui.pov.hidden = true; start(); };
     var m = document.createElement("button"); m.className = "sec"; m.type = "button"; m.textContent = "Меню и герои"; m.onclick = function () { ui.pov.hidden = true; showMenu(); };
     var lb = document.createElement("button"); lb.className = "sec"; lb.type = "button"; lb.textContent = "🏆 Таблица лидеров"; lb.onclick = function () { if (root.ReyLB) root.ReyLB.open("runner"); };

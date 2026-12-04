@@ -266,7 +266,7 @@ function loadTelegram() {
 /* ---------- каталог игр: новую игру достаточно добавить сюда ---------- */
 const GAMES = [
   { title: "Блоки", desc: "60 уровней · головоломка", id: "blocks", unit: "★", scoreOf: () => { const s = JSON.parse(get("rey-blocks") || "{}").stars || {}; return Object.values(s).reduce((a, b) => a + (+b || 0), 0); }, src: "/cabinet/blocks.js", api: () => window.ReyBlocks, root: "#blocks", intro: () => blocksIntro(), art: blocksArt },
-  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", id: "runner", unit: "м", scoreOf: () => JSON.parse(get("rey-runner") || "{}").best || 0, src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
+  { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", id: "runner", unit: "очков", what: "Считаются лучшие очки за забег", scoreOf: () => { const s = JSON.parse(get("rey-runner") || "{}"); return Math.max(s.bestScore || 0, s.best || 0); }, src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
   { title: "Неон-трасса", desc: "3D-гонка · играется горизонтально", id: "racer", unit: "м", scoreOf: () => JSON.parse(get("rey-racer") || "{}").best || 0, src: "/games/racer.js", api: () => window.ReyRacer, root: "#racer", intro: () => racerIntro(), art: racerArt },
 ];
 
@@ -463,7 +463,7 @@ function lbRender(g, list, note, still) {
   list.replaceChildren(); note.textContent = "Загружаю…";
   lbSync().then(() => lbPost("lb_get", g.id)).then((r) => {
     if (still() !== g) return;
-    const what = g.unit === "★" ? "Считаются собранные звёзды" : "Считается лучшая дистанция";
+    const what = g.what || (g.unit === "★" ? "Считаются собранные звёзды" : "Считается лучшая дистанция");
     note.textContent = r.top.length ? what + (r.mine && r.mine.place > 20 ? ` · ты на ${r.mine.place} месте: ${r.mine.score} ${g.unit}` : "") : "Пока никого нет. Сыграй первым!";
     list.replaceChildren(...r.top.map((x) => {
       const row = document.createElement("div"); row.className = "lb-row" + (x.me ? " me" : "");
@@ -488,7 +488,7 @@ function mergeSave(game, L, C) { // L — с телефона, C — с серв
     r.owned = union(L.owned, C.owned); r.use = Object.keys(isObj(L.use) ? L.use : {}).length ? L.use : (C.use || {});
     r.made = (Array.isArray(L.made) ? L.made : []).length >= (Array.isArray(C.made) ? C.made : []).length ? L.made || [] : C.made;
   }
-  if (game === "runner") { r.best = Math.max(+L.best || 0, +C.best || 0); r.coins = Math.max(+L.coins || 0, +C.coins || 0); }
+  if (game === "runner") { r.best = Math.max(+L.best || 0, +C.best || 0); r.bestScore = Math.max(+L.bestScore || 0, +C.bestScore || 0, r.best); r.coins = Math.max(+L.coins || 0, +C.coins || 0); }
   return r;
 }
 const readLocal = (g) => { try { return JSON.parse(localStorage.getItem(SAVE_KEYS[g]) || "{}"); } catch { return {}; } };

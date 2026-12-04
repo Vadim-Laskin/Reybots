@@ -943,10 +943,10 @@ async function main(event) {
   
   /* ---------- таблица лидеров игр: у каждого участника хранится лучший результат в каждой игре ---------- */
   if (body.action === "lb_submit" || body.action === "lb_get") {
-    const LB_MAX = { blocks: 180, runner: 200000, racer: 200000 }; // потолок правдоподобного результата
+    const LB_MAX = { blocks: 180, runner: 2000000, racer: 200000 }; // потолок правдоподобного результата
     const game = String(body.game || "");
     if (!LB_MAX[game]) return out(400, { error: "Нет такой игры" });
-    const key = "lb-" + game;
+    const key = game === "runner" ? "lb-runner-pts" : "lb-" + game; // у раннера таблица по очкам: старую (метры) не смешиваем
     let table = {};
     try { table = (await st.get(key, { type: "json" })) || {}; } catch (e) { console.log("lb read failed:", e.message); }
     if (body.action === "lb_submit") {

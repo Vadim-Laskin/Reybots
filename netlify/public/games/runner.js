@@ -32,7 +32,7 @@
   var cv, cx, W = 300, H = 600, dpr = 1, LW = 100, U = 90, HOR = 200, G0 = 480, HC = 3.5, TOP = 0;
   var host, onExit, ui = null, raf = 0, last = 0, running = false, bound = false, paused = false;
   var save = load(), imgs = {}, g = null;
-  var F = 7, ZMAX = 84, TH = 2.2, GRAV = 36, NEAR = -(F - 1), JETY = 4.8, JUMP = 10.4, JUMP2 = 11.4;
+  var F = 7, ZMAX = 120, TH = 2.2, GRAV = 36, NEAR = -(F - 1), JETY = 4.8, JUMP = 10.4, JUMP2 = 11.4;
 
   function load() {
     var d = { best: 0, coins: 0, skin: "student", chaser: "guard" };
@@ -894,7 +894,7 @@
     var ops = [], seg = 6, i0 = Math.floor(g.z / seg), imax = i0 + Math.ceil(ZMAX / seg) + 1, i;
     // 1) фон по бокам от путей — он никогда не загораживает пути, поэтому рисуется строго ПЕРВЫМ
     for (i = imax; i >= i0 - 1; i--) {
-      var zA = i * seg - g.z, fk = clamp((ZMAX - zA) / 22, 0, 1);
+      var zA = i * seg - g.z, fk = clamp((ZMAX - zA) / 40, 0, 1);
       drawSeg(i, zA, zA + seg, fk);
       if (i % 11 === 0) (function (za, f) { ops.push({ z: za + 0.5, f: function () { drawBridge(za, f); } }); })(zA, fk);
     }
@@ -902,7 +902,7 @@
     var hz = cx.createLinearGradient(0, HOR - H * 0.1, 0, HOR + H * 0.16); hz.addColorStop(0, "rgba(223,241,255,0)"); hz.addColorStop(0.38, "rgba(223,241,255,.8)"); hz.addColorStop(1, "rgba(223,241,255,0)");
     for (i = 0; i < g.items.length; i++) (function (it) {
       var rel = it.z - g.z; if (rel > ZMAX || rel + (it.len || 0.4) < NEAR) return;
-      var fade = clamp((ZMAX - rel) / 24, 0, 1);
+      var fade = clamp((ZMAX - rel) / 30, 0, 1);
       ops.push({ z: rel + (it.k === "train" || it.k === "ramp" ? it.len : 0), f: function () {
         cx.globalAlpha = fade;
         if (it.k === "coin") drawCoin(it, rel); else if (it.k === "pu") drawPu(it, rel);

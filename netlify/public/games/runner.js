@@ -296,7 +296,7 @@
   }
 
   /* ================= свет, текстуры, материалы ================= */
-  var TEX = null, PAT = null, GL = [], Q = 2, qSlow = 0, qEma = 0.017, SUN = { dx: -0.85, dz: -0.35 }, TPU = 90;
+  var TEX = null, PAT = null, GL = [], Q = 2, qSlow = 0, qFast = 0, qBack = 0, qEma = 0.017, SUN = { dx: -0.85, dz: -0.35 }, TPU = 90;
   function rnd(i) { return hash(i * 7919 + 13); }
   function mkTex(w, h, fn) { var c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d"), w, h); return c; }
   function stamp(w, h, x, y, r, fn) { // рисует и «зеркальные» копии у краёв, чтобы текстура бесшовно повторялась
@@ -975,7 +975,9 @@
     if (intro) stepIntro(dt);
     if (g && !paused) { step(dt); }
     qEma += (dt - qEma) * 0.05;
-    if (qEma > 0.031 && Q > 0 && ui && ui.play) { if (++qSlow > 45) { Q--; qSlow = 0; qEma = 0.02; } } else qSlow = Math.max(0, qSlow - 1);
+    if (qEma > 0.031 && Q > 0 && ui && ui.play && g && g.t > 4) { if (++qSlow > 60) { Q--; qSlow = 0; qFast = 0; qEma = 0.02; } } else qSlow = Math.max(0, qSlow - 1);
+    // если телефон тянет с запасом, возвращаем детали (не больше двух раз, чтобы не мигало)
+    if (ui && ui.play && Q < 2 && qBack < 2 && qEma < 0.02) { if (++qFast > 240) { Q++; qBack++; qFast = 0; } } else qFast = 0;
     if (g) draw();
     if (g && ui && !ui.play && ui.menuHero) drawMenuHero();
     raf = requestAnimationFrame(frame);
@@ -986,8 +988,11 @@
     newRun(true); g.menuHero = false; g.botT = 1e9; g.nextAt = 1e9; g.speed = 7; g.chaseZ = -6;
     ui.play = false; ui.menuHero = false; ui.ov.hidden = true; ui.pov.hidden = true; ui.pause.hidden = true;
     intro = { t: 0, hit: false, done: false }; introOff = H * 0.6;
-    add("train", 0, 16, { len: 24, col: COLS[1], vz: 0 }); add("train", 2, 46, { len: 20, col: COLS[4], vz: 0 }); add("train", 0, 70, { len: 18, col: COLS[2], vz: 0 });
-    coinsLine(1, 9, 10, 1.9);
+    SKINS.forEach(function (k) { photo(k.id); }); // фото лиц тоже подгружаем заранее
+    // всё, что бывает в игре, мелькает по бокам: пока идёт заставка, движок успевает построить текстуры и «разогреть» отрисовку каждого вида объектов
+    add("barrier", 0, 12, { len: 0.7 }); add("train", 0, 20, { len: 14, col: COLS[1], vz: 0 }); add("bar", 0, 44, { len: 0.5 }); add("train", 0, 58, { len: 16, col: COLS[2], vz: 0 });
+    add("ramp", 2, 16, { len: 5.5 }); add("train", 2, 21.5, { len: 15, top: true, col: COLS[4], vz: 0 }); add("pu", 2, 46, { t: "jet", y: 0.8 }); add("train", 2, 62, { len: 18, col: COLS[0], vz: 0 });
+    coinsLine(1, 9, 14, 1.9);
     var box = document.createElement("div"); box.className = "itl"; box.innerHTML = "<b>БЕГОМ ДО ПАРЫ!</b><i>не опоздай на урок</i>";
     var fl = document.createElement("div"); fl.className = "iflash";
     ui.itl = [box, fl]; ui.box.append(box, fl);

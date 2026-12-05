@@ -251,7 +251,7 @@
   async function prepare(file) {
     const bmp = await createImageBitmap(file).catch(() => { throw new Error("Не получилось открыть фото. Попробуй JPG или скриншот"); });
     const full = cut(bmp, [[0, 1]]);
-    return { full, parts: bmp.height > bmp.width * 0.8 ? [cut(bmp, [[0, 0.6]]), cut(bmp, [[0, 0.25], [0.52, 1]])] : [full] };
+    return { full, parts: bmp.height > bmp.width * 0.8 ? [cut(bmp, [[0, 0.6]]), cut(bmp, [[0, 0.31], [0.52, 1]])] : [full] };
   }
   function status(text) {
     BUSY = text;
@@ -307,6 +307,7 @@
 
   function renderDraft() {
     const box = $("#jr-imp");
+    const at = box.querySelector(".jr-w"), pos = at && DRAFT.texts ? [at.scrollLeft, at.scrollTop, window.scrollY] : null;
     box.replaceChildren();
     // даты, уже исправленные руками, не теряем при перерисовке
     const edited = DRAFT.texts;
@@ -339,10 +340,40 @@
     head.append(el("th", "nm", "Студент"));
     // колонки, дату которых ИИ уже прочитал, но в них пусто у всех, тоже показываем: оценку можно дописать
     DRAFT.texts = edited || DRAFT.cols.map(colText);
+    // по каким месяцам разойдутся оценки; если ИИ ошибся с первым месяцем, сдвигаем все сразу
+    const info = el("div", "card"), pick = el("select"), sum = el("div", "muted");
+    info.style.cursor = "default";
+    pick.style.marginTop = "6px";
+    MON.forEach((m, i) => pick.append(option(String(i + 1), m)));
+    const monthOf = (text) => { const c = colParse(text); return c ? +c.slice(5, 7) : 0; };
+    const summary = () => {
+      const by = new Map();
+      DRAFT.cols.forEach((_, i) => {
+        const n = DRAFT.rows.filter((r) => r.on && !["", "?"].includes(String(r.marks[i]).trim())).length;
+        const c = colParse(DRAFT.texts[i]);
+        if (n && c) by.set(c.slice(0, 7), (by.get(c.slice(0, 7)) || 0) + n);
+      });
+      sum.textContent = "Разойдётся по месяцам: " + ([...by].sort().map(([m, n]) => `${MON[+m.slice(5) - 1].toLowerCase()} ${m.slice(0, 4)} (${n})`).join(", ") || "пока нечего");
+    };
+    const first = () => DRAFT.texts.map(monthOf).find(Boolean);
+    pick.value = String(first() || 9);
+    pick.onchange = () => {
+      if (!first()) return;
+      const delta = +pick.value - first();
+      DRAFT.texts = DRAFT.texts.map((t) => {
+        const c = colParse(t);
+        if (!c) return t;
+        const mo = String(((+c.slice(5, 7) - 1 + delta + 12) % 12) + 1).padStart(2, "0");
+        return c.length === 7 ? "итог " + mo : c.slice(8) + "." + mo;
+      });
+      renderDraft();
+    };
+    info.append(el("b", null, "Месяц первой колонки"), pick, sum);
+    box.append(info);
     DRAFT.texts.forEach((text, i) => {
       const th = el("th"), inp = el("input");
       inp.value = text; inp.placeholder = "дата";
-      inp.oninput = () => (DRAFT.texts[i] = inp.value);
+      inp.oninput = () => { DRAFT.texts[i] = inp.value; if (first()) pick.value = String(first()); summary(); };
       DRAFT.cols[i] = DRAFT.cols[i] || "";
       th.append(inp);
       head.append(th);
@@ -351,7 +382,7 @@
     DRAFT.rows.forEach((r) => {
       const tr = el("tr", r.on ? "" : "off"), nm = el("td", "nm"), lab = el("label"), cb = el("input"), who = el("span", null, r.name);
       cb.type = "checkbox"; cb.checked = r.on; cb.style.cssText = "width:18px;height:18px;flex:none";
-      cb.onchange = () => { r.on = cb.checked; tr.className = r.on ? "" : "off"; };
+      cb.onchange = () => { r.on = cb.checked; tr.className = r.on ? "" : "off"; summary(); };
       if (!r.id) who.append(el("small", null, "новый"));
       lab.append(cb, who);
       nm.append(lab);
@@ -360,13 +391,14 @@
         const td = el("td"), inp = el("input");
         inp.value = v; inp.maxLength = 7; inp.autocapitalize = "off";
         if (v === "?") inp.className = "q";
-        inp.oninput = () => { r.marks[i] = inp.value; inp.className = inp.value === "?" ? "q" : ""; };
+        inp.oninput = () => { r.marks[i] = inp.value; inp.className = inp.value === "?" ? "q" : ""; summary(); };
         td.append(inp);
         tr.append(td);
       });
       t.append(tr);
     });
     wrap.append(t);
+    summary();
     const save = btn("Сохранить в журнал", "btn", async () => {
       const rows = DRAFT.rows.filter((r) => r.on);
       // колонки, где у отмеченных студентов пусто, не сохраняем
@@ -387,6 +419,7 @@
       } catch (e) { save.disabled = false; fail(e); }
     }, "check");
     box.append(el("div", "muted", "Жёлтые клетки ИИ не разобрал. Строки без галочки не сохраняются. Пустые клетки не стирают то, что уже есть в журнале."), wrap, save);
+    if (pos) { [wrap.scrollLeft, wrap.scrollTop] = pos; window.scrollTo(0, pos[2]); }
   }
 
   window.ReyJournal = { open };

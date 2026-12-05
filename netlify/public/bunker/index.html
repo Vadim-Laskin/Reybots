@@ -22,6 +22,7 @@ button.small{padding:6px 10px;font-size:13px;flex:none}
 button.danger{color:var(--red)}
 button:disabled{opacity:.45;cursor:default}
 input{font:inherit;width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.big{font-size:19px;line-height:1.45}
 .code{font:700 30px/1.2 ui-monospace,monospace;letter-spacing:.18em;text-align:center}
 .out{opacity:.55}.tag{font-size:12px;color:var(--accent)}.ok{color:var(--green)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
@@ -180,6 +181,79 @@ function playerCard(p) {
       my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask(`Разыграть «${my.special.title}»?`, () => act("special")))));
 }
 
+/* ---------- озвучка катастрофы: выключить или пропустить её в игре нельзя ---------- */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let ctx = null;
+const sound = { key: "", state: "idle", error: "" }; // idle, loading, blocked, playing, done, failed
+// любое касание разрешает приложению играть звук позже, когда объявление придёт само
+function unlock() {
+  try { if (!ctx && AudioCtx) ctx = new AudioCtx(); if (ctx?.state === "suspended") ctx.resume(); } catch {}
+}
+document.addEventListener("pointerdown", unlock, true);
+function soundState(state, error = "") { sound.state = state; sound.error = error; shown = ""; render(); }
+
+function browserVoice(text, reason) {
+  const s = window.speechSynthesis;
+  const ru = s?.getVoices().find((v) => v.lang?.startsWith("ru"));
+  if (!ru) return soundState("failed", reason);
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = ru; u.lang = ru.lang; u.rate = 0.95;
+  const end = () => { clearTimeout(guard); soundState("done"); };
+  const guard = setTimeout(end, 20000);
+  u.onend = u.onerror = end;
+  soundState("playing"); s.cancel(); s.speak(u);
+}
+
+let buffer = null;
+async function play() {
+  unlock();
+  if (!ctx) return soundState("failed", "телефон не поддерживает звук");
+  // без касания браузер звук не включит: ждём нажатия
+  await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]).catch(() => {});
+  if (ctx.state !== "running") return soundState("blocked");
+  const src = ctx.createBufferSource();
+  src.buffer = buffer; src.connect(ctx.destination);
+  src.onended = () => soundState("done");
+  soundState("playing"); src.start();
+}
+
+async function announce() {
+  const key = `${game.code}:${game.step}`;
+  if (sound.key === key) return;
+  sound.key = key; sound.state = "loading";
+  const { catastropheId: id, catastrophe: text } = game;
+  try {
+    const r = await fetch(`/.netlify/functions/bunker-voice?c=${id}`, { signal: AbortSignal.timeout?.(25000) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "сервер озвучки не отвечает");
+    unlock();
+    if (!ctx) throw new Error("телефон не поддерживает звук");
+    const bytes = Uint8Array.from(atob(j.audio), (c) => c.charCodeAt(0));
+    buffer = await new Promise((ok, no) => ctx.decodeAudioData(bytes.buffer, ok, no));
+    await play();
+  } catch (e) {
+    browserVoice(text, e?.message || "не получилось проиграть звук");
+  }
+}
+
+function intro() {
+  const isHost = game.host === game.me;
+  const ready = sound.state === "done" || sound.state === "failed";
+  setTimeout(announce);
+  const out = game.players.length - game.places;
+  return [h("h1", {}, "Катастрофа"),
+    h("div", { class: "card" }, h("div", { class: "big" }, "☢️ " + game.catastrophe),
+      sound.state === "loading" && h("div", { class: "muted" }, "Готовим объявление…"),
+      sound.state === "playing" && h("div", { class: "tag" }, "🔊 Идёт объявление…"),
+      sound.state === "blocked" && btn("🔊 Слушать объявление", play, "main"),
+      sound.state === "failed" && h("div", { class: "muted" }, "Голос не сработал: " + sound.error)),
+    h("div", { class: "card" }, h("div", {}, `Игроков: ${game.players.length} · мест в бункере: ${game.places} · изгнать нужно: ${out}`),
+      h("div", {}, h("b", {}, "Что известно о бункере:"), game.features.map((f) => h("div", {}, "• " + f))),
+      h("div", { class: "muted" }, `Впереди ${game.rounds} раундов. В каждом вы открываете по карте и доказываете, что нужны в бункере.`)),
+    isHost ? btn(ready ? "Продолжить" : "Дослушайте объявление", () => act("next"), "main", !ready)
+      : h("p", { class: "muted" }, "Ждём, пока ведущий нажмёт «Продолжить».")];
+}
+
 function table() {
   const done = game.status === "finished", isHost = game.host === game.me, my = game.my;
   const left = game.players.filter((p) => !p.out);
@@ -210,11 +284,11 @@ function table() {
 
 function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
-  const state = JSON.stringify([game, nick, bot, busy]);
+  const state = JSON.stringify([game, nick, bot, busy, sound.state]);
   const typing = document.activeElement?.tagName === "INPUT";
   if (state === shown || (typing && shown)) return;
   shown = state;
-  const parts = !game ? home() : game.status === "lobby" ? lobby() : table();
+  const parts = !game ? home() : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
   $app.replaceChildren(...parts.flat(Infinity).filter(Boolean));
 }
 

@@ -217,19 +217,29 @@ async function play() {
   soundState("playing"); src.start();
 }
 
+const decode = (data) => new Promise((ok, no) => ctx.decodeAudioData(data, ok, no));
+async function recorded(id) {
+  const r = await fetch(`/bunker/voice/${id + 1}.mp3`, { signal: AbortSignal.timeout?.(25000) });
+  if (!r.ok) throw new Error("записи нет");
+  return decode(await r.arrayBuffer());
+}
+async function generated(id) {
+  const r = await fetch(`/.netlify/functions/bunker-voice?c=${id}`, { signal: AbortSignal.timeout?.(25000) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "сервер озвучки не отвечает");
+  return decode(Uint8Array.from(atob(j.audio), (c) => c.charCodeAt(0)).buffer);
+}
+
 async function announce() {
   const key = `${game.code}:${game.step}`;
   if (sound.key === key) return;
   sound.key = key; sound.state = "loading";
   const { catastropheId: id, catastrophe: text } = game;
   try {
-    const r = await fetch(`/.netlify/functions/bunker-voice?c=${id}`, { signal: AbortSignal.timeout?.(25000) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "сервер озвучки не отвечает");
     unlock();
     if (!ctx) throw new Error("телефон не поддерживает звук");
-    const bytes = Uint8Array.from(atob(j.audio), (c) => c.charCodeAt(0));
-    buffer = await new Promise((ok, no) => ctx.decodeAudioData(bytes.buffer, ok, no));
+    // своя запись из папки voice, а если её нет или она не читается — голос с сервера
+    buffer = await recorded(id).catch(() => generated(id));
     await play();
   } catch (e) {
     browserVoice(text, e?.message || "не получилось проиграть звук");

@@ -23,6 +23,7 @@ const ai = require("../../lib/ai");
 const murMemory = require("../../lib/memory");
 const lehi = require("../../lib/lehi");
 const registry = require("../../lib/registry");
+const journal = require("../../lib/journal");
 // пока ИИ только для админа; чтобы открыть всем участникам — переменная окружения AI_FOR_ALL=1
 const AI_FOR_ALL = process.env.AI_FOR_ALL === "1";
 const VOICE_NOTE = "\n\nРЕЖИМ ГОЛОСА: тебя озвучивают вслух. Отвечай по-русски, живо, 1–3 короткими предложениями. Без markdown, списков, эмодзи, ссылок и кода. Числа и время пиши словами так, как их говорят. Самым первым в ответе поставь ровно один тег эмоции в квадратных скобках: [радость], [грусть], [удивление], [злость], [мысль], [любовь], [сон] или [спокойно]. Пример: [радость] Привет! Рад тебя слышать.\n\nУПРАВЛЕНИЕ МОРДОЙ: ты кот, у тебя есть морда, и пользователь может просить мимику. Если он просит что-то сделать с мордой, поставь после тега эмоции тег действия из списка: [закрыть глаза], [открыть глаза], [подмигнуть], [высунуть язык], [убрать язык], [открыть рот], [закрыть рот], [смотреть влево], [смотреть вправо], [смотреть вверх], [смотреть вниз], [смотреть прямо], [уши назад], [уши вверх], [уши обычные], [наклонить голову], [выпрямить голову], [уснуть], [проснуться], [сбросить]. Делай только то, что попросили. Затем коротко ответь в образе, например: «[спокойно] [закрыть глаза] Закрыл. Скажи, когда открыть.» Если просят изменить настроение (разозлись, улыбнись, погрусти, удивись, влюбись), просто поставь нужный тег эмоции. Если глаза закрыты, а человек заговорил о другом, можно спросить, можно ли открыть глаза.";
@@ -656,6 +657,7 @@ async function main(event) {
       botLink: botLink(),
       name,
       isAdmin: admin,
+      journal: journal.canJournal(user.id),
       appLink: process.env.APP_LINK || "",
       gamesLink: process.env.GAMES_LINK || "https://t.me/Armaturchic_bot/games?mode=fullscreen",
       testing: !!TM.on,
@@ -872,6 +874,21 @@ async function main(event) {
       }
     }
     return out(200, { over });
+  }
+
+  /* ---------- журнал оценок: пока только админ ---------- */
+  if (String(body.action || "").startsWith("jr_")) {
+    if (!journal.canJournal(user.id)) return out(403, { error: "Журнал пока доступен только админу" });
+    const suggest = async () => {
+      try { return [...subjectsOf(await getSchedule(event, { maxAge: 10 * 60 * 1000 })).values()].sort((a, b) => a.localeCompare(b, "ru")); } catch { return []; }
+    };
+    try {
+      const r = await journal.handle(st, { ...body, today: nskInfo().date }, { suggest });
+      return r.error ? out(r.status, { error: r.error }) : out(200, r);
+    } catch (e) {
+      if (!e.status) throw e;
+      return out(e.status, { error: e.message });
+    }
   }
 
   /* ---------- улучшения ---------- */

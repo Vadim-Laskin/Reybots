@@ -884,6 +884,22 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div id="ap-tree" class="tiles"></div>
 </div>
 
+<div id="journal" class="screen" hidden>
+  <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
+  <div class="crumbs">Админ-панель › Учёба › Журнал</div>
+  <h1>Журнал</h1>
+  <div class="hi">Нажми на клетку, чтобы поставить оценку. Или добавь фото, и ИИ заполнит сам.</div>
+  <div id="jr-body"></div>
+</div>
+
+<div id="jrimp" class="screen" hidden>
+  <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
+  <div class="crumbs">Админ-панель › Учёба › Журнал › Фото</div>
+  <h1>Проверь оценки</h1>
+  <div class="hi">ИИ может ошибиться, особенно колонкой. Сверь с фото: до кнопки «Сохранить» в журнал ничего не попадёт.</div>
+  <div id="jr-imp"></div>
+</div>
+
 <div id="knights" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <div class="crumbs">Админ-панель › Участники › Реестр</div>
@@ -1222,7 +1238,7 @@ async function togglePlay(id, btn) {
 
 /* ---------- навигация ---------- */
 // куда ведёт «Назад» с вложенных экранов (по умолчанию на главную)
-const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", requests: "apanel", knights: "apanel" };
+const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", requests: "apanel", knights: "apanel", journal: "apanel", jrimp: "journal" };
 function show(id) {
   stopAudio();
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
@@ -3342,6 +3358,12 @@ const ADMIN_TREE = [
     ],
   },
   {
+    title: "Учёба",
+    rows: [
+      { icon: "clipboard", title: "Журнал", desc: "Оценки: вручную или по фото", open: () => window.ReyJournal.open() },
+    ],
+  },
+  {
     title: "Участники",
     rows: [
       { icon: "users", title: "Пользователи", desc: "Таблица: подгруппа, ДР, уведомления", open: openUsers },
@@ -4286,7 +4308,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { lo
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;
 // не трогаем экран, пока человек что-то вводит или смотрит диалог
-const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
+const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "journal", "jrimp"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
 let liveAt = 0, liveBusy = false;
 async function liveRefresh(force) {
   if (document.hidden || liveBusy || !INFO) return;
@@ -4339,5 +4361,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) onRe
 window.addEventListener("focus", onResume);
 try { tg?.onEvent("activated", onResume); } catch {}
 </script>
+<script src="/cabinet/journal.js"></script>
 </body>
 </html>

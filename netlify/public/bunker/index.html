@@ -151,6 +151,8 @@ function lobby() {
     h("div", { class: "card" }, game.players.map((p) => h("div", { class: "row" },
       h("span", { class: "grow" }, p.nick, p.id === game.me && " (вы)", p.id === game.host && h("span", { class: "tag" }, " · ведущий")),
       isHost && p.id !== game.me && btn("Убрать", () => ask(`Убрать игрока ${p.nick}?`, () => act("kick", { id: p.id })), "small danger")))),
+    isHost && btn("🤖 Добавить тестового бота", () => act("addbot"), "", game.players.length >= game.max),
+    isHost && h("p", { class: "muted" }, "Боты сами открывают карты и голосуют: так игру можно проверить в одиночку."),
     isHost ? btn(need > 0 ? `Ждём ещё ${need}` : "Начать игру", () => act("start"), "main", need > 0)
       : h("p", { class: "muted" }, "Ждём, пока ведущий начнёт игру."),
     btn("Выйти из лобби", () => act("leave"), "danger")];

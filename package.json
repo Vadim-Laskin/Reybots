@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "@netlify/blobs": "^8.1.0"
+    "@netlify/blobs": "^8.1.0",
+    "bunker-blobs": "npm:@netlify/blobs@10.7.8"
   }
 }

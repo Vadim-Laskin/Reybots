@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Бункер</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#12130f;--card:#1e2019;--line:#33362a;--text:#ecebe0;--muted:#97998a;--accent:#e0a83a;--on:#191500;--red:#ff6b5e;--green:#79d17c;color-scheme:dark}
+:root[data-theme=light]{--bg:#f1f0e8;--card:#fff;--line:#dedccd;--text:#1b1c16;--muted:#6d6f60;--accent:#a96f00;--on:#fff;--red:#c4342a;--green:#237a31;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 16px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 32px)}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-size:26px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:12px;padding:11px 14px;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button.small{padding:6px 10px;font-size:13px;flex:none}
+button.danger{color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+input{font:inherit;width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.code{font:700 30px/1.2 ui-monospace,monospace;letter-spacing:.18em;text-align:center}
+.out{opacity:.55}.tag{font-size:12px;color:var(--accent)}.ok{color:var(--green)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:488px;margin:0 auto;background:var(--red);color:#fff;padding:12px 14px;border-radius:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Загрузка…</p></main>
+<div id="toast" role="alert" hidden></div>
+<script>
+const tg = window.Telegram?.WebApp;
+const initData = tg?.initData || "";
+try { tg.ready(); tg.expand(); } catch {}
+const theme = () => document.documentElement.setAttribute("data-theme", tg?.colorScheme === "light" ? "light" : "dark");
+theme(); try { tg.onEvent("themeChanged", theme); } catch {}
+
+const $app = document.getElementById("app");
+const keep = {
+  get() { try { return localStorage.getItem("bunker-code") || ""; } catch { return ""; } },
+  set(v) { try { localStorage.setItem("bunker-code", v); } catch {} },
+};
+const invited = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
+let code = "", game = null, bot = "", nick = "", shown = "", busy = false, seq = 0;
+
+// все тексты вставляются как текст, а не как HTML: ники вводят сами игроки
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith("on")) el[k] = v;
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...kids.flat(Infinity).filter((x) => x !== false && x != null && x !== ""));
+  return el;
+}
+const btn = (text, onclick, cls, off) => h("button", { type: "button", class: cls, onclick, disabled: !!off || busy }, text);
+
+let toastTimer;
+function toast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500);
+}
+function ask(text, yes) {
+  if (tg?.showConfirm && tg.isVersionAtLeast?.("6.2")) tg.showConfirm(text, (ok) => ok && yes());
+  else if (confirm(text)) yes();
+}
+
+async function api(body) {
+  const r = await fetch("/.netlify/functions/bunker", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData, ...body }) });
+  const j = await r.json().catch(() => ({ error: "Сервер не отвечает" }));
+  if (!r.ok) throw Object.assign(new Error(j.error || "Ошибка"), j);
+  return j;
+}
+function take(j) {
+  bot = j.bot; nick = j.nick; game = j.game;
+  code = game?.code || "";
+  keep.set(code);
+  render();
+}
+async function run(body) {
+  if (busy) return false;
+  busy = true; seq++; shown = ""; render();
+  let ok = false;
+  try { const j = await api(body); busy = false; shown = ""; take(j); ok = true; }
+  catch (e) { toast(e.message); busy = false; shown = ""; if (e.gone) { game = null; code = ""; keep.set(""); } render(); }
+  return ok;
+}
+const act = (type, more = {}) => run({ action: "act", code, do: { type, step: game?.step, ...more } });
+
+async function poll() {
+  if (code && !busy && !document.hidden) {
+    const mine = seq;
+    try { const j = await api({ action: "get", code }); if (mine === seq && !busy) take(j); }
+    catch (e) { if (e.gone && mine === seq) { toast(e.message); game = null; code = ""; keep.set(""); render(); } }
+  }
+  setTimeout(poll, 2500);
+}
+
+function nickCard() {
+  const input = h("input", { id: "nick", maxlength: 24, value: nick, "aria-label": "Ваш ник" });
+  const save = async () => {
+    const v = input.value.trim();
+    if (!v) return toast("Ник не может быть пустым");
+    input.blur();
+    if (game) await act("nick", { nick: v });
+    else { nick = v; shown = ""; render(); }
+  };
+  return h("div", { class: "card" }, h("div", { class: "muted" }, "Ваш ник (сначала берётся из Telegram)"),
+    h("div", { class: "row" }, input, btn("Сменить", save, "small")));
+}
+
+// ник, выбранный до входа в игру, сохраняется сразу после создания или входа
+async function enter(body) {
+  const wanted = document.getElementById("nick")?.value.trim();
+  const before = nick;
+  if (await run(body)) if (wanted && wanted !== before && game) await act("nick", { nick: wanted });
+}
+
+function home() {
+  const input = h("input", { id: "code", maxlength: 6, placeholder: "Код игры", autocapitalize: "characters", autocomplete: "off" });
+  const join = () => enter({ action: "act", code: input.value.trim().toUpperCase(), do: { type: "join" } });
+  return [h("h1", {}, "☢️ Бункер"),
+    h("p", { class: "muted" }, "Катастрофа случилась, а мест в бункере хватит только половине. Докажите, что нужны именно вы."),
+    nickCard(),
+    btn("Создать игру", () => enter({ action: "create" }), "main"),
+    h("div", { class: "card" }, h("div", { class: "muted" }, "Или войдите по коду"), h("div", { class: "row" }, input, btn("Войти", join, "small")))];
+}
+
+const link = () => (bot ? `https://t.me/${bot}?start=bk_${game.code}` : "");
+function invite() {
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link())}&text=${encodeURIComponent("Заходи в «Бункер»! Код игры: " + game.code)}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url);
+}
+async function copy() {
+  try { await navigator.clipboard.writeText(link() || game.code); toast("Ссылка скопирована"); } catch { toast(link() || game.code); }
+}
+
+function lobby() {
+  const isHost = game.host === game.me;
+  const need = game.min - game.players.length;
+  return [h("h1", {}, "Лобби"),
+    h("div", { class: "card" }, h("div", { class: "muted" }, "Код игры"), h("div", { class: "code" }, game.code),
+      btn("➕ Добавить игроков", invite, "main", !bot), btn("Скопировать ссылку", copy)),
+    nickCard(),
+    h("h2", {}, `Игроки: ${game.players.length} из ${game.max}`),
+    h("div", { class: "card" }, game.players.map((p) => h("div", { class: "row" },
+      h("span", { class: "grow" }, p.nick, p.id === game.me && " (вы)", p.id === game.host && h("span", { class: "tag" }, " · ведущий")),
+      isHost && p.id !== game.me && btn("Убрать", () => ask(`Убрать игрока ${p.nick}?`, () => act("kick", { id: p.id })), "small danger")))),
+    isHost ? btn(need > 0 ? `Ждём ещё ${need}` : "Начать игру", () => act("start"), "main", need > 0)
+      : h("p", { class: "muted" }, "Ждём, пока ведущий начнёт игру."),
+    btn("Выйти из лобби", () => act("leave"), "danger")];
+}
+
+function playerCard(p) {
+  const L = game.labels, my = game.my, mine = p.id === game.me;
+  const playing = game.status === "playing", isHost = game.host === game.me;
+  const me = game.players.find((x) => x.id === game.me);
+  const canOpen = (k) => mine && playing && game.phase === "reveal" && !p.out && !my.opened && !p.open.includes(k) && (game.round > 1 || k === "profession");
+  const rows = Object.keys(L).filter((k) => k in p.cards).map((k) => [
+    h("dt", {}, L[k]),
+    h("dd", {}, p.cards[k], mine && playing && (p.open.includes(k) ? h("span", { class: "tag" }, " · открыто") : h("span", { class: "muted" }, " · скрыто")),
+      canOpen(k) && [" ", btn("Открыть", () => ask(`Открыть всем карту «${L[k]}»?`, () => act("reveal", { key: k })), "small main")]),
+  ]);
+  const target = playing && my?.canVote && my.targets.includes(p.id);
+  return h("div", { class: "card" + (p.out ? " out" : "") },
+    h("div", { class: "row" },
+      h("b", { class: "grow" }, p.nick, mine && " (вы)", p.out && " — изгнан", p.immune && " 🛡", p.voted && h("span", { class: "ok" }, " ✓ проголосовал")),
+      target && btn(my.vote === p.id ? "✓ Ваш голос" : "Изгнать", () => act("vote", { id: p.id }), my.vote === p.id ? "small main" : "small"),
+      playing && isHost && !mine && !p.out && btn("✕", () => ask(`Убрать ${p.nick} из партии?`, () => act("kick", { id: p.id })), "small danger")),
+    rows.length ? h("dl", {}, rows) : h("div", { class: "muted" }, "Пока ничего не открыто"),
+    mine && playing && my.special && !me.out && h("div", { class: "card" },
+      h("div", {}, h("b", {}, "Особая карта: " + my.special.title), h("div", { class: "muted" }, my.special.text)),
+      my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask(`Разыграть «${my.special.title}»?`, () => act("special")))));
+}
+
+function table() {
+  const done = game.status === "finished", isHost = game.host === game.me, my = game.my;
+  const left = game.players.filter((p) => !p.out);
+  const count = game.schedule[game.round - 1];
+  const hint = done ? "" : game.phase === "reveal"
+    ? (game.round === 1 ? "Откройте профессию и объясните, чем вы полезны." : "Каждый открывает одну карту и объясняет, чем полезен.") + (count ? ` В этом раунде выбывает: ${count}.` : " В этом раунде голосования нет.")
+    : (game.revote ? "Ничья! Переголосуйте среди лидеров. " : "Обсудите и проголосуйте. ") + `Осталось изгнать: ${game.pending}.`;
+  const nextText = game.phase === "vote" ? "Подсчитать голоса" : count ? "Начать голосование" : "Следующий раунд";
+  const order = [...game.players].sort((a, b) => (b.id === game.me) - (a.id === game.me) || a.out - b.out);
+  return [h("h1", {}, done ? "Бункер закрыт" : `Раунд ${game.round} из ${game.rounds}`),
+    h("div", { class: "card" }, h("div", {}, "☢️ " + game.catastrophe),
+      h("div", { class: "muted" }, `Мест в бункере: ${game.places} · в игре: ${left.length}`),
+      h("div", {}, h("b", {}, "В бункере:"), game.features.map((f) => h("div", {}, "• " + f)))),
+    done ? h("div", { class: "card" }, h("b", { class: "ok" }, "Выжили: " + left.map((p) => p.nick).join(", "))) : h("p", {}, hint),
+    game.lastVote && h("div", { class: "card" }, h("div", { class: "muted" }, `Последнее голосование (раунд ${game.lastVote.round})`),
+      game.lastVote.rows.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, r.nick), h("b", {}, String(r.n))))),
+    isHost && !done && btn(nextText, () => {
+      const waiting = game.phase === "vote" ? "Подсчитать голоса сейчас?" : nextText + "?";
+      ask(waiting, () => act("next"));
+    }, "main"),
+    !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы больше не голосуете."),
+    order.map(playerCard),
+    nickCard(),
+    game.log.length && [h("h2", {}, "Ход игры"), h("div", { class: "card muted" }, [...game.log].reverse().map((x) => h("div", {}, x)))],
+    done && isHost && btn("Сыграть ещё раз", () => act("again"), "main"),
+    done && btn("Выйти", () => act("leave"), "danger")];
+}
+
+function render() {
+  // не перерисовываем, пока человек печатает, и когда ничего не изменилось
+  const state = JSON.stringify([game, nick, bot, busy]);
+  const typing = document.activeElement?.tagName === "INPUT";
+  if (state === shown || (typing && shown)) return;
+  shown = state;
+  const parts = !game ? home() : game.status === "lobby" ? lobby() : table();
+  $app.replaceChildren(...parts.flat(Infinity).filter(Boolean));
+}
+
+(async () => {
+  if (!initData) { $app.replaceChildren(h("h1", {}, "☢️ Бункер"), h("p", {}, "Откройте игру через бота в Telegram.")); return; }
+  try {
+    const j = await api({ action: "hello" });
+    bot = j.bot; nick = j.nick;
+    const want = invited || keep.get();
+    if (invited) {
+      try { take(await api({ action: "act", code: invited, do: { type: "join" } })); }
+      catch (e) { toast(e.message); render(); }
+    } else if (want) {
+      try { take(await api({ action: "get", code: want })); }
+      catch { keep.set(""); render(); }
+    } else render();
+    poll();
+  } catch (e) {
+    $app.replaceChildren(h("p", {}, e.message), btn("Повторить", () => location.reload()));
+  }
+})();
+</script>
+</body>
+</html>

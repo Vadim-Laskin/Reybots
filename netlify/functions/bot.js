@@ -100,6 +100,16 @@ async function privateChat(st, msg) {
   const uid = msg.from.id;
   const chat = msg.chat.id;
 
+  // игра «Бункер»: по ссылке-приглашению войти может любой, поэтому проверки группы здесь нет
+  const bk = /^\/(?:bunker|start\s+(?:bunker|bk_([A-Za-z0-9]{6})))(?:\s|$)/.exec(msg.text || "");
+  if (bk) {
+    const url = new URL("/bunker/", cabinetUrl);
+    if (bk[1]) url.searchParams.set("code", bk[1].toUpperCase());
+    return say(chat, bk[1] ? "☢️ Вас приглашают в «Бункер»!" : "☢️ «Бункер»: создайте игру и позовите друзей.", {
+      reply_markup: { inline_keyboard: [[{ text: bk[1] ? "Войти в игру" : "Играть", web_app: { url: url.href } }]] },
+    });
+  }
+
   if (msg.text && msg.text.startsWith("/start")) {
     const param = msg.text.split(/\s+/)[1] || "";
     if (param.startsWith("app_")) return appLogin(st, msg, param.slice(4));

@@ -1,0 +1,42 @@
+// API игры «Бункер». Формат Netlify Functions 2.0: в нём доступны строгое чтение и условная запись Blobs.
+// Свежая версия библиотеки подключена под отдельным именем, чтобы не менять остальные функции бота.
+import { getStore } from "bunker-blobs";
+import { handle } from "../../lib/bunker/api.mjs";
+
+const tg = async (method, payload = {}) =>
+  (await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })).json();
+
+const admins = () => (process.env.ADMIN_IDS || "").split(",").map((s) => s.trim());
+
+async function canCreate(uid) {
+  if (process.env.BUNKER_OPEN === "1" || admins().includes(String(uid))) return true;
+  const r = (await tg("getChatMember", { chat_id: process.env.CHAT_ID, user_id: uid })).result;
+  return ["creator", "administrator", "member"].includes(r?.status) || (r?.status === "restricted" && r.is_member === true);
+}
+
+let name = "";
+async function botName() {
+  if (!name) {
+    try { name = (await tg("getMe")).result?.username || ""; } catch {}
+  }
+  return name;
+}
+
+const json = (status, data) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+
+export default async (req) => {
+  if (req.method !== "POST") return json(405, { error: "Только POST" });
+  let body;
+  try { body = await req.json(); } catch { return json(400, { error: "Плохой запрос" }); }
+  try {
+    const st = getStore({ name: "bunker", consistency: "strong" });
+    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName })));
+  } catch (e) {
+    console.log("bunker error:", e.stack);
+    return json(500, { error: "Ошибка сервера, попробуйте ещё раз" });
+  }
+};

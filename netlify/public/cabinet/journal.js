@@ -29,7 +29,7 @@
 
   const MON = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
   const KEYS = ["5", "4", "3", "2", "нб", "н/а", "зач", "нз"];
-  let J = null, MONTH = "", DRAFT = null, PHOTO = "", BUSY = false, ADDED = [];
+  let J = null, MONTH = "", DRAFT = null, PHOTO = "", BUSY = "", ADDED = [];
 
   const short = (c) => (c.length === 7 ? "Итог" : c.slice(8) + "." + c.slice(5, 7));
   const markClass = (v) => (/^5/.test(v) ? "m5" : /^3/.test(v) ? "m3" : /^2/.test(v) ? "m2" : /^н/.test(v) ? "mn" : "");
@@ -98,8 +98,8 @@
     const file = el("input");
     file.type = "file"; file.accept = "image/*"; file.hidden = true;
     file.onchange = () => { const f = file.files[0]; file.value = ""; if (f) run(readPhoto(f)); };
-    const photo = btn(BUSY ? "ИИ читает фото…" : "Добавить по фото", "btn", () => file.click(), "image");
-    photo.disabled = BUSY || !J.subject;
+    const photo = btn(BUSY || "Добавить по фото", "btn", () => file.click(), "image");
+    photo.disabled = !!BUSY || !J.subject;
     photo.id = "jr-photo";
     box.append(file, photo);
     if (!J.subject) box.append(el("div", "muted", "Сначала выбери предмет."));
@@ -231,25 +231,65 @@
   }
 
   /* ---------- фото ---------- */
-  async function shrink(file) {
-    const bmp = await createImageBitmap(file).catch(() => { throw new Error("Не получилось открыть фото. Попробуй JPG или скриншот"); });
-    const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+  // полоски фото [откуда, докуда] (доли высоты), склеенные сверху вниз в одну картинку
+  function cut(bmp, bands) {
+    const heights = bands.map(([a, b]) => Math.round((b - a) * bmp.height));
+    const total = heights.reduce((x, y) => x + y, 0);
+    const k = Math.min(1, 2200 / Math.max(bmp.width, total));
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * k);
-    c.height = Math.round(bmp.height * k);
-    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.85);
+    c.height = Math.round(total * k);
+    const g = c.getContext("2d");
+    let y = 0;
+    bands.forEach(([a], i) => {
+      g.drawImage(bmp, 0, Math.round(a * bmp.height), bmp.width, heights[i], 0, Math.round(y * k), c.width, Math.round(heights[i] * k));
+      y += heights[i];
+    });
+    return c.toDataURL("image/jpeg", 0.9);
+  }
+  // высокую страницу режем на две части, чтобы ИИ видел почерк крупнее; во второй повторяем шапку
+  async function prepare(file) {
+    const bmp = await createImageBitmap(file).catch(() => { throw new Error("Не получилось открыть фото. Попробуй JPG или скриншот"); });
+    const full = cut(bmp, [[0, 1]]);
+    return { full, parts: bmp.height > bmp.width * 0.8 ? [cut(bmp, [[0, 0.6]]), cut(bmp, [[0, 0.25], [0.52, 1]])] : [full] };
+  }
+  function status(text) {
+    BUSY = text;
+    const b = $("#jr-photo");
+    if (b) { b.disabled = true; b.lastChild.textContent = text; }
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // на бесплатном тарифе у ИИ лимит в минуту: ждём и повторяем сами
+  async function recognize(image, prev, label) {
+    for (let attempt = 0; ; attempt++) {
+      status(label);
+      try {
+        return await api("jr_photo", prev ? { image, prev } : { image });
+      } catch (e) {
+        if (e.status !== 429 || !(e.retry <= 90) || attempt >= 2) throw e;
+        for (let s = e.retry + 2; s > 0; s--) { status(`Ждём лимит ИИ: ${s} с`); await sleep(1000); }
+      }
+    }
   }
   async function readPhoto(file) {
     const subject = J.subject;
-    BUSY = true; closeSheet(); render();
+    BUSY = "Готовлю фото…"; closeSheet(); render();
     try {
-      PHOTO = await shrink(file);
-      const r = await api("jr_photo", { image: PHOTO });
-      DRAFT = { subject, cols: r.cols, rows: r.rows.map((x) => ({ ...x, on: !x.crossed && (!!x.id || x.marks.some(Boolean)) })) };
+      const { full, parts } = await prepare(file);
+      let r = null, partial = "";
+      for (let i = 0; i < parts.length; i++) {
+        try {
+          r = await recognize(parts[i], r, parts.length > 1 ? `ИИ читает фото: часть ${i + 1} из ${parts.length}…` : "ИИ читает фото…");
+        } catch (e) {
+          if (!r) throw e;
+          partial = e.message;
+        }
+      }
+      PHOTO = full;
+      DRAFT = { subject, partial, cols: r.cols, expelled: r.expelled, rows: r.rows.map((x) => ({ ...x, on: !!x.id || x.marks.some(Boolean) })) };
       renderDraft();
       if (curScreen() === "journal") show("jrimp");
-    } finally { BUSY = false; render(); }
+    } finally { BUSY = ""; render(); }
   }
 
   // «23.10» — дата, «итог 10» — итог за месяц
@@ -268,16 +308,37 @@
   function renderDraft() {
     const box = $("#jr-imp");
     box.replaceChildren();
+    // даты, уже исправленные руками, не теряем при перерисовке
+    const edited = DRAFT.texts;
     const subj = J.subjects.find((s) => s.id === DRAFT.subject);
     box.append(el("div", "h3", subj ? subj.title : ""));
     const img = el("img", "jr-img");
     img.src = PHOTO; img.alt = "Фото журнала";
     img.onclick = () => openImg(PHOTO);
     box.append(img);
+    if (DRAFT.partial) box.append(el("div", "tstb", "Низ страницы прочитать не удалось: " + DRAFT.partial + ". Здесь только верхняя часть."));
+    if (DRAFT.expelled.length) {
+      const gone = el("div", "card");
+      gone.style.cursor = "default";
+      gone.append(el("b", null, "Зачёркнуты (отчислены), не берём"));
+      DRAFT.expelled.forEach((x, n) => {
+        const r = el("div", "row");
+        r.style.paddingTop = "8px";
+        const back = btn("Это ошибка", "link", () => {
+          DRAFT.expelled.splice(n, 1);
+          DRAFT.rows.push({ ...x, marks: DRAFT.cols.map(() => ""), on: true });
+          renderDraft();
+        });
+        back.style.margin = "0";
+        r.append(el("span", null, x.name + (x.id ? " (уберу из списка группы)" : "")), back);
+        gone.append(r);
+      });
+      box.append(gone);
+    }
     const wrap = el("div", "jr-w"), t = el("table", "jr-t"), head = el("tr");
     head.append(el("th", "nm", "Студент"));
     // колонки, дату которых ИИ уже прочитал, но в них пусто у всех, тоже показываем: оценку можно дописать
-    DRAFT.texts = DRAFT.cols.map(colText);
+    DRAFT.texts = edited || DRAFT.cols.map(colText);
     DRAFT.texts.forEach((text, i) => {
       const th = el("th"), inp = el("input");
       inp.value = text; inp.placeholder = "дата";
@@ -291,7 +352,7 @@
       const tr = el("tr", r.on ? "" : "off"), nm = el("td", "nm"), lab = el("label"), cb = el("input"), who = el("span", null, r.name);
       cb.type = "checkbox"; cb.checked = r.on; cb.style.cssText = "width:18px;height:18px;flex:none";
       cb.onchange = () => { r.on = cb.checked; tr.className = r.on ? "" : "off"; };
-      if (!r.id) who.append(el("small", null, r.crossed ? "зачёркнут" : "новый"));
+      if (!r.id) who.append(el("small", null, "новый"));
       lab.append(cb, who);
       nm.append(lab);
       tr.append(nm);
@@ -316,7 +377,7 @@
       if (rows.some((r) => keep.some((i) => String(r.marks[i]).trim() === "?"))) return fail(new Error("Исправь или сотри клетки со знаком «?»"));
       save.disabled = true;
       try {
-        J = await api("jr_import", { subject: DRAFT.subject, cols, rows: rows.map((r) => ({ id: r.id, name: r.name, marks: keep.map((i) => r.marks[i]) })) });
+        J = await api("jr_import", { subject: DRAFT.subject, cols, expelled: DRAFT.expelled.map((x) => x.id).filter(Boolean), rows: rows.map((r) => ({ id: r.id, name: r.name, marks: keep.map((i) => r.marks[i]) })) });
         MONTH = [...cols].sort().pop().slice(0, 7);
         ADDED = [];
         render();

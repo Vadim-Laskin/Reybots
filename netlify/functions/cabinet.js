@@ -887,7 +887,7 @@ async function main(event) {
       return r.error ? out(r.status, { error: r.error }) : out(200, r);
     } catch (e) {
       if (!e.status) throw e;
-      return out(e.status, { error: e.message });
+      return out(e.status, { error: e.message, retry: e.retry });
     }
   }
 

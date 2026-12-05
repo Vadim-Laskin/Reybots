@@ -1172,7 +1172,7 @@ async function apiRaw(action, extra = {}) {
   const j = await r.json().catch(() => ({}));
   if (j.relogin) { try { window.ReyApp?.logout?.(); } catch {} }
   if (j.blocked) showLock();
-  if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; e.retry = j.retry; throw e; }
   return j;
 }
 function note(id, text, ms) {

@@ -38,7 +38,7 @@ select option{color:#111}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
 #toast{position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
-#ask{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(var(--tg-safe-area-inset-bottom,0px) + 16px);background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s ease}
+#ask{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(var(--tg-safe-area-inset-bottom,0px) + 16px);background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s ease}
 #ask .sheet{width:100%;max-width:420px;background:var(--glass2);border:1px solid var(--line);border-radius:28px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 24px 60px var(--shadow),inset 0 1px 0 var(--shine);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);animation:rise .22s cubic-bezier(.2,.9,.3,1.1)}
 #ask .ico{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:var(--glass);border:1px solid var(--line);box-shadow:0 0 24px rgba(240,184,74,.35)}
 #ask .ico.bad{box-shadow:0 0 24px rgba(255,90,76,.4)}
@@ -50,6 +50,24 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 @keyframes fade{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.96)}}
 @media (min-width:560px){#ask{align-items:center}}
 @media (prefers-reduced-motion:reduce){#ask,#ask .sheet{animation:none}}
+#vt{position:fixed;inset:0;z-index:70;display:flex;padding:calc(var(--tg-safe-area-inset-top,0px) + 20px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 30%,rgba(90,108,255,.3),rgba(4,8,14,.92) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both;overflow:auto}
+#vt.leaving{animation:rvOut .45s ease-in both}
+#vt .box{width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:12px;text-align:center}
+#vt .box.enter{animation:rvBox .6s cubic-bezier(.2,.9,.25,1.05) .1s both}
+#vt.leaving .box{animation:rvBoxOut .45s ease-in both}
+#vt .kicker{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+#vt h2.big{font-size:28px;font-weight:700;text-transform:none;color:var(--text);letter-spacing:-.02em;margin:0}
+#vt .sub{color:var(--accent);font-weight:600}
+#vt .cands{display:flex;flex-direction:column;gap:10px;text-align:left}
+#vt .cand{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;font-weight:400;padding:14px;border-radius:20px;background:var(--glass);transition:transform .18s,box-shadow .25s,border-color .25s,background .25s}
+#vt .cand.enter{opacity:0;animation:rvItem .55s cubic-bezier(.2,.9,.3,1) both}
+#vt .cand b{font-size:17px}
+#vt .cand:active:not(:disabled){transform:scale(.985)}
+#vt .cand.sel{background:var(--glass2);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 34px rgba(240,184,74,.35),inset 0 1px 0 var(--shine);animation:vtPulse 2.2s ease-in-out infinite}
+#vt .cand:disabled{opacity:1}
+#vt .fold{align-self:center;opacity:.8}
+@keyframes vtPulse{50%{box-shadow:0 0 0 1px var(--accent),0 0 56px rgba(240,184,74,.55),inset 0 1px 0 var(--shine)}}
+@media (prefers-reduced-motion:reduce){#vt,#vt *{animation-duration:.01s!important;animation-delay:0s!important}}
 #rv{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:calc(var(--tg-safe-area-inset-top,0px) + 20px) 18px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 40%,rgba(255,150,60,.28),rgba(4,10,8,.9) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both,rvGlow 6s ease-in-out .5s infinite alternate;overflow:auto}
 #rv.bad{background:radial-gradient(circle at 50% 40%,rgba(255,70,60,.3),rgba(14,4,4,.92) 70%)}
 #rv.leaving{animation:rvOut .45s ease-in both}
@@ -106,7 +124,7 @@ const keep = {
 const invited = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 const draft = { key: "profession", text: "" };
 let checking = false;
-let seenVote = null, resultOpen = false;
+let seenVote = null, resultOpen = false, votePick = null, voteDismissed = "";
 let code = "", game = null, bot = "", nick = "", shown = "", busy = false, seq = 0;
 
 // все тексты вставляются как текст, а не как HTML: ники вводят сами игроки
@@ -168,8 +186,8 @@ function take(j) {
   bot = j.bot; nick = j.nick; game = j.game;
   code = game?.code || "";
   keep.set(code);
-  render();
   maybeResult();
+  render();
 }
 async function run(body) {
   if (busy) return false;
@@ -295,6 +313,62 @@ function playerCard(p) {
       my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask({ title: `Разыграть «${my.special.title}»?`, text: my.special.text + " Карту можно использовать один раз.", yes: "Разыграть", icon: "✨" }, () => act("special")))));
 }
 
+/* ---------- выбор, за кого голосовать: на весь экран, как только началось голосование ---------- */
+const voteKey = () => `${game?.code}:${game?.step}`;
+function closeVote(now) {
+  const el = document.getElementById("vt");
+  if (!el || el.classList.contains("leaving")) return;
+  if (now) return el.remove();
+  el.classList.add("leaving");
+  setTimeout(() => el.remove(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 20 : 480);
+}
+function syncVote() {
+  const el = document.getElementById("vt");
+  const want = game?.status === "playing" && game.phase === "vote" && game.my?.canVote && !resultOpen && voteDismissed !== voteKey();
+  if (!want) return closeVote();
+  if (el && el.dataset.key !== voteKey()) closeVote(true);
+  if (el?.dataset.key === voteKey() && !el.classList.contains("leaving")) return fillVote(el, false);
+  if (document.getElementById("vt")) return;
+  votePick = game.my.vote;
+  const box = h("div", { id: "vt", role: "dialog", "aria-modal": "true", "aria-label": "Голосование", "data-key": voteKey() });
+  document.body.append(box);
+  fillVote(box, true);
+  try { tg?.HapticFeedback?.notificationOccurred?.("warning"); } catch {}
+}
+function fillVote(box, first) {
+  // перерисовываем только при изменениях, иначе опрос каждые 2,5 с сбивал бы анимации
+  const sig = JSON.stringify([game.players.map((p) => [p.id, p.voted, p.out, p.open]), game.pending, game.revote, game.my, votePick, busy]);
+  if (!first && box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  const my = game.my, L = game.labels, alive = game.players.filter((p) => !p.out);
+  const voted = alive.filter((p) => p.voted).length;
+  const cands = my.targets.map((id) => game.players.find((p) => p.id === id)).filter(Boolean);
+  if (votePick !== null && !my.targets.includes(votePick)) votePick = my.vote;
+  const sub = (game.revote ? "Ничья! Выбирайте среди лидеров. " : "") + `Осталось изгнать: ${game.pending}`;
+  const same = votePick === my.vote;
+  const cardsOf = (p) => { const ks = Object.keys(L).filter((k) => k in p.cards); return ks.length ? h("dl", {}, ks.map((k) => [h("dt", {}, L[k]), h("dd", {}, p.cards[k])])) : h("div", { class: "muted" }, "Ничего не открыто"); };
+  const list = cands.map((p, i) => h("button", { type: "button", class: "cand" + (votePick === p.id ? " sel" : "") + (first ? " enter" : ""), style: first ? `animation-delay:${0.45 + i * 0.09}s` : "", "aria-pressed": votePick === p.id ? "true" : "false", disabled: busy,
+    onclick: () => { votePick = p.id; fillVote(box, false); try { tg?.HapticFeedback?.selectionChanged?.(); } catch {} } },
+    h("div", { class: "row" }, h("b", { class: "grow" }, p.nick), my.vote === p.id && h("span", { class: "tag" }, "✓ ваш голос"), votePick === p.id && my.vote !== p.id && h("span", { class: "tag" }, "выбран")),
+    cardsOf(p)));
+  const pickedNick = cands.find((p) => p.id === votePick)?.nick;
+  const parts = [
+    h("div", { class: "kicker" }, `Раунд ${game.round}`),
+    h("h2", { class: "big" }, "Голосование"),
+    h("div", { class: "sub" }, sub),
+    h("div", { class: "cands" }, list),
+    h("div", { class: "muted" }, `Проголосовали: ${voted} из ${alive.length}. Голос можно изменить, пока ведущий не подсчитал.`),
+    btn(votePick === null ? "Выберите игрока" : same ? "✓ Голос отдан" : `Изгнать: ${pickedNick}`, () => act("vote", { id: votePick }), "main go", busy || votePick === null || same),
+    game.host === game.me && btn("Подсчитать голоса", () => ask({ title: "Подсчитать голоса?", text: voted < alive.length ? `Проголосовали ${voted} из ${alive.length}. Остальные не успеют.` : "Проголосовали все.", yes: "Подсчитать", icon: "🗳️" }, () => act("next")), "count", busy),
+    btn("Свернуть", () => { voteDismissed = voteKey(); closeVote(); }, "small fold"),
+  ];
+  const inner = box.querySelector(".box");
+  const scroll = inner?.scrollTop || 0;
+  const next = h("div", { class: "box" + (first ? " enter" : "") }, parts);
+  if (inner) inner.replaceWith(next); else box.append(next);
+  next.scrollTop = scroll;
+}
+
 /* ---------- итоги голосования на весь экран ---------- */
 function maybeResult() {
   if (!game) return;
@@ -319,7 +393,7 @@ function showResult(v) {
     clearTimeout(timer);
     document.removeEventListener("keydown", onKey, true);
     box.classList.add("leaving");
-    setTimeout(() => { box.remove(); resultOpen = false; maybeResult(); }, reduce ? 20 : 480);
+    setTimeout(() => { box.remove(); resultOpen = false; maybeResult(); syncVote(); }, reduce ? 20 : 480);
   };
   const onKey = (e) => { if (e.key === "Escape" && ready) close(); };
   let ready = false;
@@ -464,9 +538,10 @@ function table() {
       } else if (count) ask({ title: "Начать голосование?", text: "Карты больше открывать будет нельзя.", yes: "Начать", icon: "🗳️" }, () => act("next"));
       else ask({ title: "Перейти к следующему раунду?", text: "В этом раунде голосования нет.", yes: "Дальше", icon: "➡️" }, () => act("next"));
     }, "main"),
+    !done && my?.canVote && game.phase === "vote" && btn("🗳 Открыть голосование", () => { voteDismissed = ""; syncVote(); }, "main"),
     !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы изгнаны и больше не голосуете."),
     order.map(playerCard),
-    nickCard(),
+    game.status === "playing" ? null : nickCard(),
     game.log.length && [h("h2", {}, "Ход игры"), h("div", { class: "card muted" }, [...game.log].reverse().map((x) => h("div", {}, x)))],
     done && isHost && btn("Сыграть ещё раз", () => act("again"), "main"),
     done && btn("Выйти", () => act("leave"), "danger")];
@@ -475,6 +550,7 @@ function table() {
 function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
   const state = JSON.stringify([game, nick, bot, busy, sound.state]);
+  syncVote();
   const typing = document.activeElement?.tagName === "INPUT";
   if (state === shown || (typing && shown)) return;
   shown = state;

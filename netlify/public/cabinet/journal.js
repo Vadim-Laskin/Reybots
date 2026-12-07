@@ -29,7 +29,7 @@
 
   const MON = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
   const KEYS = ["5", "4", "3", "2", "нб", "н/а", "зач", "нз"];
-  let J = null, MONTH = "", DRAFT = null, PHOTO = "", BUSY = "", ADDED = [];
+  let J = null, MONTH = "", DRAFT = null, PHOTO = "", BUSY = "", ADDED = [], DATES = "", FIXED = [];
 
   const short = (c) => (c.length === 7 ? "Итог" : c.slice(8) + "." + c.slice(5, 7));
   const markClass = (v) => (/^5/.test(v) ? "m5" : /^3/.test(v) ? "m3" : /^2/.test(v) ? "m2" : /^н/.test(v) ? "mn" : "");
@@ -101,7 +101,14 @@
     const photo = btn(BUSY || "Добавить по фото", "btn", () => file.click(), "image");
     photo.disabled = !!BUSY || !J.subject;
     photo.id = "jr-photo";
-    box.append(file, photo);
+    // даты в шапке мелкие, и ИИ их путает: лучше впиши сам, он тогда читает только оценки
+    const dates = el("textarea"), cnt = el("div", "muted");
+    dates.placeholder = "Даты колонок слева направо, например: 03.09 10.09 17.09 24.09 итог 09 01.10 08.10 …";
+    dates.value = DATES; dates.rows = 2; dates.style.marginTop = "14px";
+    const count = () => { const n = (DATES.match(DATES_RE) || []).length; cnt.textContent = n ? `Колонок: ${n}. ИИ даты читать не будет.` : "Без дат ИИ прочитает их сам, но может ошибиться."; };
+    dates.oninput = () => { DATES = dates.value; count(); };
+    count();
+    box.append(el("div", "h3", "Даты колонок на фото"), dates, cnt, file, photo);
     if (!J.subject) box.append(el("div", "muted", "Сначала выбери предмет."));
     else renderTable(box);
     renderRoster(box);
@@ -258,13 +265,14 @@
     const b = $("#jr-photo");
     if (b) { b.disabled = true; b.lastChild.textContent = text; }
   }
+  const DATES_RE = /итог\s*\d{1,2}|\d{1,2}[.\/]\d{1,2}/gi;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // на бесплатном тарифе у ИИ лимит в минуту: ждём и повторяем сами
   async function recognize(image, prev, label) {
     for (let attempt = 0; ; attempt++) {
       status(label);
       try {
-        return await api("jr_photo", prev ? { image, prev } : { image });
+        return await api("jr_photo", { image, ...(prev ? { prev } : {}), ...(FIXED.length ? { cols: FIXED } : {}) });
       } catch (e) {
         if (e.status !== 429 || !(e.retry <= 90) || attempt >= 2) throw e;
         for (let s = e.retry + 2; s > 0; s--) { status(`Ждём лимит ИИ: ${s} с`); await sleep(1000); }
@@ -273,6 +281,8 @@
   }
   async function readPhoto(file) {
     const subject = J.subject;
+    FIXED = (DATES.match(DATES_RE) || []).map(colParse);
+    if (FIXED.includes("") || new Set(FIXED).size !== FIXED.length) throw new Error("Проверь даты колонок: 03.09 или «итог 09», без повторов");
     BUSY = "Готовлю фото…"; closeSheet(); render();
     try {
       const { full, parts } = await prepare(file);

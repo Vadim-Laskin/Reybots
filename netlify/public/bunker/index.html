@@ -68,6 +68,33 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 #vt .fold{align-self:center;opacity:.8}
 @keyframes vtPulse{50%{box-shadow:0 0 0 1px var(--accent),0 0 56px rgba(240,184,74,.55),inset 0 1px 0 var(--shine)}}
 @media (prefers-reduced-motion:reduce){#vt,#vt *{animation-duration:.01s!important;animation-delay:0s!important}}
+#fin{position:fixed;inset:0;z-index:75;display:flex;padding:calc(var(--tg-safe-area-inset-top,0px) + 24px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 24px);background:radial-gradient(circle at 50% 18%,rgba(70,220,150,.3),rgba(3,10,8,.94) 68%);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);overflow:auto;animation:rvIn .8s ease both}
+#fin.lost{background:radial-gradient(circle at 50% 18%,rgba(255,110,70,.3),rgba(12,5,4,.94) 68%)}
+#fin.leaving{animation:rvOut .6s ease-in both}
+#fin .dots{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#fin .dot{position:absolute;bottom:-20px;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,#fff,var(--accent));opacity:0;box-shadow:0 0 12px var(--accent);animation:finRise var(--d) linear var(--w) infinite}
+#fin .box{position:relative;width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:12px;text-align:center}
+#fin.leaving .box{animation:rvBoxOut .6s ease-in both}
+#fin .seal{position:relative;width:110px;height:110px;margin:0 auto 4px;display:grid;place-items:center}
+#fin .seal .ico{font-size:56px;animation:finStamp .9s cubic-bezier(.2,1.4,.3,1) .15s both}
+#fin .seal .ring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);box-shadow:0 0 40px rgba(240,184,74,.5),inset 0 0 30px rgba(240,184,74,.25);animation:finRing 3s ease-in-out .9s infinite,rvPop .9s ease both}
+#fin .kicker{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);animation:rvFade .6s .5s both}
+#fin h2.big{font-size:34px;font-weight:800;text-transform:none;color:var(--text);letter-spacing:-.02em;margin:0;animation:finTitle 1s cubic-bezier(.2,.9,.2,1) .6s both}
+#fin .sub{font-size:18px;font-weight:700;color:var(--accent);animation:rvFade .6s .9s both}
+#fin .fadeup{opacity:0;animation:rvFade .7s both}
+#fin .fcards{display:flex;flex-direction:column;gap:10px;margin-top:6px;text-align:left}
+#fin .fcard{padding:14px;border-radius:22px;background:var(--glass2);border:1px solid rgba(120,240,170,.45);box-shadow:0 0 30px rgba(80,220,150,.25),inset 0 1px 0 var(--shine);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:flex;flex-direction:column;gap:8px;opacity:0;animation:finCard .8s cubic-bezier(.2,1,.3,1) both,finBreath 3.4s ease-in-out 2.5s infinite}
+#fin .fcard.me{border-color:var(--accent);box-shadow:0 0 36px rgba(240,184,74,.4),inset 0 1px 0 var(--shine)}
+#fin .fcard b{font-size:18px}
+#fin .gone{display:flex;flex-direction:column;gap:6px;align-items:center;opacity:.75}
+#fin .fbtns{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+@keyframes finRise{0%{opacity:0;transform:translateY(0)}12%{opacity:.9}100%{opacity:0;transform:translateY(-105vh)}}
+@keyframes finStamp{from{opacity:0;transform:scale(2.6) rotate(-25deg);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes finRing{50%{transform:scale(1.12);opacity:.65}}
+@keyframes finTitle{from{opacity:0;letter-spacing:.35em;filter:blur(10px)}to{opacity:1}}
+@keyframes finCard{from{opacity:0;transform:translateY(34px) scale(.92);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes finBreath{50%{box-shadow:0 0 52px rgba(80,220,150,.45),inset 0 1px 0 var(--shine)}}
+@media (prefers-reduced-motion:reduce){#fin,#fin *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 #rv{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:calc(var(--tg-safe-area-inset-top,0px) + 20px) 18px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 40%,rgba(255,150,60,.28),rgba(4,10,8,.9) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both,rvGlow 6s ease-in-out .5s infinite alternate;overflow:auto}
 #rv.bad{background:radial-gradient(circle at 50% 40%,rgba(255,70,60,.3),rgba(14,4,4,.92) 70%)}
 #rv.leaving{animation:rvOut .45s ease-in both}
@@ -124,7 +151,7 @@ const keep = {
 const invited = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 const draft = { key: "profession", text: "" };
 let checking = false;
-let seenVote = null, resultOpen = false, votePick = null, voteDismissed = "";
+let sawPlaying = "", finaleKey = "", seenVote = null, resultOpen = false, votePick = null, voteDismissed = "";
 let code = "", game = null, bot = "", nick = "", shown = "", busy = false, seq = 0;
 
 // все тексты вставляются как текст, а не как HTML: ники вводят сами игроки
@@ -369,6 +396,59 @@ function fillVote(box, first) {
   next.scrollTop = scroll;
 }
 
+/* ---------- финал: кто остался в бункере ---------- */
+const finKey = () => `${game?.code}:${game?.step}`;
+function closeFinale(now) {
+  const el = document.getElementById("fin");
+  if (!el || el.classList.contains("leaving")) return;
+  if (now) return el.remove();
+  el.classList.add("leaving");
+  setTimeout(() => el.remove(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 20 : 600);
+}
+function syncFinale(force) {
+  if (game?.status === "playing" || game?.status === "lobby") sawPlaying = game.status === "playing" ? game.code : "";
+  const el = document.getElementById("fin");
+  const done = game?.status === "finished";
+  if (el && (!done || el.dataset.key !== finKey())) return closeFinale(!done);
+  if (el || !done || resultOpen || finaleKey === finKey()) return;
+  // сам финал открывается только тем, кто видел конец партии вживую; остальным его даёт кнопка на экране
+  if (!force && sawPlaying !== game.code) return;
+  finaleKey = finKey();
+  showFinale();
+}
+function showFinale() {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const left = game.players.filter((p) => !p.out), gone = game.players.filter((p) => p.out);
+  const me = game.players.find((p) => p.id === game.me);
+  const won = me && !me.out, L = game.labels;
+  const t0 = 1.5, step = 0.45, end = t0 + left.length * step + 0.4;
+  const dots = Array.from({ length: reduce ? 0 : 18 }, (_, i) => h("span", { class: "dot", style: `left:${(i * 53) % 100}%;--d:${5 + (i * 7) % 6}s;--w:${(i * 37) % 3}s;--s:${4 + (i * 5) % 7}px` }));
+  const cards = left.map((p, i) => h("div", { class: "fcard" + (p.id === game.me ? " me" : ""), style: `animation-delay:${t0 + i * step}s` },
+    h("div", { class: "row" }, h("b", { class: "grow" }, "✅ " + p.nick, p.id === game.me && " (вы)")),
+    h("dl", {}, Object.keys(L).filter((k) => k in p.cards).map((k) => [h("dt", {}, L[k]), h("dd", {}, p.cards[k])]))));
+  let ready = false;
+  const keyOk = (e) => { if (e.key === "Escape" && ready) shut(); };
+  const shut = () => { document.removeEventListener("keydown", keyOk, true); closeFinale(); };
+  const look = h("button", { type: "button", class: "fin-close", onclick: () => ready && shut() }, "Посмотреть итоги");
+  const again = game.host === game.me ? btn("Сыграть ещё раз", () => ready && act("again"), "main") : null;
+  const box = h("div", { id: "fin", class: won ? "" : "lost", role: "dialog", "aria-modal": "true", "aria-label": "Финал игры", "data-key": finKey() },
+    h("div", { class: "dots", "aria-hidden": "true" }, dots),
+    h("div", { class: "box" },
+      h("div", { class: "seal" }, h("div", { class: "ring" }), h("div", { class: "ico" }, "☢️")),
+      h("div", { class: "kicker" }, "Партия окончена"),
+      h("h2", { class: "big" }, "Бункер закрыт"),
+      h("div", { class: "sub" }, won ? "Вы выжили! 🎉" : me ? "Вас не взяли в бункер" : "Вот кто остался внутри"),
+      h("div", { class: "muted fadeup", style: "animation-delay:.9s" }, `Мест было ${game.places}, сыграно раундов: ${game.round}`),
+      h("div", { class: "fcards" }, cards),
+      gone.length ? h("div", { class: "gone fadeup", style: `animation-delay:${end}s` }, h("div", { class: "muted" }, "Остались снаружи"),
+        h("div", { class: "chips" }, gone.map((p) => h("span", { class: "chip" }, p.nick)))) : null,
+      h("div", { class: "fbtns fadeup", style: `animation-delay:${end + 0.4}s` }, again, look)));
+  document.body.append(box);
+  document.addEventListener("keydown", keyOk, true);
+  setTimeout(() => { ready = true; (again || look).focus?.({ preventScroll: true }); try { tg?.HapticFeedback?.notificationOccurred?.(won ? "success" : "warning"); } catch {} }, (end + 0.4) * 1000 + 300);
+  if (reduce) ready = true;
+}
+
 /* ---------- итоги голосования на весь экран ---------- */
 function maybeResult() {
   if (!game) return;
@@ -393,7 +473,7 @@ function showResult(v) {
     clearTimeout(timer);
     document.removeEventListener("keydown", onKey, true);
     box.classList.add("leaving");
-    setTimeout(() => { box.remove(); resultOpen = false; maybeResult(); syncVote(); }, reduce ? 20 : 480);
+    setTimeout(() => { box.remove(); resultOpen = false; maybeResult(); syncVote(); syncFinale(); }, reduce ? 20 : 480);
   };
   const onKey = (e) => { if (e.key === "Escape" && ready) close(); };
   let ready = false;
@@ -543,6 +623,7 @@ function table() {
     order.map(playerCard),
     game.status === "playing" ? null : nickCard(),
     game.log.length && [h("h2", {}, "Ход игры"), h("div", { class: "card muted" }, [...game.log].reverse().map((x) => h("div", {}, x)))],
+    done && btn("🏆 Показать финал", () => { finaleKey = ""; sawPlaying = game.code; syncFinale(true); }, "main"),
     done && isHost && btn("Сыграть ещё раз", () => act("again"), "main"),
     done && btn("Выйти", () => act("leave"), "danger")];
 }
@@ -551,6 +632,7 @@ function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
   const state = JSON.stringify([game, nick, bot, busy, sound.state]);
   syncVote();
+  syncFinale();
   const typing = document.activeElement?.tagName === "INPUT";
   if (state === shown || (typing && shown)) return;
   shown = state;

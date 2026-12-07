@@ -50,6 +50,40 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 @keyframes fade{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.96)}}
 @media (min-width:560px){#ask{align-items:center}}
 @media (prefers-reduced-motion:reduce){#ask,#ask .sheet{animation:none}}
+#rv{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:calc(var(--tg-safe-area-inset-top,0px) + 20px) 18px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 40%,rgba(255,150,60,.28),rgba(4,10,8,.9) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both,rvGlow 6s ease-in-out .5s infinite alternate;overflow:auto}
+#rv.bad{background:radial-gradient(circle at 50% 40%,rgba(255,70,60,.3),rgba(14,4,4,.92) 70%)}
+#rv.leaving{animation:rvOut .45s ease-in both}
+#rv .box{width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:14px;text-align:center;animation:rvBox .6s cubic-bezier(.2,.9,.25,1.05) .1s both}
+#rv.leaving .box{animation:rvBoxOut .45s ease-in both}
+#rv .kicker{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);animation:rvFade .6s .2s both}
+#rv h2.big{font-size:26px;font-weight:700;text-transform:none;color:var(--text);letter-spacing:-.02em;margin:0;animation:rvFade .6s .3s both}
+#rv .list{display:flex;flex-direction:column;gap:10px;text-align:left}
+#rv .item{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;opacity:0;animation:rvItem .5s cubic-bezier(.2,.9,.3,1) both}
+#rv .item .name{overflow-wrap:anywhere;font-weight:600}
+#rv .item .num{font:700 20px ui-monospace,monospace;min-width:1.5ch;text-align:right}
+#rv .track{grid-column:1/-1;height:12px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
+#rv .fill{height:100%;border-radius:99px;transform-origin:left;background:linear-gradient(90deg,var(--o2),var(--o3));animation:rvGrow .9s cubic-bezier(.2,.9,.2,1) both}
+#rv .item.lead .fill{background:linear-gradient(90deg,var(--accent),#ff6a3c);position:relative;overflow:hidden}
+#rv .item.lead .fill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-100%);animation:rvShine 2.4s ease-in-out 1.6s infinite}
+#rv .verdict{padding:18px 14px;border-radius:24px;background:var(--glass2);border:1px solid var(--line);box-shadow:0 20px 50px var(--shadow),inset 0 1px 0 var(--shine);opacity:0;animation:rvPop .7s cubic-bezier(.2,1.2,.3,1) both}
+#rv .verdict .ico{font-size:44px;display:inline-block;animation:rvBeat 1.6s ease-in-out infinite}
+#rv .verdict .who{font-size:24px;font-weight:800;overflow-wrap:anywhere;margin-top:4px}
+#rv .verdict .sub{color:var(--muted);font-size:14px;margin-top:2px}
+#rv .verdict.bad{box-shadow:0 0 0 1px rgba(255,90,76,.5),0 0 40px rgba(255,90,76,.35),inset 0 1px 0 var(--shine);animation:rvPop .7s cubic-bezier(.2,1.2,.3,1) both,rvRing 2.2s ease-in-out 1s infinite}
+#rv .cont{opacity:0;animation:rvFade .5s both}
+@keyframes rvIn{from{opacity:0;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+@keyframes rvOut{to{opacity:0;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+@keyframes rvGlow{to{background-position:0 0;filter:hue-rotate(18deg)}}
+@keyframes rvBox{from{opacity:0;transform:translateY(40px) scale(.9);filter:blur(8px)}}
+@keyframes rvBoxOut{to{opacity:0;transform:translateY(-30px) scale(.94);filter:blur(8px)}}
+@keyframes rvFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes rvItem{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@keyframes rvGrow{from{transform:scaleX(0)}}
+@keyframes rvShine{60%,100%{transform:translateX(100%)}}
+@keyframes rvPop{from{opacity:0;transform:scale(1.35);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes rvBeat{50%{transform:scale(1.15) rotate(-4deg)}}
+@keyframes rvRing{50%{box-shadow:0 0 0 1px rgba(255,90,76,.8),0 0 70px rgba(255,90,76,.55),inset 0 1px 0 var(--shine)}}
+@media (prefers-reduced-motion:reduce){#rv,#rv *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 </style>
@@ -72,6 +106,7 @@ const keep = {
 const invited = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 const draft = { key: "profession", text: "" };
 let checking = false;
+let seenVote = null, resultOpen = false;
 let code = "", game = null, bot = "", nick = "", shown = "", busy = false, seq = 0;
 
 // все тексты вставляются как текст, а не как HTML: ники вводят сами игроки
@@ -134,6 +169,7 @@ function take(j) {
   code = game?.code || "";
   keep.set(code);
   render();
+  maybeResult();
 }
 async function run(body) {
   if (busy) return false;
@@ -257,6 +293,69 @@ function playerCard(p) {
     mine && playing && my.special && !me.out && h("div", { class: "card" },
       h("div", {}, h("b", {}, "Особая карта: " + my.special.title), h("div", { class: "muted" }, my.special.text)),
       my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask({ title: `Разыграть «${my.special.title}»?`, text: my.special.text + " Карту можно использовать один раз.", yes: "Разыграть", icon: "✨" }, () => act("special")))));
+}
+
+/* ---------- итоги голосования на весь экран ---------- */
+function maybeResult() {
+  if (!game) return;
+  const v = game.lastVote;
+  // при первом открытии игры старые итоги не показываем, только новые
+  if (seenVote === null || seenVote.code !== game.code) seenVote = { code: game.code, id: v ? v.id : 0, ready: true };
+  if (!v) return;
+  if (v.id === seenVote.id || resultOpen) return;
+  seenVote.id = v.id; showResult(v);
+}
+function showResult(v) {
+  resultOpen = true;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const max = Math.max(...v.rows.map((r) => r.n));
+  const me = game.me;
+  const mine = v.outId === me;
+  const t0 = 0.55, step = 0.35, end = t0 + v.rows.length * step + 0.5;
+  const verdict = v.kind === "revote" ? { ico: "⚖️", who: "Ничья!", sub: "Лидеры голосуют ещё раз.", bad: false }
+    : { ico: mine ? "💀" : "🚪", who: mine ? "Вас изгнали" : `${v.out} изгнан(а)`, sub: v.kind === "coin" ? "Снова ничья: решил жребий." : mine ? "Дальше вы только наблюдаете." : "Бункер закрылся для этого человека.", bad: true };
+  let timer;
+  const close = () => {
+    clearTimeout(timer);
+    document.removeEventListener("keydown", onKey, true);
+    box.classList.add("leaving");
+    setTimeout(() => { box.remove(); resultOpen = false; maybeResult(); }, reduce ? 20 : 480);
+  };
+  const onKey = (e) => { if (e.key === "Escape" && ready) close(); };
+  let ready = false;
+  const nums = [];
+  const items = v.rows.map((r, i) => {
+    const num = h("span", { class: "num" }, reduce ? String(r.n) : "0");
+    nums.push([num, r.n, (t0 + i * step) * 1000]);
+    return h("div", { class: "item" + (r.n === max ? " lead" : ""), style: `animation-delay:${t0 + i * step}s` },
+      h("span", { class: "name" }, r.nick), num,
+      h("div", { class: "track" }, h("div", { class: "fill", style: `width:${Math.max(6, (r.n / max) * 100)}%;animation-delay:${t0 + i * step + 0.1}s` })));
+  });
+  const cont = h("button", { type: "button", class: "main cont", style: `animation-delay:${end + 0.7}s`, onclick: () => ready && close() }, "Продолжить");
+  const box = h("div", { id: "rv", class: verdict.bad ? "bad" : "", role: "dialog", "aria-modal": "true", "aria-label": "Итоги голосования", onclick: (e) => e.target === box && ready && close() },
+    h("div", { class: "box" },
+      h("div", { class: "kicker" }, `Раунд ${v.round}`), h("h2", { class: "big" }, "Итоги голосования"),
+      h("div", { class: "list" }, items),
+      h("div", { class: "verdict" + (verdict.bad ? " bad" : ""), style: `animation-delay:${end}s` },
+        h("div", { class: "ico" }, verdict.ico), h("div", { class: "who" }, verdict.who), h("div", { class: "sub" }, verdict.sub)),
+      cont));
+  document.body.append(box);
+  document.addEventListener("keydown", onKey, true);
+  setTimeout(() => { ready = true; cont.focus({ preventScroll: true }); try { tg?.HapticFeedback?.notificationOccurred?.(verdict.bad ? "warning" : "success"); } catch {} }, (end + 0.7) * 1000);
+  timer = setTimeout(close, (end + 0.7) * 1000 + 25000); // сам закрывается, если про него забыли
+  if (!reduce) { // счётчики голосов набегают вместе с полосками
+    const start = performance.now();
+    const tick = (now) => {
+      let more = false;
+      for (const [el, n, at] of nums) {
+        const k = Math.min(1, Math.max(0, (now - start - at) / 700));
+        el.textContent = String(Math.round(n * k));
+        if (k < 1) more = true;
+      }
+      if (more && box.isConnected) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 }
 
 /* ---------- озвучка катастрофы: выключить или пропустить её в игре нельзя ---------- */

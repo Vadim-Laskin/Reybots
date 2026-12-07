@@ -38,6 +38,18 @@ select option{color:#111}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
 #toast{position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
+#ask{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(var(--tg-safe-area-inset-bottom,0px) + 16px);background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s ease}
+#ask .sheet{width:100%;max-width:420px;background:var(--glass2);border:1px solid var(--line);border-radius:28px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 24px 60px var(--shadow),inset 0 1px 0 var(--shine);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);animation:rise .22s cubic-bezier(.2,.9,.3,1.1)}
+#ask .ico{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:var(--glass);border:1px solid var(--line);box-shadow:0 0 24px rgba(240,184,74,.35)}
+#ask .ico.bad{box-shadow:0 0 24px rgba(255,90,76,.4)}
+#ask .t{font-size:18px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+#ask .d{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+#ask .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px}
+button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-color:rgba(255,255,255,.35);color:#fff;box-shadow:0 8px 22px rgba(224,68,58,.35),inset 0 1px 0 rgba(255,255,255,.4)}
+#ask.leaving{animation:fade .16s ease reverse forwards}#ask.leaving .sheet{animation:none;transform:translateY(12px);opacity:0;transition:.16s}
+@keyframes fade{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.96)}}
+@media (min-width:560px){#ask{align-items:center}}
+@media (prefers-reduced-motion:reduce){#ask,#ask .sheet{animation:none}}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 </style>
@@ -80,9 +92,35 @@ function toast(text) {
   t.textContent = text; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500);
 }
-function ask(text, yes) {
-  if (tg?.showConfirm && tg.isVersionAtLeast?.("6.2")) tg.showConfirm(text, (ok) => ok && yes());
-  else if (confirm(text)) yes();
+// красивое подтверждение: стеклянное окно поверх игры; Esc, тап по фону или «Отмена» закрывают без действия
+function ask(o, yes) {
+  if (document.getElementById("ask")) return;
+  const prev = document.activeElement;
+  const close = (ok) => {
+    document.removeEventListener("keydown", onKey, true);
+    box.classList.add("leaving");
+    setTimeout(() => { box.remove(); try { prev?.focus?.(); } catch {} }, 160);
+    try { tg?.HapticFeedback?.impactOccurred?.(ok ? "medium" : "light"); } catch {}
+    if (ok) yes();
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") { e.preventDefault(); close(false); }
+    if (e.key === "Tab") { // фокус не уходит за окно
+      const b = [...box.querySelectorAll("button")], i = b.indexOf(document.activeElement);
+      e.preventDefault(); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus();
+    }
+  };
+  const okBtn = h("button", { type: "button", class: o.danger ? "danger-fill" : "main", onclick: () => close(true) }, o.yes || "Подтвердить");
+  const noBtn = h("button", { type: "button", onclick: () => close(false) }, o.no || "Отмена");
+  const box = h("div", { id: "ask", onclick: (e) => e.target === box && close(false) },
+    h("div", { class: "sheet", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "ask-t", "aria-describedby": "ask-d" },
+      h("div", { class: "ico" + (o.danger ? " bad" : "") }, o.icon || (o.danger ? "⚠️" : "❔")),
+      h("div", { id: "ask-t", class: "t" }, o.title),
+      o.text && h("div", { id: "ask-d", class: "d" }, o.text),
+      h("div", { class: "btns" }, noBtn, okBtn)));
+  document.body.append(box);
+  document.addEventListener("keydown", onKey, true);
+  (o.danger ? noBtn : okBtn).focus();
 }
 
 async function api(body) {
@@ -191,12 +229,12 @@ function lobby() {
     h("h2", {}, `Игроки: ${game.players.length} из ${game.max}`),
     h("div", { class: "card" }, game.players.map((p) => h("div", { class: "row" },
       h("span", { class: "grow" }, p.nick, p.id === game.me && " (вы)", p.id === game.host && h("span", { class: "tag" }, " · ведущий")),
-      isHost && p.id !== game.me && btn("Убрать", () => ask(`Убрать игрока ${p.nick}?`, () => act("kick", { id: p.id })), "small danger")))),
+      isHost && p.id !== game.me && btn("Убрать", () => ask({ title: `Убрать игрока ${p.nick}?`, text: "Он выйдет из лобби и сможет зайти снова по коду.", yes: "Убрать", icon: "🚪", danger: true }, () => act("kick", { id: p.id })), "small danger")))),
     isHost && btn("🤖 Добавить тестового бота", () => act("addbot"), "", game.players.length >= game.max),
     isHost && h("p", { class: "muted" }, "Боты сами открывают карты и голосуют: так игру можно проверить в одиночку."),
     isHost ? btn(need > 0 ? `Ждём ещё ${need}` : "Начать игру", () => act("start"), "main", need > 0)
       : h("p", { class: "muted" }, "Ждём, пока ведущий начнёт игру."),
-    btn("Выйти из лобби", () => act("leave"), "danger")];
+    btn("Выйти из лобби", () => ask({ title: "Выйти из лобби?", text: isHost ? "Ведущим станет другой игрок. Если вы останетесь один, игра удалится." : "Вернуться можно по коду игры.", yes: "Выйти", icon: "👋", danger: true }, () => act("leave")), "danger")];
 }
 
 function playerCard(p) {
@@ -207,18 +245,18 @@ function playerCard(p) {
   const rows = Object.keys(L).filter((k) => k in p.cards).map((k) => [
     h("dt", {}, L[k]),
     h("dd", {}, p.cards[k], mine && playing && (p.open.includes(k) ? h("span", { class: "tag" }, " · открыто") : h("span", { class: "muted" }, " · скрыто")),
-      canOpen(k) && [" ", btn("Открыть", () => ask(`Открыть всем карту «${L[k]}»?`, () => act("reveal", { key: k })), "small main")]),
+      canOpen(k) && [" ", btn("Открыть", () => ask({ title: `Открыть «${L[k]}»?`, text: `Все игроки увидят: ${p.cards[k]}. Закрыть карту обратно нельзя.`, yes: "Открыть", icon: "🃏" }, () => act("reveal", { key: k })), "small main")]),
   ]);
   const target = playing && my?.canVote && my.targets.includes(p.id);
   return h("div", { class: "card" + (p.out ? " out" : "") },
     h("div", { class: "row" },
       h("b", { class: "grow" }, p.nick, mine && " (вы)", p.out && " — изгнан", p.immune && " 🛡", p.voted && h("span", { class: "ok" }, " ✓ проголосовал")),
       target && btn(my.vote === p.id ? "✓ Ваш голос" : "Изгнать", () => act("vote", { id: p.id }), my.vote === p.id ? "small main" : "small"),
-      playing && isHost && !mine && !p.out && btn("✕", () => ask(`Убрать ${p.nick} из партии?`, () => act("kick", { id: p.id })), "small danger")),
+      playing && isHost && !mine && !p.out && btn("✕", () => ask({ title: `Убрать ${p.nick} из партии?`, text: "Игрок выбывает из игры сразу, без голосования.", yes: "Убрать", icon: "🚪", danger: true }, () => act("kick", { id: p.id })), "small danger")),
     rows.length ? h("dl", {}, rows) : h("div", { class: "muted" }, "Пока ничего не открыто"),
     mine && playing && my.special && !me.out && h("div", { class: "card" },
       h("div", {}, h("b", {}, "Особая карта: " + my.special.title), h("div", { class: "muted" }, my.special.text)),
-      my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask(`Разыграть «${my.special.title}»?`, () => act("special")))));
+      my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask({ title: `Разыграть «${my.special.title}»?`, text: my.special.text + " Карту можно использовать один раз.", yes: "Разыграть", icon: "✨" }, () => act("special")))));
 }
 
 /* ---------- озвучка катастрофы: выключить или пропустить её в игре нельзя ---------- */
@@ -321,8 +359,11 @@ function table() {
     game.lastVote && h("div", { class: "card" }, h("div", { class: "muted" }, `Последнее голосование (раунд ${game.lastVote.round})`),
       game.lastVote.rows.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, r.nick), h("b", {}, String(r.n))))),
     isHost && !done && btn(nextText, () => {
-      const waiting = game.phase === "vote" ? "Подсчитать голоса сейчас?" : nextText + "?";
-      ask(waiting, () => act("next"));
+      if (game.phase === "vote") {
+        const voted = game.players.filter((p) => p.voted).length, total = game.players.filter((p) => !p.out).length;
+        ask({ title: "Подсчитать голоса?", text: voted < total ? `Проголосовали ${voted} из ${total}. Остальные не успеют.` : "Проголосовали все.", yes: "Подсчитать", icon: "🗳️" }, () => act("next"));
+      } else if (count) ask({ title: "Начать голосование?", text: "Карты больше открывать будет нельзя.", yes: "Начать", icon: "🗳️" }, () => act("next"));
+      else ask({ title: "Перейти к следующему раунду?", text: "В этом раунде голосования нет.", yes: "Дальше", icon: "➡️" }, () => act("next"));
     }, "main"),
     !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы больше не голосуете."),
     order.map(playerCard),

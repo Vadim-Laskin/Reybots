@@ -340,6 +340,30 @@
     head.append(el("th", "nm", "Студент"));
     // колонки, дату которых ИИ уже прочитал, но в них пусто у всех, тоже показываем: оценку можно дописать
     DRAFT.texts = edited || DRAFT.cols.map(colText);
+    DRAFT.inputs = [];
+    // подозрительные даты: нет даты, будущее, воскресенье, нарушен порядок
+    const issues = () => {
+      const out = [], today = new Date().toISOString().slice(0, 10);
+      let prev = "";
+      DRAFT.cols.forEach((_, i) => {
+        const c = colParse(DRAFT.texts[i] || ""), t = `«${DRAFT.texts[i] || "пусто"}»`;
+        const has = DRAFT.rows.some((r) => r.on && String(r.marks[i]).trim());
+        if (!c) { if (has) out.push({ i, msg: `колонка ${i + 1}: нет даты` }); return; }
+        if (c.length === 7) return;
+        if (c > today) out.push({ i, msg: `${t}: эта дата ещё не наступила` });
+        else if (new Date(c + "T00:00:00Z").getUTCDay() === 0) out.push({ i, msg: `${t}: воскресенье` });
+        else if (prev && c <= prev) out.push({ i, msg: `${t}: идёт не по порядку (или повторяется)` });
+        else prev = c;
+      });
+      return out;
+    };
+    const warn = el("div", "tstb");
+    const mark = () => {
+      const list = issues();
+      DRAFT.inputs.forEach((inp, i) => { inp.className = list.some((x) => x.i === i) ? "q" : ""; });
+      warn.hidden = !list.length;
+      warn.textContent = list.length ? "Проверь даты по фото: " + list.map((x) => x.msg).join("; ") : "";
+    };
     // по каким месяцам разойдутся оценки; если ИИ ошибся с первым месяцем, сдвигаем все сразу
     const info = el("div", "card"), pick = el("select"), sum = el("div", "muted");
     info.style.cursor = "default";
@@ -353,6 +377,7 @@
         const c = colParse(DRAFT.texts[i]);
         if (n && c) by.set(c.slice(0, 7), (by.get(c.slice(0, 7)) || 0) + n);
       });
+      mark();
       sum.textContent = "Разойдётся по месяцам: " + ([...by].sort().map(([m, n]) => `${MON[+m.slice(5) - 1].toLowerCase()} ${m.slice(0, 4)} (${n})`).join(", ") || "пока нечего");
     };
     const first = () => DRAFT.texts.map(monthOf).find(Boolean);
@@ -368,13 +393,14 @@
       });
       renderDraft();
     };
-    info.append(el("b", null, "Месяц первой колонки"), pick, sum);
+    info.append(el("b", null, "Месяц первой колонки"), pick, sum, warn);
     box.append(info);
     DRAFT.texts.forEach((text, i) => {
       const th = el("th"), inp = el("input");
       inp.value = text; inp.placeholder = "дата";
       inp.oninput = () => { DRAFT.texts[i] = inp.value; if (first()) pick.value = String(first()); summary(); };
       DRAFT.cols[i] = DRAFT.cols[i] || "";
+      DRAFT.inputs[i] = inp;
       th.append(inp);
       head.append(th);
     });
@@ -399,13 +425,15 @@
     });
     wrap.append(t);
     summary();
-    const save = btn("Сохранить в журнал", "btn", async () => {
+    const go = async (force) => {
       const rows = DRAFT.rows.filter((r) => r.on);
       // колонки, где у отмеченных студентов пусто, не сохраняем
       const keep = DRAFT.cols.map((_, i) => i).filter((i) => rows.some((r) => String(r.marks[i]).trim()));
       const cols = keep.map((i) => colParse(DRAFT.texts[i]));
       if (!rows.length || !keep.length) return fail(new Error("Нечего сохранять"));
       if (cols.includes("")) return fail(new Error("Проверь даты в шапке: 23.10 или «итог 10»"));
+      const bad = issues().filter((x) => keep.includes(x.i));
+      if (bad.length && !force) return ask("Есть подозрительные даты: " + bad.map((x) => x.msg).join("; ") + ". Сохранить как есть?", () => go(true));
       if (rows.some((r) => keep.some((i) => String(r.marks[i]).trim() === "?"))) return fail(new Error("Исправь или сотри клетки со знаком «?»"));
       save.disabled = true;
       try {
@@ -417,7 +445,8 @@
         note("#ok", `Сохранено оценок и отметок: ${J.count}`, 4000);
         DRAFT = null; PHOTO = "";
       } catch (e) { save.disabled = false; fail(e); }
-    }, "check");
+    };
+    const save = btn("Сохранить в журнал", "btn", () => go(false), "check");
     box.append(el("div", "muted", "Жёлтые клетки ИИ не разобрал. Строки без галочки не сохраняются. Пустые клетки не стирают то, что уже есть в журнале."), wrap, save);
     if (pos) { [wrap.scrollLeft, wrap.scrollTop] = pos; window.scrollTo(0, pos[2]); }
   }

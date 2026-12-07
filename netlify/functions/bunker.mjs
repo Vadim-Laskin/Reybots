@@ -2,6 +2,7 @@
 // Свежая версия библиотеки подключена под отдельным именем, чтобы не менять остальные функции бота.
 import { getStore } from "bunker-blobs";
 import { handle } from "../../lib/bunker/api.mjs";
+import { moderate } from "../../lib/bunker/moderate.mjs";
 
 const tg = async (method, payload = {}) =>
   (await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/${method}`, {
@@ -34,7 +35,7 @@ export default async (req) => {
   try { body = await req.json(); } catch { return json(400, { error: "Плохой запрос" }); }
   try {
     const st = getStore({ name: "bunker", consistency: "strong" });
-    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName })));
+    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate })));
   } catch (e) {
     console.log("bunker error:", e.stack);
     return json(500, { error: "Ошибка сервера, попробуйте ещё раз" });

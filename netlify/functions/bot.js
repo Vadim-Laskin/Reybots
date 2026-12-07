@@ -96,6 +96,32 @@ async function appCallback(st, cq) {
   }
 }
 
+/* ---------- музыкальное приложение: код входа ---------- */
+// нажатие «🎵 Музыка»: выдаём одноразовый код, который вводят в приложении
+async function musicCode(st, cq) {
+  const uid = cq.from.id;
+  const chat = cq.message?.chat?.id;
+  if (!chat || process.env.MUSIC_ENABLED !== "1") return tg("answerCallbackQuery", { callback_query_id: cq.id });
+  if (!(await isMember(uid))) {
+    return tg("answerCallbackQuery", {
+      callback_query_id: cq.id,
+      text: "Музыка доступна только участникам группы.",
+      show_alert: true,
+    });
+  }
+  const code = await require("../../lib/music/codes").issue(st, {
+    id: uid,
+    name: cq.from.first_name || "",
+    username: cq.from.username || "",
+  });
+  await tg("answerCallbackQuery", { callback_query_id: cq.id });
+  return say(
+    chat,
+    `🎵 <b>Код для входа в приложение:</b>\n\n<code>${code}</code>\n\nВведите его в приложении. Код действует 5 минут и подходит один раз.\n\n<i>Никому его не показывайте.</i>`,
+    { parse_mode: "HTML" }
+  );
+}
+
 async function privateChat(st, msg) {
   const uid = msg.from.id;
   const chat = msg.chat.id;
@@ -122,6 +148,8 @@ async function privateChat(st, msg) {
     const rows = [];
     if (process.env.APP_LINK) rows.push([{ text: "📅 Расписание", url: process.env.APP_LINK }]);
     rows.push([{ text: "Личный кабинет", web_app: { url: cabinetUrl } }]);
+    // музыкальное приложение: кнопка появляется, только когда в Netlify задано MUSIC_ENABLED=1
+    if (process.env.MUSIC_ENABLED === "1") rows.push([{ text: "🎵 Музыка", callback_data: "music:code" }]);
     const hello = `Привет, ${msg.from.first_name || "студент"}! 👋`;
     const j = await say(chat, hello, { reply_markup: { inline_keyboard: rows } });
     if (!j.ok) {
@@ -239,7 +267,8 @@ exports.handler = async (event) => {
   const st = store(event);
   if (upd.callback_query) {
     try {
-      await appCallback(st, upd.callback_query);
+      if (upd.callback_query.data === "music:code") await musicCode(st, upd.callback_query);
+      else await appCallback(st, upd.callback_query);
     } catch (e) {
       console.log("callback error:", e.message);
     }

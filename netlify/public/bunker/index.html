@@ -365,7 +365,7 @@ function table() {
       } else if (count) ask({ title: "Начать голосование?", text: "Карты больше открывать будет нельзя.", yes: "Начать", icon: "🗳️" }, () => act("next"));
       else ask({ title: "Перейти к следующему раунду?", text: "В этом раунде голосования нет.", yes: "Дальше", icon: "➡️" }, () => act("next"));
     }, "main"),
-    !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы больше не голосуете."),
+    !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы изгнаны и больше не голосуете."),
     order.map(playerCard),
     nickCard(),
     game.log.length && [h("h2", {}, "Ход игры"), h("div", { class: "card muted" }, [...game.log].reverse().map((x) => h("div", {}, x)))],

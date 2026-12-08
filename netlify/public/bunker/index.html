@@ -359,11 +359,11 @@ function playerCard(p) {
   const L = game.labels, my = game.my, mine = p.id === game.me;
   const playing = game.status === "playing", isHost = game.host === game.me;
   const me = game.players.find((x) => x.id === game.me);
-  const canOpen = (k) => mine && playing && game.phase === "reveal" && !p.out && !my.opened && !p.open.includes(k) && (game.round > 1 || k === "profession");
+  const canOpen = (k) => mine && playing && game.phase === "reveal" && !my.opened && !p.open.includes(k) && (game.round > 1 || k === "profession");
   const rows = Object.keys(L).filter((k) => k in p.cards).map((k) => [
     h("dt", {}, L[k]),
     h("dd", {}, p.cards[k], mine && playing && (p.open.includes(k) ? h("span", { class: "tag" }, " · открыто") : h("span", { class: "muted" }, " · скрыто")),
-      canOpen(k) && [" ", btn("Открыть", () => ask({ title: `Открыть «${L[k]}»?`, text: `Все игроки увидят: ${p.cards[k]}. Закрыть карту обратно нельзя.`, yes: "Открыть", icon: "🃏" }, () => act("reveal", { key: k })), "small main")]),
+      canOpen(k) && [" ", btn("Открыть", () => ask({ title: `Открыть «${L[k]}»?`, text: `Все игроки увидят: ${p.cards[k]}. Закрыть карту обратно нельзя.${p.out ? " Это не вернёт вас в бункер, но игроки узнают о вас больше." : ""}`, yes: "Открыть", icon: "🃏" }, () => act("reveal", { key: k })), "small main")]),
   ]);
   const target = playing && my?.canVote && my.targets.includes(p.id);
   return h("div", { class: "card" + (p.out ? " out" : "") },
@@ -504,7 +504,7 @@ function showResult(v) {
   const mine = v.outId === me;
   const t0 = 0.55, step = 0.35, end = t0 + v.rows.length * step + 0.5;
   const verdict = v.kind === "revote" ? { ico: "⚖️", who: "Ничья!", sub: "Лидеры голосуют ещё раз.", bad: false }
-    : { ico: mine ? "💀" : "🚪", who: mine ? "Вас изгнали" : `${v.out} изгнан(а)`, sub: v.kind === "coin" ? "Снова ничья: решил жребий." : mine ? "Дальше вы только наблюдаете." : "Бункер закрылся для этого человека.", bad: true };
+    : { ico: mine ? "💀" : "🚪", who: mine ? "Вас изгнали" : `${v.out} изгнан(а)`, sub: v.kind === "coin" ? "Снова ничья: решил жребий." : mine ? "Вы больше не голосуете, но карты можно открывать." : "Бункер закрылся для этого человека.", bad: true };
   let timer;
   const close = () => {
     clearTimeout(timer);
@@ -656,7 +656,7 @@ function table() {
       else ask({ title: "Перейти к следующему раунду?", text: "В этом раунде голосования нет.", yes: "Дальше", icon: "➡️" }, () => act("next"));
     }, "main"),
     !done && my?.canVote && game.phase === "vote" && btn("🗳 Открыть голосование", () => { voteDismissed = ""; syncVote(); }, "main"),
-    !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы изгнаны и больше не голосуете."),
+    !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы изгнаны и больше не голосуете, но можете открывать свои карты."),
     order.map(playerCard),
     game.status === "playing" ? null : nickCard(),
     game.log.length && [h("h2", {}, "Ход игры"), h("div", { class: "card muted" }, [...game.log].reverse().map((x) => h("div", {}, x)))],

@@ -125,6 +125,28 @@ kbd{font:inherit;font-weight:700;color:var(--text);background:var(--card);border
 @keyframes r-wind{0%{opacity:0;transform:rotate(var(--a)) translateX(5vmin) scaleX(.2)}40%{opacity:.9}100%{opacity:0;transform:rotate(var(--a)) translateX(95vmax) scaleX(2)}}
 @keyframes r-ship{0%{transform:translate(-90vmax,10vmin) rotate(25deg) scale(1.6)}30%{transform:translate(8vmin,0) rotate(-12deg) scale(1)}42%{transform:translate(0,0) rotate(0)}78%{transform:translate(0,1vmin) scale(1.08);animation-timing-function:cubic-bezier(.7,0,1,.4)}100%{transform:translate(0,-34vmin) scale(.02)}}
 @keyframes r-name{from{opacity:0;transform:scale(3.4) skewX(-18deg)}}
+/* открытие «Бункера»: без растворения в конце, заставку закрывает переход на страницу игры */
+#intro.bunker{gap:0;background:radial-gradient(120% 90% at 50% 50%,#10271f 0,#06100c 60%,#020504);animation:none}
+#intro.bunker .light{position:absolute;left:50%;top:50%;width:60vmin;height:60vmin;margin:-30vmin 0 0 -30vmin;border-radius:50%;background:radial-gradient(circle,#fff0c4,#ffb347 32%,transparent 70%);opacity:0;animation:b-light 1.6s 1.4s ease-in forwards}
+#intro.bunker .vault{position:relative;width:min(58vmin,440px);height:min(58vmin,440px);margin-top:-12vmin;animation:b-in .9s cubic-bezier(.2,.9,.2,1) backwards,b-thump .5s 1.3s ease-out}
+#intro.bunker .door{position:absolute;inset:0;filter:drop-shadow(0 0 3vmin rgba(224,168,58,.3))}
+#intro.bunker .door.l{clip-path:inset(0 50% 0 0);animation:b-left 1.1s 1.45s cubic-bezier(.6,0,.2,1) forwards}
+#intro.bunker .door.r{clip-path:inset(0 0 0 50%);animation:b-right 1.1s 1.45s cubic-bezier(.6,0,.2,1) forwards}
+#intro.bunker .wheel{transform-box:fill-box;transform-origin:center;animation:b-spin 1s .45s cubic-bezier(.5,0,.2,1) both}
+#intro.bunker .spark{position:absolute;left:50%;top:50%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#ffd37a;box-shadow:0 0 2vmin #ff9a3c;opacity:0;animation:b-spark .7s ease-out}
+#intro.bunker .titles{position:absolute;left:0;right:0;top:calc(50% + 21vmin);display:flex;flex-direction:column;align-items:center;gap:1.4vmin}
+#intro.bunker .title{display:flex;overflow:hidden;padding:.1em 0;font-size:clamp(26px,8vmin,72px);font-weight:900;letter-spacing:.28em;margin-right:-.28em;color:#fbf0d2;text-shadow:0 0 3vmin rgba(255,179,71,.6)}
+#intro.bunker .title span{animation:m-letter .6s cubic-bezier(.2,1.2,.35,1) backwards}
+#intro.bunker .sub{margin:0;color:#c8d8cf;font-size:clamp(12px,2.4vmin,22px);letter-spacing:.35em;text-transform:uppercase;animation:in-sub .6s 1.8s backwards}
+#intro.bunker .dark{position:absolute;inset:0;background:#0a1512;opacity:0;animation:b-dark .55s 2.75s ease-in forwards}
+@keyframes b-in{from{opacity:0;transform:scale(.3) rotate(-24deg)}}
+@keyframes b-thump{40%{transform:scale(1.06)}}
+@keyframes b-spin{to{transform:rotate(540deg)}}
+@keyframes b-left{to{transform:translateX(-62vmax)}}
+@keyframes b-right{to{transform:translateX(62vmax)}}
+@keyframes b-light{0%{opacity:0;transform:scale(.2)}30%{opacity:1}100%{opacity:1;transform:scale(10)}}
+@keyframes b-spark{0%{opacity:1;transform:rotate(var(--r)) translateX(6vmin)}100%{opacity:0;transform:rotate(var(--r)) translateX(40vmin)}}
+@keyframes b-dark{to{opacity:1}}
 /* пока Telegram готовит окно, заставка стоит на первом кадре */
 #intro.wait,#intro.wait *,#intro.wait *::after{animation-play-state:paused !important}
 body.intro #lib .game,body.intro header,body.intro h2.sec{animation-play-state:paused}
@@ -268,6 +290,7 @@ const GAMES = [
   { title: "Блоки", desc: "60 уровней · головоломка", id: "blocks", unit: "★", scoreOf: () => { const s = JSON.parse(get("rey-blocks") || "{}").stars || {}; return Object.values(s).reduce((a, b) => a + (+b || 0), 0); }, src: "/cabinet/blocks.js", api: () => window.ReyBlocks, root: "#blocks", intro: () => blocksIntro(), art: blocksArt },
   { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", id: "runner", unit: "очков", what: "Считаются лучшие очки за забег", scoreOf: () => { const s = JSON.parse(get("rey-runner") || "{}"); return Math.max(s.bestScore || 0, s.best || 0); }, src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
   { title: "Неон-трасса", desc: "3D-гонка · играется горизонтально", id: "racer", unit: "м", scoreOf: () => JSON.parse(get("rey-racer") || "{}").best || 0, src: "/games/racer.js", api: () => window.ReyRacer, root: "#racer", intro: () => racerIntro(), art: racerArt },
+  { title: "Бункер", desc: "Выживание с друзьями · 4–16 игроков", id: "bunker", href: "/bunker/", intro: (go) => bunkerIntro(go), art: bunkerArt },
 ];
 
 function view(id) {
@@ -593,6 +616,18 @@ function runnerArt() {
 <path d="M142 340L132 372M162 340L176 368" stroke="#334155" stroke-width="12" stroke-linecap="round"/></svg>`;
   return art;
 }
+// обложка «Бункера»: массивная круглая дверь с янтарным штурвалом
+const VAULT = `<svg viewBox="0 0 200 200" width="100%" height="100%">
+<circle cx="100" cy="100" r="94" fill="#16261f" stroke="#3f6558" stroke-width="6"/><circle cx="100" cy="100" r="78" fill="#1b2f27" stroke="#2c4b40" stroke-width="3"/>
+<g fill="#7fae9d">${Array.from({ length: 12 }, (_, i) => `<circle cx="${(100 + 86 * Math.cos(i * Math.PI / 6)).toFixed(1)}" cy="${(100 + 86 * Math.sin(i * Math.PI / 6)).toFixed(1)}" r="3.6"/>`).join("")}</g>
+<g class="wheel" fill="none" stroke="#e0a83a" stroke-width="6" stroke-linecap="round"><circle cx="100" cy="100" r="40"/>
+${Array.from({ length: 6 }, (_, i) => `<path d="M100 100L${(100 + 56 * Math.cos(i * Math.PI / 3)).toFixed(1)} ${(100 + 56 * Math.sin(i * Math.PI / 3)).toFixed(1)}"/>`).join("")}<circle cx="100" cy="100" r="11" fill="#e0a83a" stroke="none"/></g></svg>`;
+function bunkerArt() {
+  const art = document.createElement("div"); art.style.cssText = "position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#245044,#0d1a15 70%);display:grid;place-items:center;padding-bottom:90px";
+  const door = document.createElement("div"); door.style.cssText = "width:78%;aspect-ratio:1;filter:drop-shadow(0 0 22px rgba(224,168,58,.35))";
+  door.innerHTML = VAULT; art.append(door);
+  return art;
+}
 function card(game, i) {
   const b = document.createElement("button");
   b.className = "game"; b.type = "button";
@@ -619,7 +654,22 @@ function library() {
   $("#lib").children[last]?.focus({ preventScroll: true });
 }
 const scripts = {};
+// «Бункер» живёт на своей странице и работает только внутри Telegram (вход по его подписи): после заставки переходим туда
+function openExternal(game) {
+  if (!tg?.initData) return toast("«Бункер» играется только в Telegram: откройте игры через бота");
+  if (!$("#intro").hidden) return;
+  const go = () => {
+    // заставка остаётся на экране, пока грузится страница; если переход не случился, снимаем её
+    setTimeout(() => { if (!document.hidden) endIntro(); }, 6000);
+    location.href = `${game.href}?from=games${location.hash}`;
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
+  game.intro(go);
+}
+// назад из «Бункера» кнопкой «назад» страница может вернуться из кэша с заставкой поверх
+addEventListener("pageshow", (e) => { if (e.persisted) endIntro(); });
 async function launch(game) {
+  if (game.href) return openExternal(game);
   try {
     await (scripts[game.src] ||= new Promise((ok, no) => {
       const s = document.createElement("script");
@@ -687,7 +737,7 @@ function endIntro() {
   document.body.classList.remove("intro");
 }
 // общая часть: показать заставку на заданное время; библиотека под ней начинает выезжать к началу растворения
-function showIntro(kind, outAt, total, build, sound) {
+function showIntro(kind, outAt, total, build, sound, onEnd) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   endIntro();
   const box = $("#intro");
@@ -704,7 +754,7 @@ function showIntro(kind, outAt, total, build, sound) {
     if (run !== introRun) return;
     box.classList.remove("wait");
     sound();
-    introTimer = setTimeout(endIntro, total);
+    introTimer = setTimeout(onEnd || endIntro, total);
     revealTimer = setTimeout(() => document.body.classList.remove("intro"), outAt);
   });
 }
@@ -765,6 +815,30 @@ function racerIntro() {
     add(stage, "sub", "div", "держись крепче");
     add(stage, "flash");
   }, racerSound);
+}
+// открытие «Бункера»: массивная дверь, штурвал проворачивается, створки расходятся, свет заливает экран
+function bunkerSound() {
+  try {
+    if (JSON.parse(get("rey-blocks") || "{}").mute || !audioReady()) return;
+    tone(46, 0, 1.6, "sawtooth", 0.07, 130);
+    [0.55, 0.85, 1.15].forEach((t) => tone(240, t, 0.18, "square", 0.04, 90)); // щелчки штурвала
+    tone(160, 1.3, 0.6, "square", 0.08, 55); tone(1250, 1.3, 0.2, "triangle", 0.05);
+    tone(80, 1.45, 1.2, "sawtooth", 0.045, 320); // створки
+    [220, 330, 440, 660].forEach((f, i) => tone(f, 2 + i * 0.07, 1.3, "triangle", 0.05));
+  } catch {}
+}
+function bunkerIntro(go) {
+  showIntro("bunker", 3300, 3300, (box, add) => {
+    add(box, "light");
+    const vault = add(box, "vault");
+    for (const side of ["l", "r"]) add(vault, "door " + side).innerHTML = VAULT;
+    for (let i = 0; i < 14; i++) add(vault, "spark").style.cssText = `--r:${i * 25.7}deg;animation-delay:${(1.3 + (i % 3) * 0.04).toFixed(2)}s`;
+    const t = add(box, "titles");
+    const title = add(t, "title");
+    [..."БУНКЕР"].forEach((ch, i) => (add(title, "", "span", ch).style.animationDelay = 1.1 + i * 0.07 + "s"));
+    add(t, "sub", "div", "выживут не все");
+    add(box, "dark");
+  }, bunkerSound, go);
 }
 // вход в игровой режим: лучи сходятся в центр, рисуется эмблема с геймпадом, вспышка, название
 const EMBLEM = `
@@ -861,7 +935,7 @@ tick(); setInterval(tick, 10000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/games/sw.js").catch(() => {});
 gate("Проверяю вход…");
 const telegramReady = loadTelegram();
-modeIntro();
+if (!/[?&]back=1/.test(location.search)) modeIntro(); // возвращаясь из «Бункера», длинную заставку не повторяем
 telegramReady.then(() => {
   $("#logout").hidden = !!(tg || appSession());
   modeLabel();

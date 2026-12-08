@@ -24,6 +24,7 @@ button:active:not(:disabled){transform:scale(.97)}
 button.main{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:rgba(255,255,255,.35);color:var(--on);box-shadow:0 8px 22px rgba(224,138,44,.35),inset 0 1px 0 rgba(255,255,255,.5)}
 button.small{padding:7px 12px;font-size:13px;border-radius:11px;flex:none}
 button.danger{color:var(--red)}
+button.back{align-self:flex-start}
 button:disabled{opacity:.45;cursor:default}
 input,select{font:inherit;width:100%;min-width:0;color:var(--text);background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:none;box-shadow:inset 0 2px 6px rgba(0,0,0,.15)}
 :root[data-theme=light] input,:root[data-theme=light] select{background:rgba(255,255,255,.6)}
@@ -154,6 +155,9 @@ const keep = {
   get() { try { return localStorage.getItem("bunker-code") || ""; } catch { return ""; } },
   set(v) { try { localStorage.setItem("bunker-code", v); } catch {} },
 };
+const fromGames = new URLSearchParams(location.search).get("from") === "games";
+const toGames = () => { location.href = "/games/?back=1" + location.hash; };
+try { tg?.BackButton?.onClick(toGames); } catch {}
 const invited = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 const draft = { key: "profession", text: "" };
 let checking = false;
@@ -264,7 +268,8 @@ async function enter(body) {
 function home() {
   const input = h("input", { id: "code", maxlength: 6, placeholder: "Код игры", autocapitalize: "characters", autocomplete: "off" });
   const join = () => enter({ action: "act", code: input.value.trim().toUpperCase(), do: { type: "join" } });
-  return [h("h1", {}, "☢️ Бункер"),
+  return [fromGames && btn("← К играм", toGames, "small back"),
+    h("h1", {}, "☢️ Бункер"),
     h("p", { class: "muted" }, "Катастрофа случилась, а мест в бункере хватит только половине. Докажите, что нужны именно вы."),
     nickCard(),
     btn("Создать игру", () => enter({ action: "create" }), "main"),
@@ -639,6 +644,7 @@ function render() {
   const state = JSON.stringify([game, nick, bot, busy, sound.state]);
   syncVote();
   syncFinale();
+  try { if (fromGames) game ? tg.BackButton.hide() : tg.BackButton.show(); } catch {}
   const typing = document.activeElement?.tagName === "INPUT";
   if (state === shown || (typing && shown)) return;
   shown = state;

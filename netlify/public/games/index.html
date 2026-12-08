@@ -683,7 +683,7 @@ async function launch(game) {
     game.intro?.();
     view("play");
     // на экране только выбранная игра и её подсказки по клавишам
-    for (const g of GAMES) $(g.root).hidden = g !== game;
+    for (const g of GAMES) if (g.root) $(g.root).hidden = g !== game; // у «Бункера» своя страница, блока здесь нет
     $("#keys").hidden = game.root !== "#blocks";
     if (game.root === "#racer") game.api().draw = drawSkin;
     game.api().open($(game.root), library);

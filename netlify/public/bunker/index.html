@@ -50,7 +50,7 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 @keyframes fade{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.96)}}
 @media (min-width:560px){#ask{align-items:center}}
 @media (prefers-reduced-motion:reduce){#ask,#ask .sheet{animation:none}}
-#vt{position:fixed;inset:0;z-index:70;display:flex;padding:calc(var(--tg-safe-area-inset-top,0px) + 20px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 30%,rgba(90,108,255,.3),rgba(4,8,14,.92) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both;overflow:auto}
+#vt{position:fixed;inset:0;z-index:70;display:flex;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 20px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 30%,rgba(90,108,255,.3),rgba(4,8,14,.92) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both;overflow:auto}
 #vt.leaving{animation:rvOut .45s ease-in both}
 #vt .box{width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:12px;text-align:center}
 #vt .box.enter{animation:rvBox .6s cubic-bezier(.2,.9,.25,1.05) .1s both}
@@ -68,7 +68,7 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 #vt .fold{align-self:center;opacity:.8}
 @keyframes vtPulse{50%{box-shadow:0 0 0 1px var(--accent),0 0 56px rgba(240,184,74,.55),inset 0 1px 0 var(--shine)}}
 @media (prefers-reduced-motion:reduce){#vt,#vt *{animation-duration:.01s!important;animation-delay:0s!important}}
-#fin{position:fixed;inset:0;z-index:75;display:flex;padding:calc(var(--tg-safe-area-inset-top,0px) + 24px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 24px);background:radial-gradient(circle at 50% 18%,rgba(70,220,150,.3),rgba(3,10,8,.94) 68%);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);overflow:auto;animation:rvIn .8s ease both}
+#fin{position:fixed;inset:0;z-index:75;display:flex;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 24px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 24px);background:radial-gradient(circle at 50% 18%,rgba(70,220,150,.3),rgba(3,10,8,.94) 68%);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);overflow:auto;animation:rvIn .8s ease both}
 #fin.lost{background:radial-gradient(circle at 50% 18%,rgba(255,110,70,.3),rgba(12,5,4,.94) 68%)}
 #fin.leaving{animation:rvOut .6s ease-in both}
 #fin .dots{position:fixed;inset:0;overflow:hidden;pointer-events:none}
@@ -95,7 +95,7 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 @keyframes finCard{from{opacity:0;transform:translateY(34px) scale(.92);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 @keyframes finBreath{50%{box-shadow:0 0 52px rgba(80,220,150,.45),inset 0 1px 0 var(--shine)}}
 @media (prefers-reduced-motion:reduce){#fin,#fin *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
-#rv{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:calc(var(--tg-safe-area-inset-top,0px) + 20px) 18px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 40%,rgba(255,150,60,.28),rgba(4,10,8,.9) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both,rvGlow 6s ease-in-out .5s infinite alternate;overflow:auto}
+#rv{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 20px) 18px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 40%,rgba(255,150,60,.28),rgba(4,10,8,.9) 70%);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);animation:rvIn .5s cubic-bezier(.2,.8,.2,1) both,rvGlow 6s ease-in-out .5s infinite alternate;overflow:auto}
 #rv.bad{background:radial-gradient(circle at 50% 40%,rgba(255,70,60,.3),rgba(14,4,4,.92) 70%)}
 #rv.leaving{animation:rvOut .45s ease-in both}
 #rv .box{width:100%;max-width:440px;margin:auto;display:flex;flex-direction:column;gap:14px;text-align:center;animation:rvBox .6s cubic-bezier(.2,.9,.25,1.05) .1s both}
@@ -139,7 +139,13 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 <script>
 const tg = window.Telegram?.WebApp;
 const initData = tg?.initData || "";
-try { tg.ready(); tg.expand(); } catch {}
+try {
+  tg.ready(); tg.expand();
+  // на телефоне открываемся на весь экран (Telegram 8.0+); на компьютере оставляем обычное окно
+  if (/^(android|android_x|ios)$/.test(tg.platform) && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen();
+  if (tg.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes?.(); // свайп вниз не закрывает игру
+  if (tg.isVersionAtLeast?.("6.1")) { tg.setHeaderColor?.("#0a1512"); tg.setBackgroundColor?.("#0a1512"); }
+} catch {}
 const theme = () => document.documentElement.setAttribute("data-theme", tg?.colorScheme === "light" ? "light" : "dark");
 theme(); try { tg.onEvent("themeChanged", theme); } catch {}
 

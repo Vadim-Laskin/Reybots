@@ -36,6 +36,11 @@ select option{color:#111}
 .out{opacity:.5}.tag{font-size:12px;color:var(--accent)}.ok{color:var(--green)}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--glass2);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px;max-width:100%}
 .chip button{padding:2px 8px;border-radius:999px;font-size:12px;box-shadow:none}
+details.deck{border-top:1px solid var(--line);padding-top:8px}
+details.deck summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0;list-style:none}
+details.deck summary::before{content:"▸ "}details.deck[open] summary::before{content:"▾ "}
+details.deck .chips{margin-top:6px}
+.chip.mine{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
 #toast{position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
@@ -130,6 +135,7 @@ button.danger-fill{background:linear-gradient(135deg,#ff7a6e,#e0443a);border-col
 @keyframes rvBeat{50%{transform:scale(1.15) rotate(-4deg)}}
 @keyframes rvRing{50%{box-shadow:0 0 0 1px rgba(255,90,76,.8),0 0 70px rgba(255,90,76,.55),inset 0 1px 0 var(--shine)}}
 @media (prefers-reduced-motion:reduce){#rv,#rv *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+#toast.good{background:rgba(36,150,86,.88)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 </style>
@@ -160,7 +166,7 @@ const toGames = () => { location.href = "/games/?back=1" + location.hash; };
 try { tg?.BackButton?.onClick(toGames); } catch {}
 const invited = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 const draft = { key: "profession", text: "" };
-let checking = false;
+let checking = false, lib = null, libOpen = false, libTick = 0;
 let sawPlaying = "", finaleKey = "", seenVote = null, resultOpen = false, votePick = null, voteDismissed = "";
 let code = "", game = null, bot = "", nick = "", shown = "", busy = false, seq = 0;
 
@@ -177,9 +183,9 @@ function h(tag, attrs, ...kids) {
 const btn = (text, onclick, cls, off) => h("button", { type: "button", class: cls, onclick, disabled: !!off || busy }, text);
 
 let toastTimer;
-function toast(text) {
+function toast(text, good) {
   const t = document.getElementById("toast");
-  t.textContent = text; t.hidden = false;
+  t.textContent = text; t.hidden = false; t.classList.toggle("good", !!good);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500);
 }
 // красивое подтверждение: стеклянное окно поверх игры; Esc, тап по фону или «Отмена» закрывают без действия
@@ -221,6 +227,7 @@ async function api(body) {
 }
 function take(j) {
   bot = j.bot; nick = j.nick; game = j.game;
+  if (game) libOpen = false;
   code = game?.code || "";
   keep.set(code);
   maybeResult();
@@ -242,6 +249,7 @@ async function poll() {
     try { const j = await api({ action: "get", code }); if (mine === seq && !busy) take(j); }
     catch (e) { if (e.gone && mine === seq) { toast(e.message); game = null; code = ""; keep.set(""); render(); } }
   }
+  if ((libOpen || game?.status === "lobby") && !document.hidden && ++libTick % 6 === 0) loadLib(); // чужие правки коллекции
   setTimeout(poll, 2500);
 }
 
@@ -265,6 +273,10 @@ async function enter(body) {
   if (await run(body)) if (wanted && wanted !== before && game) await act("nick", { nick: wanted });
 }
 
+function libScreen() {
+  return [btn("← Назад", () => { libOpen = false; shown = ""; render(); }, "small back"), h("h1", {}, "Коллекция карт"), collection()];
+}
+
 function home() {
   const input = h("input", { id: "code", maxlength: 6, placeholder: "Код игры", autocapitalize: "characters", autocomplete: "off" });
   const join = () => enter({ action: "act", code: input.value.trim().toUpperCase(), do: { type: "join" } });
@@ -273,6 +285,7 @@ function home() {
     h("p", { class: "muted" }, "Катастрофа случилась, а мест в бункере хватит только половине. Докажите, что нужны именно вы."),
     nickCard(),
     btn("Создать игру", () => enter({ action: "create" }), "main"),
+    btn("🃏 Коллекция карт", () => { libOpen = true; shown = ""; render(); loadLib(); }),
     h("div", { class: "card" }, h("div", { class: "muted" }, "Или войдите по коду"), h("div", { class: "row" }, input, btn("Войти", join, "small")))];
 }
 
@@ -285,29 +298,42 @@ async function copy() {
   try { await navigator.clipboard.writeText(link() || game.code); toast("Ссылка скопирована"); } catch { toast(link() || game.code); }
 }
 
-function settings(isHost) {
-  const L = game.labels, keys = game.customKeys;
-  const total = keys.reduce((n, k) => n + (game.custom[k]?.length || 0), 0);
-  const input = h("input", { maxlength: game.cardMax, placeholder: "Например: Космонавт", value: draft.text, "aria-label": "Текст карты", oninput: (e) => (draft.text = e.target.value) });
-  const select = h("select", { "aria-label": "Колода", onchange: (e) => (draft.key = e.target.value) }, keys.map((k) => h("option", { value: k, selected: k === draft.key }, L[k])));
+/* ---------- общая коллекция карт: одна на всех, хранится навсегда ---------- */
+const DECK_NAMES = { profession: "Профессия", health: "Здоровье", hobby: "Хобби", baggage: "Багаж", fact: "Факт" };
+const CARD_MAX = 60, LIB_MAX = 60;
+const openDecks = new Set(["profession"]);
+async function libCall(body) {
+  checking = true; shown = ""; render();
+  let ok = false;
+  try { lib = (await api(body)).library; ok = true; } catch (e) { toast(e.message); }
+  checking = false; shown = ""; render();
+  return ok;
+}
+async function loadLib() {
+  if (checking) return;
+  try { lib = (await api({ action: "cards_get" })).library; render(); } catch {}
+}
+function collection() {
+  const keys = Object.keys(DECK_NAMES);
+  const total = lib ? keys.reduce((n, k) => n + (lib[k]?.length || 0), 0) : 0;
+  const input = h("input", { maxlength: CARD_MAX, placeholder: "Например: Космонавт", value: draft.text, "aria-label": "Текст карты", oninput: (e) => (draft.text = e.target.value) });
+  const select = h("select", { "aria-label": "Колода", onchange: (e) => (draft.key = e.target.value) }, keys.map((k) => h("option", { value: k, selected: k === draft.key }, DECK_NAMES[k])));
   const add = async () => {
     const text = draft.text.trim();
     if (text.length < 2) return toast("Напишите текст карты");
-    checking = true; render();
-    const ok = await act("addcard", { key: draft.key, text });
-    checking = false;
-    if (ok) draft.text = "";
-    shown = ""; render();
+    openDecks.add(draft.key);
+    if (await libCall({ action: "cards_add", key: draft.key, text })) { draft.text = ""; toast("Карта добавлена в коллекцию", true); shown = ""; render(); }
   };
   return h("div", { class: "card" },
-    h("b", {}, "Свои карты"),
-    h("div", { class: "muted" }, isHost ? "Добавьте свои профессии, факты и другое: они раздаются игрокам первыми. Каждый текст проверяет ИИ-модератор." : total ? "Ведущий добавил свои карты." : "Ведущий может добавить свои карты."),
-    isHost && [select, input,
-      btn(checking ? "ИИ проверяет…" : "Добавить карту", add, "main", checking)],
-    total ? keys.filter((k) => game.custom[k]?.length).map((k) => h("div", {},
-      h("div", { class: "muted" }, `${L[k]} · ${game.custom[k].length} из ${game.customMax}`),
-      h("div", { class: "chips" }, game.custom[k].map((t, i) => h("span", { class: "chip" }, h("span", {}, t),
-        isHost && h("button", { type: "button", class: "danger", disabled: busy, "aria-label": "Удалить карту " + t, onclick: () => act("delcard", { key: k, index: i }) }, "✕")))))) : null);
+    h("b", {}, "🃏 Общая коллекция карт"),
+    h("div", { class: "muted" }, "Свои профессии, факты и другое: карты сохраняются навсегда и попадают в раздачу во всех играх. Каждый текст проверяет ИИ. Добавлять и удалять карты может любой участник."),
+    select, input, btn(checking ? "Подождите…" : "Добавить карту", add, "main", checking),
+    !lib ? h("div", { class: "muted" }, "Загружаем коллекцию…") : total ? null : h("div", { class: "muted" }, "Пока никто ничего не добавил: будьте первым."),
+    lib && keys.filter((k) => lib[k]?.length).map((k) => h("details", { class: "deck", open: openDecks.has(k), ontoggle: (e) => (e.target.open ? openDecks.add(k) : openDecks.delete(k)) },
+      h("summary", {}, `${DECK_NAMES[k]} · ${lib[k].length} из ${LIB_MAX}`),
+      h("div", { class: "chips" }, lib[k].map((c) => h("span", { class: "chip" + (c.mine ? " mine" : "") }, h("span", {}, c.t),
+        h("button", { type: "button", class: "danger", disabled: checking, "aria-label": "Удалить карту " + c.t,
+          onclick: () => ask({ title: "Удалить карту?", text: `«${c.t}» исчезнет из коллекции у всех игроков.`, yes: "Удалить", icon: "🗑️", danger: true }, () => libCall({ action: "cards_del", key: k, id: c.id })) }, "✕")))))));
 }
 
 function lobby() {
@@ -317,7 +343,7 @@ function lobby() {
     h("div", { class: "card" }, h("div", { class: "muted" }, "Код игры"), h("div", { class: "code" }, game.code),
       btn("➕ Добавить игроков", invite, "main", !bot), btn("Скопировать ссылку", copy)),
     nickCard(),
-    settings(isHost),
+    collection(),
     h("h2", {}, `Игроки: ${game.players.length} из ${game.max}`),
     h("div", { class: "card" }, game.players.map((p) => h("div", { class: "row" },
       h("span", { class: "grow" }, p.nick, p.id === game.me && " (вы)", p.id === game.host && h("span", { class: "tag" }, " · ведущий")),
@@ -641,14 +667,14 @@ function table() {
 
 function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
-  const state = JSON.stringify([game, nick, bot, busy, sound.state]);
+  const state = JSON.stringify([game, nick, bot, busy, sound.state, lib, libOpen, checking]);
   syncVote();
   syncFinale();
   try { if (fromGames) game ? tg.BackButton.hide() : tg.BackButton.show(); } catch {}
   const typing = document.activeElement?.tagName === "INPUT";
   if (state === shown || (typing && shown)) return;
   shown = state;
-  const parts = !game ? home() : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
+  const parts = !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
   $app.replaceChildren(...parts.flat(Infinity).filter(Boolean));
 }
 
@@ -656,7 +682,7 @@ function render() {
   if (!initData) { $app.replaceChildren(h("h1", {}, "☢️ Бункер"), h("p", {}, "Откройте игру через бота в Telegram.")); return; }
   try {
     const j = await api({ action: "hello" });
-    bot = j.bot; nick = j.nick;
+    bot = j.bot; nick = j.nick; lib = j.library;
     const want = invited || keep.get();
     if (invited) {
       try { take(await api({ action: "act", code: invited, do: { type: "join" } })); }

@@ -1,5 +1,5 @@
 const {
-  getSchedule, store, nskInfo, toMin, fmtTime, sigOf, getPosted, savePosted,
+  getSchedule, store, nskInfo, toMin, fmtTime, sigOf, getPosted, savePosted, dayCaption,
 } = require("../../lib/natk");
 const { send, sendDay } = require("../../lib/render");
 
@@ -39,11 +39,11 @@ exports.handler = async (event) => {
     return { statusCode: 200 };
   }
 
-  let caption = `${prefix}, ${day.label}`;
+  let caption = dayCaption(prefix, day);
   if (s.stale) {
     caption += `\n⚠️ natk.ru недоступен, показано сохранённое расписание (${fmtTime(s.fetchedAt)} НСК)`;
   }
-  const id = await sendDay({ ...day, title: `${prefix}, ${day.label}` }, caption, event);
+  const id = await sendDay({ ...day, title: caption }, caption, event);
   if (id) {
     posted[day.date] = sigOf(day);
     await savePosted(st, posted);

@@ -41,6 +41,7 @@ details.deck summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4p
 details.deck summary::before{content:"▸ "}details.deck[open] summary::before{content:"▾ "}
 details.deck .chips{margin-top:6px}
 .chip.mine{border-color:var(--accent)}
+.swap{display:grid;gap:8px;margin-top:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
 #toast{position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
@@ -299,8 +300,12 @@ async function copy() {
 }
 
 /* ---------- общая коллекция карт: одна на всех, хранится навсегда ---------- */
-const DECK_NAMES = { profession: "Профессия", health: "Здоровье", hobby: "Хобби", baggage: "Багаж", fact: "Факт" };
-const CARD_MAX = 60, LIB_MAX = 60;
+const DECK_NAMES = { profession: "Профессия", bio: "Биология", health: "Здоровье", phobia: "Фобия", hobby: "Хобби", baggage: "Багаж", fact: "Факт", catastrophe: "Катастрофа" };
+const DECK_HINTS = { profession: "Например: Космонавт", bio: "Например: Мумия, 5000 лет", health: "Например: Аллергия на мёд", phobia: "Например: Боится воды",
+  hobby: "Например: Скалолазание", baggage: "Например: Палатка", fact: "Например: Умеет играть на арфе",
+  catastrophe: "Что случилось и на какой срок. Например: Наводнение. Вода уйдёт через 1 год." };
+const CARD_MAX = 60, LIB_MAX = 60, CARD_LIMIT = { catastrophe: 160 };
+const maxFor = (k) => CARD_LIMIT[k] || CARD_MAX;
 const openDecks = new Set(["profession"]);
 async function libCall(body) {
   checking = true; shown = ""; render();
@@ -316,8 +321,8 @@ async function loadLib() {
 function collection() {
   const keys = Object.keys(DECK_NAMES);
   const total = lib ? keys.reduce((n, k) => n + (lib[k]?.length || 0), 0) : 0;
-  const input = h("input", { maxlength: CARD_MAX, placeholder: "Например: Космонавт", value: draft.text, "aria-label": "Текст карты", oninput: (e) => (draft.text = e.target.value) });
-  const select = h("select", { "aria-label": "Колода", onchange: (e) => (draft.key = e.target.value) }, keys.map((k) => h("option", { value: k, selected: k === draft.key }, DECK_NAMES[k])));
+  const input = h("input", { maxlength: maxFor(draft.key), placeholder: DECK_HINTS[draft.key] || "", value: draft.text, "aria-label": "Текст карты", oninput: (e) => (draft.text = e.target.value) });
+  const select = h("select", { "aria-label": "Колода", onchange: (e) => { draft.key = e.target.value; input.maxLength = maxFor(draft.key); input.placeholder = DECK_HINTS[draft.key] || ""; } }, keys.map((k) => h("option", { value: k, selected: k === draft.key }, DECK_NAMES[k])));
   const add = async () => {
     const text = draft.text.trim();
     if (text.length < 2) return toast("Напишите текст карты");
@@ -326,7 +331,7 @@ function collection() {
   };
   return h("div", { class: "card" },
     h("b", {}, "🃏 Общая коллекция карт"),
-    h("div", { class: "muted" }, "Свои профессии, факты и другое: карты сохраняются навсегда и попадают в раздачу во всех играх. Каждый текст проверяет ИИ. Добавлять и удалять карты может любой участник."),
+    h("div", { class: "muted" }, "Свои профессии, фобии, биологии, катастрофы и другое: карты сохраняются навсегда и попадают в раздачу во всех играх. Каждый текст проверяет ИИ. Добавлять и удалять карты может любой участник."),
     select, input, btn(checking ? "Подождите…" : "Добавить карту", add, "main", checking),
     !lib ? h("div", { class: "muted" }, "Загружаем коллекцию…") : total ? null : h("div", { class: "muted" }, "Пока никто ничего не добавил: будьте первым."),
     lib && keys.filter((k) => lib[k]?.length).map((k) => h("details", { class: "deck", open: openDecks.has(k), ontoggle: (e) => (e.target.open ? openDecks.add(k) : openDecks.delete(k)) },
@@ -355,6 +360,19 @@ function lobby() {
     btn("Выйти из лобби", () => ask({ title: "Выйти из лобби?", text: isHost ? "Ведущим станет другой игрок. Если вы останетесь один, игра удалится." : "Вернуться можно по коду игры.", yes: "Выйти", icon: "👋", danger: true }, () => act("leave")), "danger")];
 }
 
+let swapPick = { id: null, key: "baggage" };
+function swapPicker() {
+  const L = game.labels, others = game.players.filter((x) => !x.out && x.id !== game.me);
+  if (!others.length) return h("div", { class: "muted" }, "Обмениваться не с кем");
+  if (!others.some((x) => x.id === swapPick.id)) swapPick.id = others[0].id;
+  const who = h("select", { "aria-label": "С кем меняться", onchange: (e) => (swapPick.id = Number(e.target.value)) }, others.map((x) => h("option", { value: x.id, selected: x.id === swapPick.id }, x.nick)));
+  const what = h("select", { "aria-label": "Что менять", onchange: (e) => (swapPick.key = e.target.value) }, ["baggage", "profession", "fact"].map((k) => h("option", { value: k, selected: k === swapPick.key }, L[k])));
+  return h("div", { class: "swap" }, what, who, btn("Поменяться", () => {
+    const t = others.find((x) => x.id === swapPick.id), k = swapPick.key;
+    ask({ title: `Поменяться «${L[k]}»?`, text: `Вы и ${t.nick} обменяетесь этой картой. Карту можно использовать один раз.`, yes: "Поменяться", icon: "🔄" }, () => act("special", { id: t.id, key: k }));
+  }, "small main"));
+}
+
 function playerCard(p) {
   const L = game.labels, my = game.my, mine = p.id === game.me;
   const playing = game.status === "playing", isHost = game.host === game.me;
@@ -374,7 +392,7 @@ function playerCard(p) {
     rows.length ? h("dl", {}, rows) : h("div", { class: "muted" }, "Пока ничего не открыто"),
     mine && playing && my.special && !me.out && h("div", { class: "card" },
       h("div", {}, h("b", {}, "Особая карта: " + my.special.title), h("div", { class: "muted" }, my.special.text)),
-      my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : btn("Разыграть", () => ask({ title: `Разыграть «${my.special.title}»?`, text: my.special.text + " Карту можно использовать один раз.", yes: "Разыграть", icon: "✨" }, () => act("special")))));
+      my.special.used ? h("div", { class: "muted" }, "Уже разыграна") : my.special.id === "swap" ? swapPicker() : btn("Разыграть", () => ask({ title: `Разыграть «${my.special.title}»?`, text: my.special.text + " Карту можно использовать один раз.", yes: "Разыграть", icon: "✨" }, () => act("special")))));
 }
 
 /* ---------- выбор, за кого голосовать: на весь экран, как только началось голосование ---------- */
@@ -607,6 +625,7 @@ async function announce() {
     unlock();
     if (!ctx) throw new Error("телефон не поддерживает звук");
     // своя запись из папки voice, а если её нет или она не читается — голос с сервера
+    if (!(id >= 0)) throw new Error("своя катастрофа озвучивается голосом телефона");
     buffer = await recorded(id).catch(() => generated(id));
     await play();
   } catch (e) {

@@ -44,7 +44,32 @@ details.deck .chips{margin-top:6px}
 .swap{display:grid;gap:8px;margin-top:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
-#toast{position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
+/* настройки лобби: шестерёнка, выдвижное меню и редактор карт только для этой партии */
+.head{align-items:center}.head h1{flex:1}
+button.gear{width:46px;height:46px;padding:0;border-radius:50%;font-size:22px;display:grid;place-items:center;flex:none}
+#set{position:fixed;inset:0;z-index:60;background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade .2s ease}
+#set .panel{position:absolute;top:0;right:0;bottom:0;width:min(360px,92vw);display:flex;flex-direction:column;gap:12px;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 18px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 18px);background:var(--glass2);border-left:1px solid var(--line);box-shadow:-24px 0 60px var(--shadow),inset 1px 0 0 var(--shine);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);animation:slideIn .26s cubic-bezier(.2,.9,.3,1)}
+#set.leaving{animation:fade .18s ease reverse forwards}#set.leaving .panel{animation:slideIn .18s ease reverse forwards}
+#set .top{display:flex;align-items:center;justify-content:space-between;gap:10px}#set .top b{font-size:20px;letter-spacing:-.01em}
+#set .item{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:14px}
+#set .item .ico{font-size:24px}#set .item .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#set .item small{font-weight:400;color:var(--muted);font-size:12.5px}
+#set .badge{font-size:12px;color:var(--accent);flex:none}
+#ced{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;gap:12px;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 16px) 16px calc(var(--tg-safe-area-inset-bottom,0px) + 14px);background:radial-gradient(circle at 15% 10%,rgba(224,168,58,.22),transparent 45%),linear-gradient(160deg,var(--bg1),var(--bg2));animation:slideUp .26s cubic-bezier(.2,.9,.3,1)}
+#ced.leaving{animation:fade .18s ease reverse forwards}
+#ced .wrap{width:100%;max-width:520px;margin:0 auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+#ced .list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:4px}
+#ced .bar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ced details.deck{border:1px solid var(--line);border-radius:18px;background:var(--glass);padding:10px 12px;box-shadow:inset 0 1px 0 var(--shine)}
+#ced details.deck summary{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14px;font-weight:600}
+#ced summary .cnt{margin-left:auto;font-weight:500;font-size:12.5px;color:var(--muted)}#ced summary .cnt.low{color:var(--red)}
+#ced .tools{display:flex;gap:8px;margin:8px 0 4px}
+#ced label.opt{display:flex;align-items:flex-start;gap:10px;padding:8px 2px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+#ced label.opt input{width:20px;height:20px;flex:none;margin-top:1px;padding:0;accent-color:var(--accent)}
+#ced label.opt span{overflow-wrap:anywhere;flex:1}#ced label.opt.off span{opacity:.45;text-decoration:line-through}
+#ced .mine{font-size:11px;color:var(--accent);flex:none}
+@keyframes slideIn{from{transform:translateX(100%)}}@keyframes slideUp{from{opacity:0;transform:translateY(28px)}}
+@media (prefers-reduced-motion:reduce){#set,#set .panel,#ced{animation:none}}
+#toast{z-index:100;position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
 #ask{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(var(--tg-safe-area-inset-bottom,0px) + 16px);background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s ease}
 #ask .sheet{width:100%;max-width:420px;background:var(--glass2);border:1px solid var(--line);border-radius:28px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 24px 60px var(--shadow),inset 0 1px 0 var(--shine);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);animation:rise .22s cubic-bezier(.2,.9,.3,1.1)}
 #ask .ico{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:var(--glass);border:1px solid var(--line);box-shadow:0 0 24px rgba(240,184,74,.35)}
@@ -341,10 +366,85 @@ function collection() {
           onclick: () => ask({ title: "Удалить карту?", text: `«${c.t}» исчезнет из коллекции у всех игроков.`, yes: "Удалить", icon: "🗑️", danger: true }, () => libCall({ action: "cards_del", key: k, id: c.id })) }, "✕")))))));
 }
 
+/* ---------- настройки лобби: только для этой партии, общая коллекция не меняется ---------- */
+function closeOverlay(id, now) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (now) return el.remove();
+  el.classList.add("leaving");
+  setTimeout(() => el.remove(), 190);
+}
+function openSettings() {
+  if (document.getElementById("set") || game?.status !== "lobby") return;
+  const n = game.settings?.offCount || 0;
+  const close = () => { document.removeEventListener("keydown", onKey, true); closeOverlay("set"); };
+  const onKey = (e) => e.key === "Escape" && (e.preventDefault(), close());
+  const box = h("div", { id: "set", onclick: (e) => e.target === box && close() },
+    h("div", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Настройки лобби" },
+      h("div", { class: "top" }, h("b", {}, "⚙️ Настройки"), h("button", { type: "button", class: "small", onclick: close, "aria-label": "Закрыть" }, "✕")),
+      h("div", { class: "muted" }, "Действуют только в этом лобби. Общая коллекция карт не меняется."),
+      h("button", { type: "button", class: "item", onclick: () => { close(); openCardEditor(); } },
+        h("span", { class: "ico" }, "🃏"),
+        h("span", { class: "txt" }, h("span", {}, "Карты лобби"), h("small", {}, "Профессии, багаж, фобии, катастрофы и другое: включить или убрать")),
+        n > 0 && h("span", { class: "badge" }, `выкл. ${n}`))));
+  document.body.append(box);
+  document.addEventListener("keydown", onKey, true);
+  box.querySelector(".item").focus();
+}
+// список колоды: встроенные карты ведущего + текущая общая коллекция
+function deckCards(k) {
+  const own = new Set((lib?.[k] || []).map((c) => c.t));
+  return [...(game.pool?.[k] || []).map((t) => ({ t, own: false })), ...[...own].map((t) => ({ t, own: true }))];
+}
+function openCardEditor() {
+  if (document.getElementById("ced") || game?.status !== "lobby" || game.host !== game.me || !game.pool) return;
+  const off = Object.fromEntries(Object.keys(DECK_NAMES).map((k) => [k, new Set(game.settings?.off?.[k] || [])]));
+  const need = Math.max(game.players.length, game.min);
+  const open = new Set([Object.keys(DECK_NAMES)[0]]);
+  const close = () => { document.removeEventListener("keydown", onKey, true); closeOverlay("ced"); };
+  const onKey = (e) => { if (e.key === "Escape" && !document.getElementById("ask")) { e.preventDefault(); close(); } };
+  const need_of = (k) => (k === "bio" ? 0 : k === "catastrophe" ? 1 : need);
+  const stats = (k) => { const all = deckCards(k); return { all, on: all.filter((c) => !off[k].has(c.t)).length }; };
+  const list = h("div", { class: "list" }), saveBtn = h("button", { type: "button", class: "main" }, "Сохранить");
+  const draw = () => {
+    let bad = null;
+    list.replaceChildren(...Object.keys(DECK_NAMES).map((k) => {
+      const { all, on } = stats(k), low = on < need_of(k);
+      if (low && !bad) bad = k;
+      const set = (v) => { all.forEach((c) => (v ? off[k].delete(c.t) : off[k].add(c.t))); draw(); };
+      return h("details", { class: "deck", open: open.has(k), ontoggle: (e) => (e.target.open ? open.add(k) : open.delete(k)) },
+        h("summary", {}, DECK_NAMES[k], h("span", { class: "cnt" + (low ? " low" : "") }, `включено ${on} из ${all.length}${need_of(k) ? ` · нужно ≥ ${need_of(k)}` : ""}`)),
+        h("div", { class: "tools" }, h("button", { type: "button", class: "small", onclick: () => set(true) }, "Включить все"), h("button", { type: "button", class: "small", onclick: () => set(false) }, "Выключить все")),
+        all.map((c) => h("label", { class: "opt" + (off[k].has(c.t) ? " off" : "") },
+          h("input", { type: "checkbox", checked: !off[k].has(c.t), onchange: (e) => { e.target.checked ? off[k].delete(c.t) : off[k].add(c.t); draw(); } }),
+          h("span", {}, c.t), c.own && h("span", { class: "mine" }, "коллекция"))));
+    }));
+    saveBtn.disabled = !!bad || busy;
+    saveBtn.textContent = bad ? `В колоде «${DECK_NAMES[bad]}» мало карт` : "Сохранить";
+  };
+  saveBtn.onclick = async () => {
+    const payload = Object.fromEntries(Object.keys(DECK_NAMES).map((k) => [k, [...off[k]]]).filter(([, v]) => v.length));
+    saveBtn.disabled = true;
+    if (await act("settings", { off: payload })) { toast("Настройки лобби сохранены", true); close(); } else draw();
+  };
+  const box = h("div", { id: "ced", role: "dialog", "aria-modal": "true", "aria-label": "Карты лобби" },
+    h("div", { class: "wrap" },
+      h("div", { class: "row" }, h("b", { style: "font-size:20px" }, "🃏 Карты лобби"), h("button", { type: "button", class: "small", onclick: close, "aria-label": "Закрыть" }, "✕")),
+      h("div", { class: "muted" }, "Уберите галочки у ненужных карт: в этой партии они не выпадут. Новые карты из общей коллекции по умолчанию включены."),
+      list,
+      h("div", { class: "bar" }, h("button", { type: "button", onclick: close }, "Отмена"), saveBtn)));
+  document.body.append(box);
+  document.addEventListener("keydown", onKey, true);
+  draw();
+  loadLib().then(() => document.getElementById("ced") && draw());
+}
+
 function lobby() {
   const isHost = game.host === game.me;
   const need = game.min - game.players.length;
-  return [h("h1", {}, "Лобби"),
+  const offN = game.settings?.offCount || 0;
+  return [h("div", { class: "row head" }, h("h1", {}, "Лобби"), isHost && h("button", { type: "button", class: "gear", "aria-label": "Настройки лобби", onclick: openSettings }, "⚙️")),
+    !isHost && offN > 0 && h("div", { class: "muted" }, `Ведущий отключил карт в этом лобби: ${offN}`),
     h("div", { class: "card" }, h("div", { class: "muted" }, "Код игры"), h("div", { class: "code" }, game.code),
       btn("➕ Добавить игроков", invite, "main", !bot), btn("Скопировать ссылку", copy)),
     nickCard(),
@@ -693,6 +793,7 @@ function render() {
   const typing = document.activeElement?.tagName === "INPUT";
   if (state === shown || (typing && shown)) return;
   shown = state;
+  if (game?.status !== "lobby" || game.host !== game.me) { closeOverlay("set", true); closeOverlay("ced", true); }
   const parts = !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
   $app.replaceChildren(...parts.flat(Infinity).filter(Boolean));
 }

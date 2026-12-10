@@ -135,6 +135,18 @@ body.beta button{border-radius:12px}
 @keyframes zoomIn{from{opacity:0;transform:translateY(50px) rotateY(-80deg) scale(.7)}}
 @keyframes dealIn{from{opacity:0;transform:translateY(-140px) rotateX(55deg) rotateZ(-12deg) scale(.55)}}
 @media (prefers-reduced-motion:reduce){.bc-face.front::after{animation:none}.bc-in{transition-duration:.01s}.deal .bc,#zoom .stage .bc{animation:none}}
+/* плавная смена экрана и заставка нового раунда */
+#app.leave{opacity:0;transform:translateY(-12px) scale(.985);filter:blur(5px);transition:opacity .26s ease,transform .26s ease,filter .26s ease}
+#app.enter{animation:appIn .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes appIn{from{opacity:0;transform:translateY(18px) scale(.985);filter:blur(5px)}}
+#rb{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(20,26,28,.72),rgba(4,8,10,.9) 75%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:rbBg 1.7s ease both}
+#rb .n{font:800 clamp(40px,14vw,68px)/1.05 -apple-system,"SF Pro Display","Segoe UI",sans-serif;letter-spacing:-.02em;background:linear-gradient(135deg,var(--accent),var(--o2));-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center;animation:rbIn 1.7s cubic-bezier(.2,.8,.2,1) both}
+#rb .s{font:600 13px/1 ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);animation:rbIn 1.7s cubic-bezier(.2,.8,.2,1) .08s both}
+#rb .l{width:min(220px,50vw);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);transform-origin:center;animation:rbLine 1.7s ease both}
+@keyframes rbBg{0%{opacity:0}22%,62%{opacity:1}100%{opacity:0}}
+@keyframes rbIn{0%{opacity:0;transform:translateY(22px) scale(.92);filter:blur(8px)}26%{opacity:1;transform:none;filter:none}68%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px) scale(1.04);filter:blur(4px)}}
+@keyframes rbLine{0%{transform:scaleX(0)}30%,66%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){#app.enter,#rb,#rb .n,#rb .s,#rb .l{animation:none}#rb{display:none}#app.leave{transition:none}}
 #toast{z-index:100;position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
 #ask{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(var(--tg-safe-area-inset-bottom,0px) + 16px);background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s ease}
 #ask .sheet{width:100%;max-width:420px;background:var(--glass2);border:1px solid var(--line);border-radius:28px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 24px 60px var(--shadow),inset 0 1px 0 var(--shine);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);animation:rise .22s cubic-bezier(.2,.9,.3,1.1)}
@@ -1095,6 +1107,14 @@ function tableBeta() {
     betaSwitch()];
 }
 
+let screenKey = "", swapping = false;
+const screenOf = () => game?.status === "playing" ? `${game.code}:${game.phase === "intro" ? "intro" : game.round + ":" + game.phase}` : `${game?.code || ""}:${game?.status || spyMode || (libOpen ? "lib" : "home")}`;
+function roundBanner() {
+  document.getElementById("rb")?.remove();
+  const el = h("div", { id: "rb", "aria-hidden": "true" }, h("div", { class: "n" }, `Раунд ${game.round}`), h("div", { class: "l" }), h("div", { class: "s" }, `из ${game.rounds} · открытие карт`));
+  document.body.append(el); setTimeout(() => el.remove(), 1750);
+  try { tg?.HapticFeedback?.impactOccurred?.("medium"); } catch {}
+}
 function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
   const state = JSON.stringify([game, nick, bot, busy, sound.state, lib, libOpen, checking, spyMode, spyList, spy, isAdmin, beta]);
@@ -1102,7 +1122,18 @@ function render() {
   syncFinale();
   try { if (fromGames) game ? tg.BackButton.hide() : tg.BackButton.show(); } catch {}
   const typing = document.activeElement?.tagName === "INPUT";
-  if (state === shown || (typing && shown)) return;
+  if (swapping || state === shown || (typing && shown)) return;
+  // смена экрана (другой раунд или фаза): старый плавно уходит, новый плавно появляется, на новом раунде короткая заставка
+  const key = screenOf(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (screenKey && key !== screenKey && game && !calm) {
+    const was = screenKey.split(":"), newRound = game.status === "playing" && game.phase === "reveal" && was[0] === game.code && (was[1] === "intro" || Number(was[1]) < game.round);
+    screenKey = key; swapping = true;
+    if (newRound) roundBanner();
+    $app.classList.remove("enter"); $app.classList.add("leave");
+    setTimeout(() => { swapping = false; shown = ""; $app.classList.remove("leave"); $app.classList.add("enter"); render(); setTimeout(() => $app.classList.remove("enter"), 600); }, newRound ? 380 : 260);
+    return;
+  }
+  screenKey = key;
   shown = state;
   if (game?.status !== "lobby" || game.host !== game.me) { closeOverlay("set", true); closeOverlay("ced", true); }
   const parts = !game && spyMode ? (spyMode === "list" ? spyListScreen() : spyWatchScreen()) : !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : beta ? tableBeta() : table();

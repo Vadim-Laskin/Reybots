@@ -916,17 +916,17 @@ function table() {
     done && btn("Выйти", () => act("leave"), "danger")];
 }
 
-/* ---------- БЕТА: карты в 3D, пока только для админа ---------- */
+/* ---------- БЕТА: карты в 3D, кнопка доступна всем ---------- */
 const CAT = { profession: ["🛠️", "#c9822a"], bio: ["🧬", "#3f8f7b"], health: ["🩺", "#c0504d"], phobia: ["😱", "#7d5ba6"], hobby: ["🎯", "#3f7fc0"], baggage: ["🎒", "#8a6d3b"], fact: ["💡", "#a8942c"], special: ["⭐", "#d4af37"] };
 let beta = false, dealtKey = "", seenFor = "", seenOpen = new Set(), pendingFlip = [];
 const scrollMem = {};
 function setBeta(on) {
-  beta = !!on && isAdmin;
+  beta = !!on;
   try { localStorage.setItem("bunker-beta", beta ? "1" : ""); } catch {}
   document.body.classList.toggle("beta", beta);
   dealtKey = ""; shown = ""; render();
 }
-const betaSwitch = () => isAdmin && (beta
+const betaSwitch = () => (beta
   ? btn("↩ Обычная версия", () => setBeta(false), "small")
   : btn("🧪 Перейти в бету", () => setBeta(true), "main"));
 
@@ -1069,7 +1069,7 @@ function render() {
   try {
     const j = await api({ action: "hello" });
     bot = j.bot; nick = j.nick; lib = j.library; isAdmin = !!j.admin;
-    try { beta = isAdmin && localStorage.getItem("bunker-beta") === "1"; } catch {}
+    try { beta = localStorage.getItem("bunker-beta") === "1"; } catch {}
     document.body.classList.toggle("beta", beta);
     const want = invited || keep.get();
     if (invited) {

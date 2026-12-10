@@ -35,7 +35,7 @@ export default async (req) => {
   try { body = await req.json(); } catch { return json(400, { error: "Плохой запрос" }); }
   try {
     const st = getStore({ name: "bunker", consistency: "strong" });
-    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate })));
+    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate, isAdmin: (uid) => admins().includes(String(uid)) })));
   } catch (e) {
     console.log("bunker error:", e.stack);
     return json(500, { error: "Ошибка сервера, попробуйте ещё раз" });

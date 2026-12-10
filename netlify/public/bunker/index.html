@@ -41,6 +41,7 @@ details.deck summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4p
 details.deck summary::before{content:"▸ "}details.deck[open] summary::before{content:"▾ "}
 details.deck .chips{margin-top:6px}
 .chip.mine{border-color:var(--accent)}
+.code-s{font:700 20px ui-monospace,"SF Mono",monospace;letter-spacing:.16em}.hid{opacity:.55}
 .swap{display:grid;gap:8px;margin-top:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}dt{color:var(--muted)}dd{overflow-wrap:anywhere}
@@ -275,6 +276,7 @@ async function poll() {
     try { const j = await api({ action: "get", code }); if (mine === seq && !busy) take(j); }
     catch (e) { if (e.gone && mine === seq) { toast(e.message); game = null; code = ""; keep.set(""); render(); } }
   }
+  if (!document.hidden && !game) { if (spyMode === "watch") await loadSpy(); else if (spyMode === "list" && ++spyTick % 3 === 0) loadSpyList(); }
   if ((libOpen || game?.status === "lobby") && !document.hidden && ++libTick % 6 === 0) loadLib(); // чужие правки коллекции
   setTimeout(poll, 2500);
 }
@@ -303,6 +305,63 @@ function libScreen() {
   return [btn("← Назад", () => { libOpen = false; shown = ""; render(); }, "small back"), h("h1", {}, "Коллекция карт"), collection()];
 }
 
+/* ---------- наблюдение для администратора: только чтение, игроки об этом не узнают ---------- */
+let isAdmin = false, spyMode = null, spyCode = "", spyList = null, spy = null, spyTick = 0;
+async function loadSpyList() {
+  try { spyList = await api({ action: "admin_list" }); } catch (e) { toast(e.message); }
+  render();
+}
+async function loadSpy() {
+  const mine = spyCode;
+  try { const j = await api({ action: "admin_watch", code: mine }); if (mine === spyCode && spyMode === "watch") spy = j.spy; }
+  catch (e) { if (mine !== spyCode) return; toast(e.message); if (e.gone) { spyMode = "list"; spyCode = ""; spy = null; loadSpyList(); return; } }
+  render();
+}
+const spyHome = () => { spyMode = null; spyCode = ""; spy = null; spyList = null; shown = ""; render(); };
+const spyOpen = () => { spyMode = "list"; spyList = null; shown = ""; render(); loadSpyList(); };
+const spyGame = (c) => { spyMode = "watch"; spyCode = c; spy = null; shown = ""; render(); loadSpy(); };
+const PHASES = { intro: "Вступление", reveal: "Открытие карт", vote: "Голосование" };
+const ago = (t) => { if (!t) return ""; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "только что" : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн назад`; };
+const statusText = (g) => g.status === "lobby" ? "Лобби" : g.status === "finished" ? "Игра окончена" : `Раунд ${g.round} из ${g.rounds}${g.phase ? " · " + (PHASES[g.phase] || g.phase) : ""}`;
+
+function spyListScreen() {
+  const rows = spyList?.games;
+  return [btn("← Назад", spyHome, "small back"), h("h1", {}, "👁 Наблюдение"),
+    h("p", { class: "muted" }, "Видны все игры. Игроки не узнают, что вы смотрите."),
+    btn("Обновить", loadSpyList, "small"),
+    !rows ? h("p", { class: "muted" }, "Загружаю…") : !rows.length ? h("p", { class: "muted" }, "Сейчас нет ни одной игры") : null,
+    (rows || []).map((g) => h("div", { class: "card" },
+      h("div", { class: "row" }, h("b", { class: "code-s" }, g.code), h("span", { class: "tag" }, statusText(g))),
+      h("div", { class: "muted" }, `Ведущий: ${g.host} · ${g.players.length} игр. · ${ago(g.upd)}`),
+      h("div", { class: "muted" }, g.players.map((p) => p.nick + (p.bot ? " 🤖" : "") + (p.out ? " ✖" : "")).join(", ")),
+      btn("Смотреть", () => spyGame(g.code), "main small")))];
+}
+
+function spyWatchScreen() {
+  const back = btn("← К списку", () => { spyMode = "list"; spyCode = ""; spy = null; shown = ""; render(); loadSpyList(); }, "small back");
+  if (!spy) return [back, h("p", { class: "muted" }, "Загружаю…")];
+  const L = spy.labels, nickOf = (id) => spy.players.find((p) => p.id === id)?.nick || "?";
+  const started = spy.status !== "lobby", done = spy.status === "finished";
+  const head = [back, h("h1", {}, `👁 ${spy.code}`),
+    h("div", { class: "card" }, h("b", {}, statusText(spy)),
+      started && h("div", {}, "☢️ " + spy.catastrophe),
+      started && h("div", { class: "muted" }, `Мест в бункере: ${spy.places} · в игре: ${spy.players.filter((p) => !p.out).length}`),
+      started && spy.features?.length > 0 && h("div", { class: "muted" }, spy.features.map((f) => "• " + f).join("  "))),
+    h("div", { class: "muted" }, "Вы видите все карты, в том числе скрытые. Для игроков вас здесь нет.")];
+  const players = spy.players.map((p) => h("div", { class: "card" + (p.out ? " out" : "") },
+    h("div", { class: "row" }, h("b", { class: "grow" }, p.nick, p.id === spy.host && " ★", p.bot && " 🤖", p.out && " (изгнан)"),
+      spy.phase === "vote" && !p.out && h("span", { class: "tag" }, spy.votes[p.id] != null ? "проголосовал" : "думает")),
+    started && h("dl", {}, Object.keys(L).flatMap((k) => p.cards[k] == null ? [] : [
+      h("dt", {}, L[k]), h("dd", { class: p.open.includes(k) || done ? "" : "hid" }, p.cards[k], !p.open.includes(k) && !done && " 🔒")])),
+    started && p.special && h("div", { class: "muted" }, `Особая: ${p.special.title}${p.special.used ? " (использована)" : ""}`)));
+  const votes = spy.phase === "vote" && spy.status === "playing" ? h("div", { class: "card" }, h("b", {}, "Голоса сейчас"),
+    spy.players.filter((p) => !p.out).map((p) => h("div", { class: "row" }, h("span", { class: "grow" }, p.nick), h("span", {}, spy.votes[p.id] != null ? "→ " + nickOf(spy.votes[p.id]) : "—")))) : null;
+  const last = spy.lastVote && h("div", { class: "card" }, h("div", { class: "muted" }, `Последнее голосование (раунд ${spy.lastVote.round})`),
+    spy.lastVote.rows.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, r.nick), h("b", {}, String(r.n)))));
+  const log = spy.log?.length ? h("div", { class: "card" }, h("div", { class: "muted" }, "Журнал"), spy.log.slice(-8).map((t) => h("div", { class: "muted" }, t))) : null;
+  return [head, votes, h("h2", {}, `Игроки: ${spy.players.length}`), players, last, log];
+}
+
 function home() {
   const input = h("input", { id: "code", maxlength: 6, placeholder: "Код игры", autocapitalize: "characters", autocomplete: "off" });
   const join = () => enter({ action: "act", code: input.value.trim().toUpperCase(), do: { type: "join" } });
@@ -311,6 +370,7 @@ function home() {
     h("p", { class: "muted" }, "Катастрофа случилась, а мест в бункере хватит только половине. Докажите, что нужны именно вы."),
     nickCard(),
     btn("Создать игру", () => enter({ action: "create" }), "main"),
+    isAdmin && btn("👁 Наблюдение за играми", spyOpen),
     btn("🃏 Коллекция карт", () => { libOpen = true; shown = ""; render(); loadLib(); }),
     h("div", { class: "card" }, h("div", { class: "muted" }, "Или войдите по коду"), h("div", { class: "row" }, input, btn("Войти", join, "small")))];
 }
@@ -786,7 +846,7 @@ function table() {
 
 function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
-  const state = JSON.stringify([game, nick, bot, busy, sound.state, lib, libOpen, checking]);
+  const state = JSON.stringify([game, nick, bot, busy, sound.state, lib, libOpen, checking, spyMode, spyList, spy, isAdmin]);
   syncVote();
   syncFinale();
   try { if (fromGames) game ? tg.BackButton.hide() : tg.BackButton.show(); } catch {}
@@ -794,7 +854,7 @@ function render() {
   if (state === shown || (typing && shown)) return;
   shown = state;
   if (game?.status !== "lobby" || game.host !== game.me) { closeOverlay("set", true); closeOverlay("ced", true); }
-  const parts = !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
+  const parts = !game && spyMode ? (spyMode === "list" ? spyListScreen() : spyWatchScreen()) : !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
   $app.replaceChildren(...parts.flat(Infinity).filter(Boolean));
 }
 
@@ -802,7 +862,7 @@ function render() {
   if (!initData) { $app.replaceChildren(h("h1", {}, "☢️ Бункер"), h("p", {}, "Откройте игру через бота в Telegram.")); return; }
   try {
     const j = await api({ action: "hello" });
-    bot = j.bot; nick = j.nick; lib = j.library;
+    bot = j.bot; nick = j.nick; lib = j.library; isAdmin = !!j.admin;
     const want = invited || keep.get();
     if (invited) {
       try { take(await api({ action: "act", code: invited, do: { type: "join" } })); }

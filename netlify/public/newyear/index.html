@@ -9,84 +9,119 @@
 <title>Новогоднее путешествие</title>
 <style>
   :root { --ink:#eaf2ff; --gold:#ffd27a; --night:#0b1433; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
   html, body { margin:0; height:100%; background:var(--night); color:var(--ink);
     font-family:Georgia,'Times New Roman',serif; overflow:hidden; }
   #app { position:fixed; inset:0; }
   #bg { position:absolute; inset:0; overflow:hidden; transition:background 1s; }
-  #pic { width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 1s; transform-origin:50% 60%; }
-  #pic.kb { animation:kb 30s ease-in-out infinite alternate; }
-  @keyframes kb { from { transform:scale(1.02); } to { transform:scale(1.15) translate(-1.5%,-1%); } }
+  #pic { width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 1s; }
+  #pic.m0 { animation:m0 26s ease-in-out infinite alternate; }
+  #pic.m1 { animation:m1 26s ease-in-out infinite alternate; }
+  #pic.m2 { animation:m2 26s ease-in-out infinite alternate; }
+  #pic.m3 { animation:m3 26s ease-in-out infinite alternate; }
+  @keyframes m0 { from { transform:scale(1.03); } to { transform:scale(1.18) translate(-1.5%,-1%); } }
+  @keyframes m1 { from { transform:scale(1.18) translate(1.5%,0); } to { transform:scale(1.04); } }
+  @keyframes m2 { from { transform:scale(1.12) translate(-3%,0); } to { transform:scale(1.12) translate(3%,0); } }
+  @keyframes m3 { from { transform:scale(1.05) translate(0,2%); } to { transform:scale(1.18) translate(0,-2%); } }
+  #dark { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity 2s; }
+  #dark.on { opacity:.45; }
   #shade { position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(to top,rgba(4,8,26,.96) 0%,rgba(4,8,26,.82) 40%,rgba(4,8,26,0) 72%); }
-  #snow { position:absolute; inset:0; pointer-events:none; }
+    background:linear-gradient(to top,rgba(4,8,26,.85) 0%,rgba(4,8,26,0) 38%); }
+  #fx { position:absolute; inset:0; pointer-events:none; }
+  #stage { position:absolute; inset:0; cursor:pointer; }
 
   #hud { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center;
-    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; font-size:17px; text-shadow:0 1px 6px #000; }
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; font-size:17px; text-shadow:0 1px 6px #000; z-index:3; pointer-events:none; }
+  #hud > * { pointer-events:auto; }
   #hud .l { display:flex; gap:12px; align-items:center; }
   #hud button { background:rgba(10,20,50,.55); border:1px solid rgba(255,255,255,.25); color:var(--ink);
     width:38px; height:38px; border-radius:50%; font-size:17px; margin-left:6px; cursor:pointer; }
   #hud button.off { opacity:.4; }
 
-  #panel { position:absolute; left:0; right:0; bottom:0; max-height:72%; overflow-y:auto;
-    padding:18px 18px calc(env(safe-area-inset-bottom) + 18px); transition:opacity .35s; }
-  #panel.out { opacity:0; }
-  #inner { max-width:720px; margin:0 auto; }
-  #title { color:var(--gold); letter-spacing:.14em; text-transform:uppercase; font-size:13px; margin-bottom:8px; }
-  #text { white-space:pre-line; font-size:clamp(17px,2.3vw,21px); line-height:1.55; text-shadow:0 1px 8px #000; }
-  #choices { display:flex; flex-direction:column; gap:10px; margin-top:16px; transition:opacity .5s; }
+  #bubble { position:absolute; left:50%; top:28%; transform:translate(-50%,8px); max-width:min(80%,420px);
+    background:rgba(255,250,235,.95); color:#1a2348; padding:12px 18px; border-radius:20px; font-size:clamp(17px,2.4vw,22px);
+    line-height:1.35; text-align:center; opacity:0; pointer-events:none; transition:opacity .3s, transform .3s; z-index:2;
+    box-shadow:0 6px 24px rgba(0,0,0,.45); }
+  #bubble.on { opacity:1; transform:translate(-50%,0); }
+  #bubble::after { content:''; position:absolute; left:50%; bottom:-9px; width:18px; height:18px; background:inherit;
+    transform:translateX(-50%) rotate(45deg); }
+
+  #hint { position:absolute; right:18px; top:56%; width:54px; height:54px; border-radius:50%;
+    border:2px solid rgba(255,210,122,.8); opacity:0; pointer-events:none; z-index:2;
+    animation:pulse 2s ease-in-out infinite; }
+  #hint.on { opacity:1; }
+  #hint::after { content:'👆'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:22px; }
+  @keyframes pulse { 0%,100% { transform:scale(.9); box-shadow:0 0 0 0 rgba(255,210,122,.5); } 50% { transform:scale(1.08); box-shadow:0 0 0 14px rgba(255,210,122,0); } }
+
+  #ui { position:absolute; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom) + 16px); z-index:3; pointer-events:none; }
+  #ui > * { pointer-events:auto; }
+  #inner { max-width:620px; margin:0 auto; }
+  #cap { text-align:center; font-size:clamp(17px,2.4vw,22px); text-shadow:0 1px 8px #000; margin-bottom:12px; min-height:1.3em; transition:opacity .4s; }
+  #choices { display:flex; flex-direction:column; gap:9px; transition:opacity .5s; }
   #choices.hid { opacity:0; pointer-events:none; }
-  #choices button, .btn { font:inherit; font-size:clamp(16px,2.1vw,19px); text-align:left; color:var(--ink); cursor:pointer;
-    padding:13px 16px; border-radius:14px; border:1px solid rgba(255,210,122,.55); background:rgba(255,255,255,.09);
+  #choices button, .btn { font:inherit; font-size:clamp(16px,2.1vw,19px); color:var(--ink); cursor:pointer; text-align:center;
+    padding:12px 16px; border-radius:30px; border:1px solid rgba(255,210,122,.6); background:rgba(10,20,50,.55);
     backdrop-filter:blur(6px); transition:background .2s, transform .1s; }
-  #choices button:hover, .btn:hover { background:rgba(255,210,122,.2); }
+  #choices button:hover, .btn:hover { background:rgba(255,210,122,.25); }
   #choices button:active, .btn:active { transform:scale(.98); }
-  .endcard { text-align:center; padding:6px 0; }
-  .endcard h2 { margin:6px 0; color:var(--gold); font-size:24px; }
-  .endcard p { margin:4px 0 14px; opacity:.85; }
+  .endcard { text-align:center; }
+  .endcard h2 { margin:0 0 4px; color:var(--gold); font-size:22px; }
+  .endcard p { margin:0 0 10px; opacity:.85; }
+
+  #story { position:absolute; inset:0; background:rgba(4,8,26,.92); z-index:6; display:none; overflow:auto; padding:70px 22px 30px; }
+  #story.on { display:block; }
+  #story div { max-width:640px; margin:0 auto; white-space:pre-line; line-height:1.6; font-size:19px; user-select:text; }
+  #story button { position:fixed; top:14px; right:14px; }
 
   #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
     text-align:center; padding:24px; background:radial-gradient(circle at 50% 30%,#1a2c6b,#070d26 70%); z-index:5; transition:opacity .8s; }
   #start.gone { opacity:0; pointer-events:none; }
   #start h1 { font-size:clamp(30px,6vw,54px); margin:0 0 10px; color:var(--gold); text-shadow:0 0 24px rgba(255,210,122,.5); }
   #start p { max-width:460px; opacity:.85; line-height:1.5; margin:0 0 26px; }
-  #start .btn { text-align:center; padding:15px 38px; font-size:20px; background:rgba(255,210,122,.18); }
+  #start .btn { padding:15px 38px; font-size:20px; background:rgba(255,210,122,.18); }
   #start small { margin-top:18px; opacity:.6; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="bg"><img id="pic" alt=""></div>
+  <div id="dark"></div>
   <div id="shade"></div>
-  <canvas id="snow"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="stage"></div>
+  <div id="bubble"></div>
+  <div id="hint"></div>
 
   <div id="hud">
     <div class="l"><span id="clock"></span><span id="items"></span></div>
     <div>
-      <button id="bVoice" title="Озвучка">🗣</button><button id="bMusic" title="Музыка">🎵</button><button id="bFs" title="Полный экран">⛶</button>
+      <button id="bTxt" title="Показать текст истории">📖</button><button id="bVoice" title="Озвучка">🗣</button><button id="bMusic" title="Музыка">🎵</button><button id="bFs" title="Полный экран">⛶</button>
     </div>
   </div>
 
-  <div id="panel"><div id="inner">
-    <div id="title"></div>
-    <div id="text"></div>
+  <div id="ui"><div id="inner">
+    <div id="cap"></div>
     <div id="choices" class="hid"></div>
   </div></div>
 
+  <div id="story"><button class="btn" id="bClose" style="width:42px;padding:0;height:42px">✕</button><div id="storyText"></div></div>
+
   <div id="start">
     <h1>❄ Новогоднее путешествие ❄</h1>
-    <p>Интерактивная история с разными концовками. Твои выборы решают, наступит ли полночь.</p>
+    <p>Слушай историю, нажимай на картинку, чтобы герои заговорили, и выбирай, как поступить. Лучше в наушниках.</p>
     <button class="btn" id="go">Начать</button>
     <small id="found"></small>
   </div>
 </div>
 
 <script src="story.js"></script>
+<script src="captions.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const ITEMS = { bell:'🔔', scarf:'🧣', gear:'⚙️', lantern:'🏮' };
-  let S = fresh(), typing = null, skip = null, voiceOn = true, musicOn = true, audio = null, music = null;
+  let S = fresh(), voiceOn = true, musicOn = true, audio = null, music = null;
+  let token = 0, cur = null, curText = '', moreIdx = 0, bubbleT = null, fxMode = '';
 
   function fresh() { return { kind:0, time:15, items:{}, flags:{} }; }
   function store(k, v) {
@@ -94,12 +129,10 @@
     catch (e) { return null; }
   }
   const found = () => store('ny_endings') || [];
-  function hue(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 60; return 205 + h; }
+  function hash(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h; }
 
-  // Telegram Web App (если откроют там)
   try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) {}
 
-  // ---------- Полный экран ----------
   function fs() {
     const d = document, e = d.documentElement;
     try {
@@ -110,81 +143,100 @@
     } catch (err) {}
   }
 
-  // ---------- Звук ----------
+  // ---------- Голос ----------
   function stopVoice() {
-    if (audio) { audio.pause(); audio = null; }
+    token++;
+    if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null; }
     try { speechSynthesis.cancel(); } catch (e) {}
   }
-  function tts(text) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/\n+/g, ' '));
-    u.lang = 'ru-RU'; u.rate = .95;
-    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('ru'));
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
-  }
-  function speak(id, text) {
-    stopVoice();
-    if (!voiceOn) return;
-    const a = new Audio('audio/' + id + '.mp3');
-    let fell = false;
-    const fb = () => { if (fell) return; fell = true; if (audio === a) tts(text); };
-    a.addEventListener('error', fb);
+  // Играет mp3, а если файла нет, читает браузерным голосом. onEnd вызывается один раз.
+  function voice(file, text, onEnd) {
+    const my = ++token;
+    if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null; }
+    try { speechSynthesis.cancel(); } catch (e) {}
+    let done = false;
+    const end = () => { if (!done && my === token) { done = true; onEnd && onEnd(); } };
+    if (!voiceOn) { setTimeout(end, 1200); return; }
+    const viaTts = () => {
+      if (my !== token) return;
+      if (!('speechSynthesis' in window)) { setTimeout(end, Math.min(9000, 1500 + text.length * 45)); return; }
+      const u = new SpeechSynthesisUtterance(text.replace(/\n+/g, ' '));
+      u.lang = 'ru-RU'; u.rate = .95;
+      const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('ru'));
+      if (v) u.voice = v;
+      u.onend = u.onerror = end;
+      speechSynthesis.speak(u);
+    };
+    const a = new Audio('audio/' + file + '.mp3');
     audio = a;
+    let fell = false;
+    const fb = () => { if (fell) return; fell = true; if (audio === a) viaTts(); };
+    a.onerror = fb; a.onended = end;
     const p = a.play(); if (p && p.catch) p.catch(fb);
   }
   function startMusic() {
-    if (!music) { music = new Audio('audio/music.mp3'); music.loop = true; music.volume = .35; }
+    if (!music) { music = new Audio('audio/music.mp3'); music.loop = true; music.volume = .3; }
     const p = music.play(); if (p && p.catch) p.catch(() => {});
   }
 
-  // ---------- Картинки ----------
+  // ---------- Картинка ----------
   function setImage(id) {
-    const bg = $('bg'), img = $('pic');
-    bg.style.background = `linear-gradient(160deg,hsl(${hue(id)} 60% 14%),hsl(${hue(id) + 30} 55% 28%))`;
-    img.style.opacity = 0; img.classList.remove('kb');
+    const bg = $('bg'), img = $('pic'), h = hash(id);
+    const hue = 205 + h % 60;
+    bg.style.background = `linear-gradient(160deg,hsl(${hue} 60% 14%),hsl(${hue + 30} 55% 28%))`;
+    img.style.opacity = 0; img.className = '';
     let triedPng = false;
-    img.onload = () => { img.style.opacity = 1; void img.offsetWidth; img.classList.add('kb'); };
+    img.onload = () => { img.style.opacity = 1; void img.offsetWidth; img.className = 'm' + (h % 4); };
     img.onerror = () => { if (!triedPng) { triedPng = true; img.src = 'img/' + id + '.png'; } else img.style.opacity = 0; };
     img.src = 'img/' + id + '.jpg';
   }
 
-  // ---------- Текст ----------
-  function typeText(full, done) {
-    clearInterval(typing);
-    const el = $('text'); let i = 0;
-    const paint = n => {
-      const hidden = document.createElement('span');
-      hidden.style.opacity = 0; hidden.textContent = full.slice(n);
-      el.replaceChildren(document.createTextNode(full.slice(0, n)), hidden);
-    };
-    paint(0);
-    typing = setInterval(() => {
-      i += 2; paint(i);
-      if (i >= full.length) { clearInterval(typing); typing = null; skip = null; done(); }
-    }, 22);
-    skip = () => { if (typing) { clearInterval(typing); typing = null; skip = null; paint(full.length); done(); } };
+  // ---------- Реплика по нажатию ----------
+  function say(line, file) {
+    const b = $('bubble');
+    b.textContent = line; b.classList.add('on');
+    clearTimeout(bubbleT);
+    bubbleT = setTimeout(() => b.classList.remove('on'), 4200);
+    voice(file, line, () => {});
   }
+  function hideBubble() { clearTimeout(bubbleT); $('bubble').classList.remove('on'); }
+
+  $('stage').addEventListener('click', () => {
+    if (!cur) return;
+    const m = META[cur] || {};
+    const list = m.more || [];
+    if (!list.length) return;
+    $('hint').classList.remove('on');
+    const i = moreIdx % list.length; moreIdx++;
+    revealChoices();
+    say(list[i], cur + '_' + (i + 1));
+  });
 
   function hud() {
     $('clock').textContent = '🕚 ' + fmt(S.time);
     $('items').textContent = Object.keys(S.items).map(k => ITEMS[k]).join(' ');
   }
+  function revealChoices() { $('choices').classList.remove('hid'); }
 
-  // ---------- Показ сцены ----------
+  // ---------- Сцена ----------
   function show(id) {
     const n = STORY.scenes[id];
     if (n.route) return show(n.route(S));
-    stopVoice();
-    const panel = $('panel'); panel.classList.add('out');
+    stopVoice(); hideBubble();
+    cur = null; moreIdx = 0;
+    $('ui').style.opacity = 0; $('hint').classList.remove('on');
     setTimeout(() => {
+      cur = id;
+      const m = META[id] || {};
       setImage(id);
-      $('title').textContent = n.title || '';
-      const text = typeof n.text === 'function' ? n.text(S) : n.text;
+      fxMode = m.fx || '';
+      $('dark').classList.toggle('on', fxMode === 'dark');
+      curText = typeof n.text === 'function' ? n.text(S) : n.text;
+      $('storyText').textContent = curText;
+      $('cap').textContent = m.cap || n.title || '';
       hud();
-      const ch = $('choices'); ch.innerHTML = ''; ch.classList.add('hid');
 
+      const ch = $('choices'); ch.innerHTML = ''; ch.classList.add('hid');
       if (n.ending) {
         const list = found();
         if (!list.includes(n.ending)) { list.push(n.ending); store('ny_endings', list); }
@@ -202,32 +254,55 @@
           ch.appendChild(b);
         });
       }
-      panel.scrollTop = 0;
-      panel.classList.remove('out');
-      typeText(text, () => ch.classList.remove('hid'));
-      speak(id, text);
-    }, 350);
+      $('ui').style.opacity = 1;
+      voice(id, curText, () => { revealChoices(); if ((m.more || []).length) $('hint').classList.add('on'); });
+    }, 450);
   }
 
-  // ---------- Снег ----------
-  const cv = $('snow'), cx = cv.getContext('2d'); let W, H; const fl = [];
+  // ---------- Эффекты: снег + искры + салют ----------
+  const cv = $('fx'), cx = cv.getContext('2d'); let W, H;
+  const snow = [], sparks = [], rockets = [];
   function rs() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
   addEventListener('resize', rs); rs();
-  for (let i = 0; i < 110; i++) fl.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.6 + .6, v: Math.random() * .8 + .3, d: Math.random() * 6.28 });
-  (function loop() {
-    cx.clearRect(0, 0, W, H); cx.fillStyle = 'rgba(255,255,255,.85)';
-    for (const f of fl) {
+  for (let i = 0; i < 90; i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.4 + .6, v: Math.random() * .8 + .3, d: Math.random() * 6.28 });
+  let last = 0;
+  (function loop(t) {
+    cx.clearRect(0, 0, W, H);
+    cx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const f of snow) {
       f.y += f.v; f.d += .01; f.x += Math.sin(f.d) * .4;
       if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
       cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill();
     }
+    if (fxMode === 'sparks' && sparks.length < 45 && Math.random() < .4)
+      sparks.push({ x: Math.random() * W, y: H + 8, v: Math.random() * 1 + .4, r: Math.random() * 2 + 1, a: 0, life: 0 });
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.y -= s.v; s.x += Math.sin(s.life / 25) * .5; s.life++;
+      s.a = Math.min(1, s.life / 40) * Math.max(0, 1 - s.y / H * .3);
+      if (s.y < -10) { sparks.splice(i, 1); continue; }
+      cx.fillStyle = `rgba(255,210,122,${s.a * .9})`; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill();
+    }
+    if (fxMode === 'fireworks' && t - last > 650) {
+      last = t;
+      const x = Math.random() * W * .8 + W * .1, y = Math.random() * H * .35 + 40, hue = Math.random() * 360 | 0;
+      for (let i = 0; i < 40; i++) {
+        const a = i / 40 * 6.283, sp = Math.random() * 3 + 1.5;
+        rockets.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 60, hue });
+      }
+    }
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const p = rockets[i]; p.x += p.vx; p.y += p.vy; p.vy += .04; p.vx *= .985; p.life--;
+      if (p.life <= 0) { rockets.splice(i, 1); continue; }
+      cx.fillStyle = `hsla(${p.hue},100%,70%,${p.life / 60})`; cx.beginPath(); cx.arc(p.x, p.y, 2, 0, 7); cx.fill();
+    }
     requestAnimationFrame(loop);
-  })();
+  })(0);
 
   // ---------- Кнопки ----------
-  $('panel').addEventListener('click', () => skip && skip());
   $('bFs').onclick = fs;
-  $('bVoice').onclick = e => { voiceOn = !voiceOn; e.currentTarget.classList.toggle('off', !voiceOn); if (!voiceOn) stopVoice(); };
+  $('bTxt').onclick = () => $('story').classList.add('on');
+  $('bClose').onclick = () => $('story').classList.remove('on');
+  $('bVoice').onclick = e => { voiceOn = !voiceOn; e.currentTarget.classList.toggle('off', !voiceOn); if (!voiceOn) { stopVoice(); revealChoices(); } };
   $('bMusic').onclick = e => {
     musicOn = !musicOn; e.currentTarget.classList.toggle('off', !musicOn);
     if (musicOn) startMusic(); else if (music) music.pause();

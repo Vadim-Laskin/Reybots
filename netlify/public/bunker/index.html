@@ -70,6 +70,67 @@ button.gear{width:46px;height:46px;padding:0;border-radius:50%;font-size:22px;di
 #ced .mine{font-size:11px;color:var(--accent);flex:none}
 @keyframes slideIn{from{transform:translateX(100%)}}@keyframes slideUp{from{opacity:0;transform:translateY(28px)}}
 @media (prefers-reduced-motion:reduce){#set,#set .panel,#ced{animation:none}}
+/* ===== БЕТА: игра на настоящих картах в 3D (только для админа) ===== */
+body.beta{--bg1:#080b0d;--bg2:#141a1c;--o1:#b8862f;--o2:#2b6f66;--o3:#3a4a8a;--glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.11);--line:rgba(222,196,130,.24);--shine:rgba(255,236,190,.22);--text:#f3f1e8;--muted:rgba(243,241,232,.62);--accent:#e8b84a;--accent2:#c9822a;--on:#1c1300;--red:#ff7a6e;--green:#86e08a;--shadow:rgba(0,0,0,.5);color-scheme:dark;
+  background:radial-gradient(120% 60% at 50% -8%,rgba(232,184,74,.2),transparent 62%),radial-gradient(80% 50% at 100% 100%,rgba(43,111,102,.28),transparent 62%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(180deg,var(--bg2),var(--bg1));background-attachment:fixed}
+body.beta .card,body.beta .glass{border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03))}
+body.beta button{border-radius:12px}
+.beta-tag{align-self:flex-start;font:700 11px/1 ui-monospace,monospace;letter-spacing:.14em;color:var(--on);background:linear-gradient(135deg,var(--accent),var(--accent2));padding:5px 8px;border-radius:7px}
+.hud{display:flex;flex-wrap:wrap;gap:8px}
+.hud span{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;box-shadow:inset 0 1px 0 var(--shine)}
+.catp{position:relative;border:1px solid var(--line);border-radius:18px;padding:14px 16px;background:linear-gradient(160deg,rgba(232,184,74,.16),rgba(0,0,0,.25));box-shadow:0 14px 30px rgba(0,0,0,.4),inset 0 1px 0 var(--shine)}
+.catp .t{font:700 11px/1 ui-monospace,monospace;letter-spacing:.16em;color:var(--accent);margin-bottom:6px}
+.catp ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+.sect{font:700 11px/1 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:8px 4px -6px}
+/* карусель карт: карточки по бокам уходят в глубину */
+.bfl{position:relative;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px calc(50% - var(--w)/2) 26px;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;perspective:1000px;perspective-origin:50% 30%;overscroll-behavior-x:contain}
+.bfl::-webkit-scrollbar{display:none}
+.bfl>*{flex:none;width:var(--w);scroll-snap-align:center;transform-style:preserve-3d;will-change:transform,opacity;transition:filter .3s}
+.bfl.hand{--w:150px}.bfl.ppl{--w:min(310px,80vw)}
+.bfl>*:not(.focus){filter:brightness(.78)}
+/* карта */
+.bc{position:relative;width:100%;aspect-ratio:5/7;perspective:900px;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none;--hue:#c9822a}
+.bc-in{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.2,.8,.2,1)}
+.bc.down .bc-in{transform:rotateY(180deg)}
+.bc:active .bc-in{transform:scale(.97)}.bc.down:active .bc-in{transform:rotateY(180deg) scale(.97)}
+.bc:focus-visible .bc-in{filter:drop-shadow(0 0 8px var(--accent))}
+.bc-face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;display:flex;flex-direction:column}
+.bc-face.front{color:#2a2112;background:radial-gradient(120% 80% at 20% 0%,#fbf3da,transparent 60%),linear-gradient(155deg,#f0e3bd,#d7c086 55%,#b49a58);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 0 0 4px color-mix(in srgb,var(--hue) 55%,transparent),0 12px 24px rgba(0,0,0,.5)}
+.bc-face.front::after{content:"";position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.6) 50%,transparent 62%);transform:translateX(-130%);animation:sheen 7s ease-in-out infinite;animation-delay:calc(var(--i,0)*.6s);pointer-events:none;mix-blend-mode:soft-light}
+.bc-face.back{transform:rotateY(180deg);align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 42%,rgba(232,184,74,.22),transparent 55%),repeating-linear-gradient(45deg,#1b2326 0 9px,#232d31 9px 18px);box-shadow:inset 0 0 0 1.5px rgba(232,184,74,.55),inset 0 0 0 5px rgba(0,0,0,.4),0 12px 24px rgba(0,0,0,.55)}
+.bc .band{display:flex;align-items:center;gap:6px;padding:7px 9px;background:var(--hue);color:#fff;font:700 10px/1.1 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.bc .band .ic{font-size:15px;line-height:1}
+.bc .txt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 10px;font:700 15px/1.2 Georgia,"Times New Roman",serif;overflow-wrap:anywhere;hyphens:auto}
+.bc .rib{margin:0 8px 8px;padding:4px 6px;text-align:center;font:700 9.5px/1 ui-monospace,monospace;letter-spacing:.12em;border-radius:6px;background:rgba(0,0,0,.14);color:#4a3a18}
+.bc .rib.pub{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#1c1300;box-shadow:0 0 12px rgba(232,184,74,.55)}
+.bc .seal{width:44%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:26px;color:var(--accent);border:2px solid rgba(232,184,74,.7);box-shadow:0 0 18px rgba(232,184,74,.35),inset 0 0 12px rgba(232,184,74,.25);background:rgba(0,0,0,.35)}
+.bc .bl{font:700 9px/1 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(232,184,74,.85)}
+.bc.mini .band{padding:4px 5px;font-size:7.5px;gap:3px}.bc.mini .band .ic{font-size:10px}
+.bc.mini .txt{font-size:10.5px;padding:4px 5px}.bc.mini .bc-face{border-radius:9px}.bc.mini .bl{font-size:7px}.bc.mini .seal{font-size:16px}
+.bc.special .band{background:linear-gradient(135deg,#f3d27a,#b98a22);color:#2a1d00;text-shadow:none}
+.bc.special .bc-face.front{background:radial-gradient(120% 80% at 20% 0%,#fff7d6,transparent 60%),linear-gradient(155deg,#f6dc8a,#e0b447 55%,#a97d1f)}
+.bc.special .txt{font-size:13px}
+.bc.used{filter:grayscale(.85) brightness(.8)}
+.bc.big{width:min(74vw,300px)}.bc.big .txt{font-size:24px}.bc.big .band{font-size:12px;padding:10px 12px}.bc.big .band .ic{font-size:20px}.bc.big .rib{font-size:11px;padding:6px}
+/* досье игрока */
+.dos{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:22px;border:1px solid var(--line);background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(0,0,0,.28));box-shadow:0 18px 38px rgba(0,0,0,.55),inset 0 1px 0 var(--shine)}
+.dos .who{display:flex;align-items:center;gap:8px}.dos .who b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:17px}
+.dos .sub{font-size:12px;color:var(--muted);margin-top:-6px}
+.dos .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dos.out{filter:grayscale(.85);opacity:.7}
+.dos .acts{display:flex;gap:8px}.dos .acts button{flex:1}
+/* карта на весь экран */
+#zoom{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 20px) 20px calc(var(--tg-safe-area-inset-bottom,0px) + 20px);background:radial-gradient(circle at 50% 38%,rgba(232,184,74,.22),rgba(2,5,7,.9) 68%);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:fade .25s ease;overflow:auto}
+#zoom.leaving{animation:fade .2s ease reverse forwards}
+#zoom .stage{perspective:1100px}
+#zoom .stage .bc{animation:zoomIn .7s cubic-bezier(.2,.9,.25,1) both;filter:drop-shadow(0 30px 40px rgba(0,0,0,.6))}
+#zoom .acts{display:flex;flex-direction:column;gap:10px;width:min(80vw,320px)}
+#zoom .note{color:var(--muted);text-align:center;font-size:13px;max-width:300px}
+.deal .bc{animation:dealIn .75s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(var(--i,0)*70ms)}
+@keyframes sheen{0%,62%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+@keyframes zoomIn{from{opacity:0;transform:translateY(50px) rotateY(-80deg) scale(.7)}}
+@keyframes dealIn{from{opacity:0;transform:translateY(-140px) rotateX(55deg) rotateZ(-12deg) scale(.55)}}
+@media (prefers-reduced-motion:reduce){.bc-face.front::after{animation:none}.bc-in{transition-duration:.01s}.deal .bc,#zoom .stage .bc{animation:none}}
 #toast{z-index:100;position:fixed;left:16px;right:16px;bottom:22px;max-width:488px;margin:0 auto;background:rgba(255,90,76,.85);color:#fff;padding:13px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px var(--shadow)}
 #ask{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(var(--tg-safe-area-inset-bottom,0px) + 16px);background:rgba(4,10,8,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .18s ease}
 #ask .sheet{width:100%;max-width:420px;background:var(--glass2);border:1px solid var(--line);border-radius:28px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 24px 60px var(--shadow),inset 0 1px 0 var(--shine);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);animation:rise .22s cubic-bezier(.2,.9,.3,1.1)}
@@ -371,6 +432,7 @@ function home() {
     nickCard(),
     btn("Создать игру", () => enter({ action: "create" }), "main"),
     isAdmin && btn("👁 Наблюдение за играми", spyOpen),
+    betaSwitch(),
     btn("🃏 Коллекция карт", () => { libOpen = true; shown = ""; render(); loadLib(); }),
     h("div", { class: "card" }, h("div", { class: "muted" }, "Или войдите по коду"), h("div", { class: "row" }, input, btn("Войти", join, "small")))];
 }
@@ -517,7 +579,8 @@ function lobby() {
     isHost && h("p", { class: "muted" }, "Боты сами открывают карты и голосуют: так игру можно проверить в одиночку."),
     isHost ? btn(need > 0 ? `Ждём ещё ${need}` : "Начать игру", () => act("start"), "main", need > 0)
       : h("p", { class: "muted" }, "Ждём, пока ведущий начнёт игру."),
-    btn("Выйти из лобби", () => ask({ title: "Выйти из лобби?", text: isHost ? "Ведущим станет другой игрок. Если вы останетесь один, игра удалится." : "Вернуться можно по коду игры.", yes: "Выйти", icon: "👋", danger: true }, () => act("leave")), "danger")];
+    btn("Выйти из лобби", () => ask({ title: "Выйти из лобби?", text: isHost ? "Ведущим станет другой игрок. Если вы останетесь один, игра удалится." : "Вернуться можно по коду игры.", yes: "Выйти", icon: "👋", danger: true }, () => act("leave")), "danger"),
+    betaSwitch()];
 }
 
 let swapPick = { id: null, key: "baggage" };
@@ -811,7 +874,7 @@ function intro() {
       : h("p", { class: "muted" }, "Ждём, пока ведущий нажмёт «Продолжить».")];
 }
 
-function table() {
+function tableInfo() {
   const done = game.status === "finished", isHost = game.host === game.me, my = game.my;
   const left = game.players.filter((p) => !p.out);
   const count = game.schedule[game.round - 1];
@@ -819,6 +882,21 @@ function table() {
     ? (game.round === 1 ? "Откройте профессию и объясните, чем вы полезны." : "Каждый открывает одну карту и объясняет, чем полезен.") + (count ? ` В этом раунде выбывает: ${count}.` : " В этом раунде голосования нет.")
     : (game.revote ? "Ничья! Переголосуйте среди лидеров. " : "Обсудите и проголосуйте. ") + `Осталось изгнать: ${game.pending}.`;
   const nextText = game.phase === "vote" ? "Подсчитать голоса" : count ? "Начать голосование" : "Следующий раунд";
+  return { done, isHost, my, left, count, hint, nextText };
+}
+
+function hostNext(isHost, done, count, nextText) {
+  return isHost && !done && btn(nextText, () => {
+      if (game.phase === "vote") {
+        const voted = game.players.filter((p) => p.voted).length, total = game.players.filter((p) => !p.out).length;
+        ask({ title: "Подсчитать голоса?", text: voted < total ? `Проголосовали ${voted} из ${total}. Остальные не успеют.` : "Проголосовали все.", yes: "Подсчитать", icon: "🗳️" }, () => act("next"));
+      } else if (count) ask({ title: "Начать голосование?", text: "Карты больше открывать будет нельзя.", yes: "Начать", icon: "🗳️" }, () => act("next"));
+      else ask({ title: "Перейти к следующему раунду?", text: "В этом раунде голосования нет.", yes: "Дальше", icon: "➡️" }, () => act("next"));
+    }, "main");
+}
+
+function table() {
+  const { done, isHost, my, left, count, hint, nextText } = tableInfo();
   const order = [...game.players].sort((a, b) => (b.id === game.me) - (a.id === game.me) || a.out - b.out);
   return [h("h1", {}, done ? "Бункер закрыт" : `Раунд ${game.round} из ${game.rounds}`),
     h("div", { class: "card" }, h("div", {}, "☢️ " + game.catastrophe),
@@ -827,13 +905,7 @@ function table() {
     done ? h("div", { class: "card" }, h("b", { class: "ok" }, "Выжили: " + left.map((p) => p.nick).join(", "))) : h("p", {}, hint),
     game.lastVote && h("div", { class: "card" }, h("div", { class: "muted" }, `Последнее голосование (раунд ${game.lastVote.round})`),
       game.lastVote.rows.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, r.nick), h("b", {}, String(r.n))))),
-    isHost && !done && btn(nextText, () => {
-      if (game.phase === "vote") {
-        const voted = game.players.filter((p) => p.voted).length, total = game.players.filter((p) => !p.out).length;
-        ask({ title: "Подсчитать голоса?", text: voted < total ? `Проголосовали ${voted} из ${total}. Остальные не успеют.` : "Проголосовали все.", yes: "Подсчитать", icon: "🗳️" }, () => act("next"));
-      } else if (count) ask({ title: "Начать голосование?", text: "Карты больше открывать будет нельзя.", yes: "Начать", icon: "🗳️" }, () => act("next"));
-      else ask({ title: "Перейти к следующему раунду?", text: "В этом раунде голосования нет.", yes: "Дальше", icon: "➡️" }, () => act("next"));
-    }, "main"),
+    hostNext(isHost, done, count, nextText),
     !done && my?.canVote && game.phase === "vote" && btn("🗳 Открыть голосование", () => { voteDismissed = ""; syncVote(); }, "main"),
     !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы изгнаны и больше не голосуете, но можете открывать свои карты."),
     order.map(playerCard),
@@ -844,9 +916,141 @@ function table() {
     done && btn("Выйти", () => act("leave"), "danger")];
 }
 
+/* ---------- БЕТА: карты в 3D, пока только для админа ---------- */
+const CAT = { profession: ["🛠️", "#c9822a"], bio: ["🧬", "#3f8f7b"], health: ["🩺", "#c0504d"], phobia: ["😱", "#7d5ba6"], hobby: ["🎯", "#3f7fc0"], baggage: ["🎒", "#8a6d3b"], fact: ["💡", "#a8942c"], special: ["⭐", "#d4af37"] };
+let beta = false, dealtKey = "", seenFor = "", seenOpen = new Set(), pendingFlip = [];
+const scrollMem = {};
+function setBeta(on) {
+  beta = !!on && isAdmin;
+  try { localStorage.setItem("bunker-beta", beta ? "1" : ""); } catch {}
+  document.body.classList.toggle("beta", beta);
+  dealtKey = ""; shown = ""; render();
+}
+const betaSwitch = () => isAdmin && (beta
+  ? btn("↩ Обычная версия", () => setBeta(false), "small")
+  : btn("🧪 Перейти в бету", () => setBeta(true), "main"));
+
+// карта: down = рубашкой вверх. Текст нужен, только если карту можно перевернуть
+function bcard(o) {
+  const [ic] = CAT[o.k] || CAT.fact;
+  const el = h("div", { class: `bc ${o.cls || ""}${o.down ? " down" : ""}`, style: `--hue:${(CAT[o.k] || CAT.fact)[1]};--i:${o.i || 0}`, role: "button", tabindex: "0", "aria-label": o.down ? `${o.label}: закрыто` : `${o.label}: ${o.text}`,
+    onclick: o.onclick, onkeydown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), o.onclick?.()) },
+    h("div", { class: "bc-in" },
+      h("div", { class: "bc-face front" }, h("div", { class: "band" }, h("span", { class: "ic" }, ic), h("span", {}, o.label)),
+        h("div", { class: "txt" }, o.text || ""), o.rib && h("div", { class: "rib" + (o.pub ? " pub" : "") }, o.rib)),
+      h("div", { class: "bc-face back" }, h("div", { class: "seal" }, "☢"), h("div", { class: "bl" }, o.label))));
+  if (o.flip) pendingFlip.push(el);
+  return el;
+}
+
+function closeZoom(now) {
+  const el = document.getElementById("zoom");
+  if (!el) return;
+  if (now) return el.remove();
+  el.classList.add("leaving"); setTimeout(() => el.remove(), 210);
+}
+// карта крупно; свои карты и особая карта тут же и разыгрываются
+function zoomCard(o) {
+  closeZoom(true);
+  const close = () => { document.removeEventListener("keydown", onKey, true); closeZoom(); };
+  const onKey = (e) => e.key === "Escape" && !document.getElementById("ask") && (e.preventDefault(), close());
+  const box = h("div", { id: "zoom", "data-step": game?.step, "data-mine": o.mine ? "1" : "", role: "dialog", "aria-modal": "true", "aria-label": o.label, onclick: (e) => e.target === box && close() },
+    h("div", { class: "stage" }, bcard({ k: o.k, label: o.label, text: o.text, cls: "big" + (o.special ? " special" : ""), rib: o.rib, pub: o.pub, onclick: () => {} })),
+    o.note && h("div", { class: "note" }, o.note),
+    h("div", { class: "acts" }, o.actions, h("button", { type: "button", onclick: close }, "Закрыть")));
+  document.body.append(box);
+  document.addEventListener("keydown", onKey, true);
+  try { tg?.HapticFeedback?.impactOccurred?.("light"); } catch {}
+}
+
+function coverflow(el, key) {
+  const apply = () => {
+    const mid = el.scrollLeft + el.clientWidth / 2; let best = null, bd = 1e9;
+    for (const c of el.children) {
+      const d = (c.offsetLeft + c.offsetWidth / 2 - mid) / c.offsetWidth, a = Math.abs(d);
+      c.style.transform = `translateZ(${-Math.min(a, 2) * 80}px) rotateY(${Math.max(-1, Math.min(1, d)) * -34}deg) scale(${1 - Math.min(a, 1.5) * 0.08})`;
+      c.style.opacity = String(Math.max(0.5, 1 - a * 0.25));
+      if (a < bd) { bd = a; best = c; }
+    }
+    for (const c of el.children) c.classList.toggle("focus", c === best);
+  };
+  let t;
+  el.addEventListener("scroll", () => { scrollMem[key] = el.scrollLeft; cancelAnimationFrame(t); t = requestAnimationFrame(apply); }, { passive: true });
+  el.scrollLeft = scrollMem[key] || 0;
+  apply();
+}
+function afterBeta() {
+  const flips = pendingFlip; pendingFlip = [];
+  document.querySelectorAll(".bfl").forEach((el) => coverflow(el, el.dataset.k));
+  if (flips.length) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => flips.forEach((e) => e.classList.remove("down")), 350)));
+}
+
+function tableBeta() {
+  const { done, isHost, my, left, count, hint, nextText } = tableInfo();
+  const L = game.labels, keys = Object.keys(L), playing = game.status === "playing";
+  const me = game.players.find((x) => x.id === game.me);
+  if (seenFor !== game.code) { // при входе в партию уже открытые карты не переворачиваем заново
+    seenFor = game.code; seenOpen = new Set(game.players.flatMap((p) => (done ? keys : p.open || []).map((k) => `${p.id}:${k}`)));
+  }
+  const dk = `${game.code}:${game.round}:${game.status}`, deal = dk !== dealtKey; dealtKey = dk;
+  const isOpen = (p, k) => done || (p.open || []).includes(k);
+  const canOpen = (k) => me && playing && game.phase === "reveal" && !my.opened && !me.open.includes(k) && (game.round > 1 || k === "profession");
+
+  // моя рука
+  const hand = me ? keys.filter((k) => k in me.cards).map((k, i) => {
+    const pub = me.open.includes(k), can = canOpen(k), rib = playing ? (pub ? "ОТКРЫТО ВСЕМ" : "ВИДНО ТОЛЬКО ВАМ") : "";
+    return bcard({ k, label: L[k], text: me.cards[k], rib, pub, i,
+      onclick: () => zoomCard({ k, label: L[k], text: me.cards[k], mine: true, rib, pub,
+        note: pub ? "Эту карту уже видят все игроки." : can ? "Откройте карту, чтобы все увидели её и обсудили." : playing && game.phase === "reveal" && my.opened ? "В этом раунде вы уже открыли карту." : playing && game.round === 1 ? "В первом раунде открывается только профессия." : "",
+        actions: can && btn("Открыть всем", () => { closeZoom(true); ask({ title: `Открыть «${L[k]}»?`, text: `Все игроки увидят: ${me.cards[k]}. Закрыть карту обратно нельзя.${me.out ? " Это не вернёт вас в бункер, но игроки узнают о вас больше." : ""}`, yes: "Открыть", icon: "🃏" }, () => act("reveal", { key: k })); }, "main") }) });
+  }) : [];
+  if (me && playing && my?.special) {
+    const sp = my.special;
+    hand.push(bcard({ k: "special", label: "Особая", text: sp.title, cls: "special" + (sp.used ? " used" : ""), rib: sp.used ? "ИСПОЛЬЗОВАНА" : "ОДИН РАЗ", i: hand.length,
+      onclick: () => zoomCard({ k: "special", label: "Особая карта", text: sp.title, special: true, mine: true, rib: sp.used ? "ИСПОЛЬЗОВАНА" : "ОДИН РАЗ", note: sp.text,
+        actions: sp.used || me.out ? null : sp.id === "swap" ? swapPicker() : btn("Разыграть", () => { closeZoom(true); ask({ title: `Разыграть «${sp.title}»?`, text: sp.text + " Карту можно использовать один раз.", yes: "Разыграть", icon: "✨" }, () => act("special")); }, "main") }) }));
+  }
+
+  // игроки
+  const others = game.players.filter((p) => p.id !== game.me).sort((a, b) => a.out - b.out);
+  const target = (p) => playing && my?.canVote && my.targets.includes(p.id);
+  const dossier = (p) => h("div", { class: "dos" + (p.out ? " out" : "") },
+    h("div", { class: "who" }, h("b", {}, p.nick, p.immune && " 🛡"), p.voted && h("span", { class: "ok" }, "✓ проголосовал")),
+    h("div", { class: "sub" }, p.out ? "Изгнан" : `Открыто карт: ${p.open.length} из ${keys.length}`),
+    h("div", { class: "grid" }, keys.map((k, j) => {
+      const open = isOpen(p, k), id = `${p.id}:${k}`, fresh = open && !seenOpen.has(id);
+      if (open) seenOpen.add(id);
+      return bcard({ k, label: L[k], text: open ? p.cards[k] : "", cls: "mini", down: !open || fresh, flip: fresh, i: j,
+        onclick: () => open ? zoomCard({ k, label: L[k], text: p.cards[k], rib: p.nick.toUpperCase() }) : toast(`«${L[k]}» у ${p.nick} пока закрыта`) });
+    })),
+    (target(p) || (playing && isHost && !p.out)) && h("div", { class: "acts" },
+      target(p) && btn(my.vote === p.id ? "✓ Ваш голос" : "Изгнать", () => act("vote", { id: p.id }), my.vote === p.id ? "main" : ""),
+      playing && isHost && !p.out && btn("✕ Убрать", () => ask({ title: `Убрать ${p.nick} из партии?`, text: "Игрок выбывает из игры сразу, без голосования.", yes: "Убрать", icon: "🚪", danger: true }, () => act("kick", { id: p.id })), "danger")));
+
+  return [h("div", { class: "beta-tag" }, "БЕТА"),
+    h("h1", {}, done ? "Бункер закрыт" : `Раунд ${game.round} из ${game.rounds}`),
+    h("div", { class: "hud" }, !done && h("span", {}, game.phase === "vote" ? "🗳 Голосование" : "🃏 Открытие карт"), h("span", {}, `🛏 Мест: ${game.places}`), h("span", {}, `👥 В игре: ${left.length}`)),
+    h("div", { class: "catp" }, h("div", { class: "t" }, "☢️ КАТАСТРОФА"), h("div", {}, game.catastrophe),
+      game.features.length > 0 && h("ul", {}, game.features.map((f) => h("li", {}, f)))),
+    done ? h("div", { class: "card" }, h("b", { class: "ok" }, "Выжили: " + left.map((p) => p.nick).join(", "))) : h("p", {}, hint),
+    game.lastVote && h("div", { class: "card" }, h("div", { class: "muted" }, `Последнее голосование (раунд ${game.lastVote.round})`),
+      game.lastVote.rows.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, r.nick), h("b", {}, String(r.n))))),
+    hostNext(isHost, done, count, nextText),
+    !done && my?.canVote && game.phase === "vote" && btn("🗳 Открыть голосование", () => { voteDismissed = ""; syncVote(); }, "main"),
+    !done && my?.canVote === false && game.phase === "vote" && h("p", { class: "muted" }, "Вы изгнаны и больше не голосуете, но можете открывать свои карты."),
+    hand.length > 0 && [h("div", { class: "sect" }, "Моя рука · нажмите на карту"), h("div", { class: "bfl hand" + (deal ? " deal" : ""), "data-k": "hand" }, hand)],
+    others.length > 0 && [h("div", { class: "sect" }, "Игроки · листайте"), h("div", { class: "bfl ppl" + (deal ? " deal" : ""), "data-k": "ppl" }, others.map(dossier))],
+    game.status === "playing" ? null : nickCard(),
+    game.log.length && [h("div", { class: "sect" }, "Ход игры"), h("div", { class: "card muted" }, [...game.log].reverse().map((x) => h("div", {}, x)))],
+    done && btn("🏆 Показать финал", () => { finaleKey = ""; sawPlaying = game.code; syncFinale(true); }, "main"),
+    done && isHost && btn("Сыграть ещё раз", () => act("again"), "main"),
+    done && btn("Выйти", () => act("leave"), "danger"),
+    betaSwitch()];
+}
+
 function render() {
   // не перерисовываем, пока человек печатает, и когда ничего не изменилось
-  const state = JSON.stringify([game, nick, bot, busy, sound.state, lib, libOpen, checking, spyMode, spyList, spy, isAdmin]);
+  const state = JSON.stringify([game, nick, bot, busy, sound.state, lib, libOpen, checking, spyMode, spyList, spy, isAdmin, beta]);
   syncVote();
   syncFinale();
   try { if (fromGames) game ? tg.BackButton.hide() : tg.BackButton.show(); } catch {}
@@ -854,8 +1058,10 @@ function render() {
   if (state === shown || (typing && shown)) return;
   shown = state;
   if (game?.status !== "lobby" || game.host !== game.me) { closeOverlay("set", true); closeOverlay("ced", true); }
-  const parts = !game && spyMode ? (spyMode === "list" ? spyListScreen() : spyWatchScreen()) : !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : table();
+  const parts = !game && spyMode ? (spyMode === "list" ? spyListScreen() : spyWatchScreen()) : !game ? (libOpen ? libScreen() : home()) : game.status === "lobby" ? lobby() : game.status === "playing" && game.phase === "intro" ? intro() : beta ? tableBeta() : table();
   $app.replaceChildren(...parts.flat(Infinity).filter(Boolean));
+  if (beta) afterBeta();
+  const z = document.getElementById("zoom"); if (z?.dataset.mine && String(z.dataset.step) !== String(game?.step)) closeZoom(true);
 }
 
 (async () => {
@@ -863,6 +1069,8 @@ function render() {
   try {
     const j = await api({ action: "hello" });
     bot = j.bot; nick = j.nick; lib = j.library; isAdmin = !!j.admin;
+    try { beta = isAdmin && localStorage.getItem("bunker-beta") === "1"; } catch {}
+    document.body.classList.toggle("beta", beta);
     const want = invited || keep.get();
     if (invited) {
       try { take(await api({ action: "act", code: invited, do: { type: "join" } })); }

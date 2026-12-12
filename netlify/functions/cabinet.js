@@ -20,6 +20,7 @@ const { loadTest, saveTest, applyTestMode, realChat } = require("../../lib/testm
 const { sendDayTo } = require("../../lib/render");
 const HOLIDAYS = require("../../lib/holidays");
 const ai = require("../../lib/ai");
+const toyart = require("../../lib/toyart");
 const murMemory = require("../../lib/memory");
 const lehi = require("../../lib/lehi");
 const registry = require("../../lib/registry");
@@ -473,22 +474,59 @@ async function main(event) {
   const owner = adminList()[0] === String(user.id);
 
   /* ---------- ёлочные игрушки: у каждого участника одна, отдельным ключом, чтобы никто не перетёр чужую ---------- */
+  if (body.action === "toy_gen") {
+    const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 100);
+    if (wish.length < 2) return out(400, { error: "Напиши, какую игрушку нарисовать" });
+    const rk = "toy-rate-" + user.id; // не начинается с toy-<цифры>, в список игрушек не попадает
+    let hits = [];
+    try { hits = ((await st.get(rk, { type: "json" })) || []).filter((t) => Date.now() - t < 10 * 60 * 1000); } catch {}
+    if (hits.length >= 5) return out(429, { error: "Пять картинок за 10 минут — подожди немного" });
+    hits.push(Date.now());
+    try { await st.setJSON(rk, hits); } catch {}
+    try {
+      return out(200, { image: await toyart.draw(wish, String(body.style || "")) });
+    } catch (e) {
+      return out(e.status || 502, { error: e.message });
+    }
+  }
+
   if (body.action === "toys" || body.action === "toy_set" || body.action === "toy_del") {
+    const SLOTS = 75; // столько мест на ёлке, порядок задаёт toys.js
+    const load = async () => {
+      const { blobs } = await st.list({ prefix: "toy-" });
+      const all = await Promise.all(blobs.filter((b) => /^toy-\d+$/.test(b.key)).map(async (b) => {
+        const t = await st.get(b.key, { type: "json" }).catch(() => null);
+        return t && { ...t, uid: b.key.slice(4) };
+      }));
+      // игрушкам без места (повешенным раньше) раздаём свободные по очереди
+      const list = all.filter(Boolean).sort((a, b) => a.ts - b.ts);
+      const taken = new Set(list.map((t) => t.slot).filter(Number.isInteger));
+      let next = 0;
+      for (const t of list) {
+        if (Number.isInteger(t.slot)) continue;
+        while (taken.has(next)) next++;
+        t.slot = next;
+        taken.add(next);
+      }
+      return list;
+    };
     if (body.action === "toy_set") {
       const pick = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
+      const list = await load();
+      const prev = list.find((t) => t.uid === String(user.id));
+      const slot = pick(body.slot, SLOTS);
+      if (list.some((t) => t.slot === slot && t.uid !== String(user.id))) return out(409, { error: "Это место уже заняли, выбери другое" });
       const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 60);
-      await st.setJSON("toy-" + user.id, { shape: pick(body.shape, 7), color: pick(body.color, 8), deco: pick(body.deco, 5), wish, name: user.first_name || "?", ts: Date.now() });
+      // картинка нейросети приходит уже уменьшенной и без фона
+      const sent = String(body.img || "");
+      const img = sent.length < 90000 && /^data:image\/(webp|png);base64,[A-Za-z0-9+\/=]+$/.test(sent) ? sent : body.keep && prev ? prev.img : undefined;
+      await st.setJSON("toy-" + user.id, { slot, shape: pick(body.shape, 7), color: pick(body.color, 8), deco: pick(body.deco, 5), img, wish, name: user.first_name || "?", ts: prev ? prev.ts : Date.now() });
     }
-    // свою снимает каждый, чужую — только админ (на случай неподходящего пожелания)
+    // свою снимает каждый, чужую — только админ (на случай неподходящей игрушки)
     const gone = body.action === "toy_del" ? (admin && /^\d+$/.test(String(body.id || "")) ? String(body.id) : String(user.id)) : "";
     if (gone) await st.delete("toy-" + gone);
-    const { blobs } = await st.list({ prefix: "toy-" });
-    const all = await Promise.all(blobs.map(async (b) => {
-      const t = await st.get(b.key, { type: "json" }).catch(() => null);
-      const id = b.key.slice(4);
-      return t && { shape: t.shape, color: t.color, deco: t.deco, wish: t.wish, name: t.name, ts: t.ts, mine: id === String(user.id), id: admin ? id : undefined };
-    }));
-    return out(200, { toys: all.filter(Boolean).sort((a, b) => a.ts - b.ts), admin });
+    const toys = (await load()).map((t) => ({ slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine: t.uid === String(user.id), id: admin ? t.uid : undefined }));
+    return out(200, { toys, admin });
   }
 
   /* ---------- профиль и подгруппы ---------- */

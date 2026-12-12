@@ -125,7 +125,7 @@ const loadLehi = async (st) =>
   (await st.get("lehi-names", { type: "json" })) || LEHI_NAMES.map((x, i) => ({ id: "base" + i, ...x }));
 
 // плитки главной, которые каждый может скрыть у себя («Расписание» и «Админ-панель» скрыть нельзя)
-const HIDEABLE = ["news", "bells", "mine", "ideas", "hw", "mat", "bd", "games", "lehi"];
+const HIDEABLE = ["news", "bells", "mine", "ideas", "hw", "mat", "bd", "games", "lehi", "cat"];
 const cleanHidden = (list) => HIDEABLE.filter((k) => Array.isArray(list) && list.includes(k));
 
 // раздел «Информатика»: файлы по двум предметам, грузит только админ

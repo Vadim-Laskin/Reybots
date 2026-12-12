@@ -271,7 +271,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 
 /* ---------- ИИ-кот ---------- */
 #cat{position:fixed;right:14px;bottom:calc(16px + var(--bot));z-index:40;width:76px;height:76px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));animation:cat-bob 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
-#cat[hidden]{display:none}
+#cat[hidden],#cat.off{display:none}
 #cat:active{transform:scale(.92)}
 #cat img{position:absolute;inset:0;width:100%;height:100%}
 #cat .c-shut{opacity:0;animation:cat-blink 4.5s infinite}
@@ -4081,6 +4081,7 @@ let HIDDEN = (() => { try { const v = JSON.parse(localStorage.getItem(VIS_KEY));
 const tileKey = (b) => b.id.slice(3);
 function applyVis() {
   document.querySelectorAll("#home .menu .item").forEach((b) => b.classList.toggle("off", !VIS_FIXED.includes(tileKey(b)) && HIDDEN.includes(tileKey(b))));
+  $("#cat").classList.toggle("off", HIDDEN.includes("cat")); // Мурзик в углу — не плитка, но скрывается так же
   try { localStorage.setItem(VIS_KEY, JSON.stringify(HIDDEN)); } catch {}
   layoutMenu();
 }
@@ -4101,7 +4102,7 @@ function visSave() {
 function renderVis() {
   // плитки, которых у этого человека нет вовсе (админские), в список не попадают
   const tiles = [...document.querySelectorAll("#home .menu .item")].filter((b) => !b.hidden);
-  $("#vis-list").replaceChildren(...tiles.map((b, n) => {
+  const rows = tiles.map((b, n) => {
     const key = tileKey(b), fixed = VIS_FIXED.includes(key);
     const row = el("button", "vis-row");
     row.style.setProperty("--c", getComputedStyle(b).getPropertyValue("--c"));
@@ -4127,7 +4128,29 @@ function renderVis() {
       };
     }
     return row;
-  }));
+  });
+  if (INFO?.ai) rows.push(visCatRow(rows.length));
+  $("#vis-list").replaceChildren(...rows);
+}
+function visCatRow(n) {
+  const row = el("button", "vis-row");
+  row.style.setProperty("--c", "255,140,70");
+  row.style.setProperty("--n", n);
+  const ic = el("span", "vis-ic"), img = el("img");
+  img.src = "cat/calm.webp";
+  img.alt = "";
+  img.style.cssText = "width:30px;height:30px";
+  ic.append(img);
+  row.append(ic, el("b", null, INFO.aiName || "Мурзик"), el("span", "vis-sw"));
+  row.setAttribute("role", "switch");
+  row.setAttribute("aria-checked", String(!HIDDEN.includes("cat")));
+  row.onclick = () => {
+    HIDDEN = HIDDEN.includes("cat") ? HIDDEN.filter((k) => k !== "cat") : [...HIDDEN, "cat"];
+    row.setAttribute("aria-checked", String(!HIDDEN.includes("cat")));
+    applyVis();
+    visSave();
+  };
+  return row;
 }
 let visTimer = 0;
 function openVis() {

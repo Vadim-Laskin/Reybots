@@ -100,6 +100,12 @@
       // расписание: шапка закреплена, поэтому ветки — её фон
       : "header{top:-48px;padding-top:calc(" + safe + " + 60px)}" +
         "header::before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;background:" + img + "}";
+    // чат с Мурзиком: те же ветки в его шапке
+    if (cab) s.textContent +=
+      ".ai-head{position:relative;isolation:isolate;padding-top:26px}" +
+      ".ai-head::before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;background:url(/fir.webp) center top/auto 120px repeat-x}" +
+      ".ai-head b{text-shadow:0 0 4px var(--card),0 0 8px var(--card),0 0 14px var(--card)}" +
+      ".ai-head small{color:var(--text)}";
     // чтобы заголовки читались поверх хвои (особенно в светлой теме)
     s.textContent += "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}";
     document.head.appendChild(s);

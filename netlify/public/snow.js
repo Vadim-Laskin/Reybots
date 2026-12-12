@@ -8,7 +8,9 @@
   if (q === "off" || (q !== "newyear" && md < "12-01" && md > "01-10")) return;
   try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
 
-  var TARGETS = ".menu .item,.card,#gear,.now,.pair,.empty,.tab,#lk,#refresh";
+  var TARGETS = ".menu .item,.card,#gear,.now,.pair,.empty,.tab,#lk,#refresh,.ai-m,.ai-sug button,#ai-send,#ai-voice";
+  // в чате с Мурзиком сугроб лежит внутри самого блока: список сообщений трогать нельзя, по нему кабинет считает реплики
+  var SELF = ".ai-m,.ai-sug button,#ai-send,#ai-voice";
   var STEP = 3, MAX = 10; // шаг профиля сугроба и его наибольшая высота, px
   var cv, g, W, H, flakes = [], caps = new Map(), last = 0, scanned = 0, busy = 0;
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
@@ -45,20 +47,24 @@
   }
 
   function limit(c, x) {
-    return MAX * (.62 + .24 * Math.sin(x * .075 + c.s) + .14 * Math.sin(x * .21 + c.s * 3));
+    return c.max * (.62 + .24 * Math.sin(x * .075 + c.s) + .14 * Math.sin(x * .21 + c.s * 3));
   }
 
   function makeCap(el, width) {
-    var c = { s: rnd(0, 6.3), w: width, x: 0, y: 0, dirty: true, host: hostOf(el),
+    var self = el.matches(SELF);
+    if (self && getComputedStyle(el).position === "static") el.style.position = "relative";
+    // на сообщениях и мелких кнопках сугроб тоньше, чтобы не закрывать соседей
+    var c = { s: rnd(0, 6.3), w: width, x: 0, y: 0, k: 1, self: self, max: self ? 6 : MAX, dirty: true, host: self ? el : hostOf(el),
       h: new Float32Array(Math.floor(width / STEP) + 1),
       rad: Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, width / 2),
       cv: document.createElement("canvas") };
     // снег уже лежит, когда блок появляется; дальше только немного подрастает
     for (var i = 0; i < c.h.length; i++) c.h[i] = limit(c, i * STEP) * .85;
-    c.th = Math.ceil(MAX + c.rad * .4 + 10);
+    c.th = Math.ceil(c.max + c.rad * .4 + 10);
     c.cv.className = "snowcap";
     c.cv.setAttribute("aria-hidden", "true");
-    c.cv.style.cssText = "position:absolute;left:0;top:0;margin:0;padding:0;pointer-events:none;z-index:4;transform-origin:0 " + (MAX + 2) + "px;width:" + width + "px;height:" + c.th + "px";
+    c.cv.style.cssText = "position:absolute;left:0;top:0;margin:0;padding:0;pointer-events:none;z-index:4;transform-origin:0 " + (c.max + 2) + "px;width:" + width + "px;height:" + c.th + "px";
+    if (self) c.cv.style.top = -(c.max + 2) + "px";
     return c;
   }
 
@@ -74,18 +80,19 @@
         c = makeCap(el, width);
         caps.set(el, c);
       }
-      if (!c.cv.isConnected) { c.host.appendChild(c.cv); c.dirty = true; }
+      if (!c.cv.isConnected) { if (c.self) c.host.prepend(c.cv); else c.host.appendChild(c.cv); c.dirty = true; }
+      seen.add(el);
+      if (c.self) continue; // положение задано один раз: он движется вместе с блоком
       // нажатый блок сжимается — сугроб сжимается вместе с ним
       var k = Math.round(b.width / width * 1000) / 1000;
       if (c.k !== k) { c.k = k; c.cv.style.transform = k === 1 ? "" : "scale(" + k + ")"; }
       var now = c.cv.getBoundingClientRect();
-      var dx = b.left - now.left, dy = b.top - (MAX + 2) * k - now.top;
+      var dx = b.left - now.left, dy = b.top - (c.max + 2) * k - now.top;
       if (Math.abs(dx) > .5 || Math.abs(dy) > .5) {
         c.x += dx; c.y += dy;
         c.cv.style.left = c.x + "px";
         c.cv.style.top = c.y + "px";
       }
-      seen.add(el);
     }
     caps.forEach(function (c, el) {
       if (!seen.has(el)) { c.cv.remove(); caps.delete(el); }
@@ -103,7 +110,7 @@
   }
 
   function draw(c, light) {
-    var d = dpr(), w = c.w, h = c.h, n = h.length, rad = c.rad, top = MAX + 2, x;
+    var d = dpr(), w = c.w, h = c.h, n = h.length, rad = c.rad, top = c.max + 2, x;
     if (c.cv.width !== Math.round(w * d)) { c.cv.width = Math.round(w * d); c.cv.height = Math.round(c.th * d); }
     var q = c.cv.getContext("2d");
     q.setTransform(d, 0, 0, d, 0, 0);
@@ -141,10 +148,15 @@
     if (t < busy || t - scanned > 400) { scan(); scanned = t; }
     var light = document.documentElement.getAttribute("data-theme") === "light";
     var near = [];
+    // открыт чат с Мурзиком: снег идёт поверх него и ложится только на то, что в нём
+    var chat = document.getElementById("aichat");
+    if (chat && chat.hidden) chat = null;
+    var z = chat ? "56" : "40";
+    if (cv.style.zIndex !== z) cv.style.zIndex = z;
     caps.forEach(function (c, el) {
       var b = el.getBoundingClientRect();
       if (b.bottom < -20 || b.top > H + 20) b = null;
-      if (b) near.push({ c: c, b: b });
+      if (b && (!chat || chat.contains(el))) near.push({ c: c, b: b });
       if (Math.random() < .08) add(c, rnd(0, c.w), rnd(.2, .6));
       if (c.dirty || c.light !== light) draw(c, light);
     });

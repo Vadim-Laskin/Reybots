@@ -24,7 +24,7 @@
   var reduce = false;
   try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
 
-  var root = null, timers = [], current = "";
+  var root = null, timers = [], current = "", hasFir = false;
 
   function nskMd() {
     return new Date(Date.now() + 7 * 3600e3).toISOString().slice(5, 10);
@@ -82,6 +82,30 @@
   }
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
 
+  // еловые ветки с огоньками сверху страницы: под содержимым, уезжают вместе с прокруткой
+  var FIR = { from: "12-01", to: "01-10" };
+
+  function fir() {
+    var q = "";
+    try { q = new URLSearchParams(location.search).get("festive") || ""; } catch (e) {}
+    if (q === "off" || (q !== "newyear" && !inRange(nskMd(), FIR.from, FIR.to))) return false;
+    var cab = /\/cabinet\//.test(location.pathname);
+    var img = "url(/fir.webp) center top/auto 190px repeat-x";
+    var safe = "var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)";
+    var s = document.createElement("style");
+    s.textContent = cab
+      // кабинет: ветки лежат на фоне страницы, заголовок чуть опущен
+      ? "body{position:relative;isolation:isolate;padding-top:calc(" + safe + " + 72px)}" +
+        "body::before{content:'';position:absolute;left:0;right:0;top:0;height:190px;z-index:-1;pointer-events:none;background:" + img + "}" +
+        // чтобы заголовки читались поверх хвои (особенно в светлой теме)
+        "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}"
+      // расписание: шапка закреплена, поэтому ветки — её фон
+      : "header{top:-48px;padding-top:calc(" + safe + " + 60px)}" +
+        "header::before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;background:" + img + "}";
+    document.head.appendChild(s);
+    return true;
+  }
+
   function clear() {
     timers.forEach(clearInterval);
     timers = [];
@@ -112,7 +136,10 @@
     if (t.strip && (/\/cabinet\//.test(location.pathname) || /[?&]edge=1/.test(location.search))) root.className = "fs-edge";
 
     // полоска / гирлянда сверху
-    if (t.strip === "lights") {
+    // когда висят ветки со своими огоньками, гирлянда не нужна
+    if (t.strip === "lights" && hasFir) {
+      root.className = "";
+    } else if (t.strip === "lights") {
       var g = el("div", "fs-strip fs-lights");
       for (var i = 0; i < 18; i++) g.appendChild(el("i", "", "--c:" + COLORS[i % COLORS.length] + ";animation-delay:" + (i % 3) * 0.5 + "s" + (reduce ? ";animation:none" : "")));
       root.appendChild(g);
@@ -166,7 +193,7 @@
     current: function () { return current; },
   };
 
-  function init() { start(pick()); }
+  function init() { hasFir = fir(); start(pick()); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

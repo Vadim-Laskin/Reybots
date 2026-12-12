@@ -144,6 +144,8 @@
     requestAnimationFrame(tick);
     var dt = Math.min(.05, (t - last) / 1000 || 0);
     last = t;
+    // открыта общая ёлка: снег замирает и не отнимает у неё кадры
+    if (document.querySelector(".toy-modal")) { g.clearRect(0, 0, W, H); return; }
     // пока страница меняется (переход, появление блоков), следим каждый кадр
     if (t < busy || t - scanned > 400) { scan(); scanned = t; }
     var light = document.documentElement.getAttribute("data-theme") === "light";
@@ -190,6 +192,7 @@
   // страница изменилась не из-за самого снега — сразу переставить сугробы
   function watch() {
     new MutationObserver(function (list) {
+      if (document.querySelector(".toy-modal")) return;
       for (var i = 0; i < list.length; i++) {
         var m = list[i];
         if (ours(m.target)) continue;

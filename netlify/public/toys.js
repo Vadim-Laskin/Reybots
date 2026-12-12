@@ -103,13 +103,16 @@
   COUNTS.forEach(function (n, level) {
     for (var j = 0; j < n; j++) SLOTS.push({ level: level, a: (j + (level % 2) * 0.5) / n * 6.2832 });
   });
-  var TH = 480, TW = 360, rot = 0, needles = null, sprites = null, tree, canvas, nodes = [], sel = -1;
+  // ёлка крупнее экрана: влево-вправо она крутится, вверх-вниз сдвигается
+  var ZOOM = 1.65, TH = 480, VW = 360, VH = 480, DPR = 1, camY = 0, rot = 0, frame = 0;
+  var needles = null, twigs = null, glow = null, tree, canvas, nodes = [], sel = -1;
   var half = function (y) { return 14 + (y - 40) / 390 * 156; }; // радиус ёлки на высоте y
+  var ANGLES = 13, SWING = 1.05; // веточки заранее нарисованы под разными углами — так кадр рисуется быстро
 
   function makeSprites() {
     var seed = 5, rnd = function (a, z) { seed = (seed * 16807) % 2147483647; return a + seed / 2147483647 * (z - a); };
-    var twigs = [11, 16, 22].map(function (tone) {
-      return [0, 1, 2].map(function () {
+    var flat = [11, 16, 22].map(function (tone) {
+      return [0, 1].map(function () {
         var c = document.createElement("canvas"); c.width = 128; c.height = 80;
         var g = c.getContext("2d"); g.lineCap = "round";
         g.strokeStyle = "#1d2b18"; g.lineWidth = 4; g.beginPath(); g.moveTo(6, 40); g.lineTo(108, 40); g.stroke();
@@ -121,78 +124,128 @@
         return c;
       });
     });
-    var glow = document.createElement("canvas"); glow.width = glow.height = 32;
+    twigs = flat.map(function (list) {
+      return list.map(function (src) {
+        var out = [];
+        for (var n = 0; n < ANGLES; n++) {
+          var t = Math.PI / 2 - SWING + n / (ANGLES - 1) * SWING * 2, cos = Math.cos(t), sin = Math.sin(t);
+          var x0 = -86 * .62, x1 = x0 + 86, y0 = -86 * .31, y1 = y0 + 86 * .625;
+          var xs = [x0 * cos - y0 * sin, x1 * cos - y0 * sin, x0 * cos - y1 * sin, x1 * cos - y1 * sin];
+          var ys = [x0 * sin + y0 * cos, x1 * sin + y0 * cos, x0 * sin + y1 * cos, x1 * sin + y1 * cos];
+          var left = Math.floor(Math.min.apply(null, xs)), top = Math.floor(Math.min.apply(null, ys));
+          var c = document.createElement("canvas");
+          c.width = Math.ceil(Math.max.apply(null, xs)) - left;
+          c.height = Math.ceil(Math.max.apply(null, ys)) - top;
+          var g = c.getContext("2d");
+          g.translate(-left, -top);
+          g.rotate(t);
+          g.drawImage(src, x0, y0, 86, 86 * .625);
+          out.push({ img: c, x: left, y: top });
+        }
+        return out;
+      });
+    });
+    glow = document.createElement("canvas"); glow.width = glow.height = 32;
     var q = glow.getContext("2d"), gr = q.createRadialGradient(16, 16, 0, 16, 16, 16);
     gr.addColorStop(0, "rgba(255,246,190,1)"); gr.addColorStop(.3, "rgba(255,205,80,.85)"); gr.addColorStop(1, "rgba(255,180,40,0)");
     q.fillStyle = gr; q.fillRect(0, 0, 32, 32);
     needles = [];
-    for (var y = 44; y <= 430; y += 11) {
-      var R = half(y) * (.82 + .18 * ((y - 40) / 78 % 1)), n = Math.round(5 + R / 4.5);
-      for (var j = 0; j < n; j++) needles.push({ y: y + rnd(-5, 5), a: j / n * 6.2832 + rnd(-.25, .25) + y, r: R * rnd(.55, 1), k: Math.floor(rnd(0, 3)), len: rnd(30, 46) * (.6 + .4 * (y - 40) / 390) });
+    for (var y = 44; y <= 430; y += 12) {
+      var R = half(y) * (.82 + .18 * ((y - 40) / 78 % 1)), n = Math.round(5 + R / 5);
+      for (var j = 0; j < n; j++) needles.push({ y: y + rnd(-5, 5), a: j / n * 6.2832 + rnd(-.25, .25) + y, r: R * rnd(.55, 1), k: Math.floor(rnd(0, 2)), len: rnd(32, 48) * (.6 + .4 * (y - 40) / 390) });
     }
     for (var i = 0; i < 80; i++) {
       var ly = 70 + 355 * Math.sqrt(rnd(0, 1));
       needles.push({ y: ly, a: rnd(0, 6.3), r: half(ly) * rnd(.85, 1), light: rnd(9, 17) });
     }
-    sprites = { twigs: twigs, glow: glow };
   }
 
   function paint() {
     if (!canvas) return;
-    var d = Math.min(window.devicePixelRatio || 1, 2), g = canvas.getContext("2d"), cx = TW / 2;
-    g.setTransform(d, 0, 0, d, 0, 0);
-    g.clearRect(0, 0, TW, TH);
-    g.fillStyle = "#6b4226"; g.fillRect(cx - 17, 405, 34, 62);
-    g.fillStyle = "#0e3022"; g.beginPath(); g.moveTo(cx, 46); g.lineTo(cx + 132, 424); g.lineTo(cx - 132, 424); g.fill();
-    needles.forEach(function (p) { p.z = Math.cos(p.a + rot); });
-    needles.slice().sort(function (a, b) { return a.z * a.r - b.z * b.r; }).forEach(function (p) {
-      var s = Math.sin(p.a + rot), x = cx + p.r * s, y = p.y + p.r * p.z * .07;
-      if (p.light) {
-        if (p.z < -.1) return;
-        g.drawImage(sprites.glow, x - p.light / 2, y - p.light / 2, p.light, p.light);
-        return;
-      }
-      var ang = Math.PI / 2 - s * 1.05, img = sprites.twigs[p.z < -.25 ? 0 : p.z < .55 ? 1 : 2][p.k];
-      g.save();
-      g.translate(x, y);
-      g.rotate(ang);
-      g.drawImage(img, -p.len * .62, -p.len * .31, p.len, p.len * .625);
-      g.restore();
-    });
+    var g = canvas.getContext("2d"), cx = VW / 2, Z = ZOOM;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.clearRect(0, 0, VW, VH);
+    g.fillStyle = "#6b4226"; g.fillRect(cx - 17 * Z, 405 * Z - camY, 34 * Z, 62 * Z);
+    g.fillStyle = "#0e3022"; g.beginPath(); g.moveTo(cx, 46 * Z - camY); g.lineTo(cx + 132 * Z, 424 * Z - camY); g.lineTo(cx - 132 * Z, 424 * Z - camY); g.fill();
+    // только то, что попадает в окно
+    var seen = [];
+    for (var i = 0; i < needles.length; i++) {
+      var p = needles[i];
+      p.z = Math.cos(p.a + rot);
+      var y = (p.y + p.r * p.z * .07) * Z - camY;
+      if (y < -60 || y > VH + 60 || (p.light && p.z < -.1) || p.z < -.45) continue; // дальнюю сторону всё равно закрывает основа
+      p.sy = y;
+      p.depth = p.z * p.r;
+      seen.push(p);
+    }
+    seen.sort(function (a, b) { return a.depth - b.depth; });
+    for (i = 0; i < seen.length; i++) {
+      p = seen[i];
+      var s = Math.sin(p.a + rot), x = cx + p.r * s * Z;
+      var size = (p.light ? p.light : p.len) * Z;
+      if (x < -size || x > VW + size) continue;
+      if (p.light) { g.drawImage(glow, x - size / 2, p.sy - size / 2, size, size); continue; }
+      var tw = twigs[p.z < -.25 ? 0 : p.z < .55 ? 1 : 2][p.k][Math.round((1 - s) / 2 * (ANGLES - 1))], q = size / 86;
+      g.drawImage(tw.img, x + tw.x * q, p.sy + tw.y * q, tw.img.width * q, tw.img.height * q);
+    }
+    g.fillStyle = "#ffd34d";
+    g.font = 34 * Z * .8 + "px system-ui";
+    g.textAlign = "center";
+    g.fillText("★", cx, 52 * Z - camY);
   }
 
   function place() {
     nodes.forEach(function (n) {
       var s = SLOTS[n.slot], y = 72 + s.level * 43, z = Math.cos(s.a + rot), R = half(y) * .96;
-      var k = .72 + .32 * Math.max(0, z), shown = z > -.12;
-      n.b.style.transform = "translate(" + (TW / 2 + R * Math.sin(s.a + rot) - 22) + "px," + (y + R * z * .07 - 22) + "px) scale(" + k.toFixed(3) + ")";
+      var x = VW / 2 + R * Math.sin(s.a + rot) * ZOOM, top = (y + R * z * .07) * ZOOM - camY;
+      var shown = z > -.12 && x > -30 && x < VW + 30 && top > -30 && top < VH + 30;
+      if (!shown) {
+        if (n.shown !== false) { n.b.style.visibility = "hidden"; n.shown = false; }
+        return;
+      }
+      if (!n.shown) { n.b.style.visibility = "visible"; n.shown = true; }
+      var k = .78 + .34 * Math.max(0, z);
+      n.b.style.transform = "translate3d(" + (x - 30).toFixed(1) + "px," + (top - 30).toFixed(1) + "px,0) scale(" + k.toFixed(2) + ")";
       n.b.style.zIndex = 10 + Math.round(z * 9);
-      n.b.style.opacity = shown ? Math.min(1, .45 + z).toFixed(2) : 0;
-      n.b.style.visibility = shown ? "visible" : "hidden";
+      n.b.style.opacity = z > .55 ? 1 : (.45 + z).toFixed(2);
     });
   }
 
-  function spin() { paint(); place(); }
+  // сколько бы раз ни сдвинули палец, рисуем не чаще одного раза за кадр
+  function spin() {
+    if (frame) return;
+    frame = requestAnimationFrame(function () { frame = 0; paint(); place(); });
+  }
 
-  // крутим пальцем или мышью в обе стороны, с разгоном
-  function drag(box) {
-    var x0 = 0, last = 0, v = 0, moved = false, down = false, raf = 0;
-    box.addEventListener("pointerdown", function (e) { down = true; moved = false; x0 = last = e.clientX; v = 0; cancelAnimationFrame(raf); });
+  function pan(dy) {
+    var max = Math.max(0, TH * ZOOM - VH), want = camY - dy;
+    camY = Math.max(0, Math.min(max, want));
+    return camY - want; // остаток, когда дальше ёлку двигать некуда
+  }
+
+  // пальцем или мышью: вбок крутим, вверх-вниз сдвигаем, с разгоном
+  function drag(box, sheet) {
+    var x0 = 0, y0 = 0, lx = 0, ly = 0, vx = 0, vy = 0, moved = false, down = false, raf = 0;
+    box.addEventListener("pointerdown", function (e) { down = true; moved = false; x0 = lx = e.clientX; y0 = ly = e.clientY; vx = vy = 0; cancelAnimationFrame(raf); });
     box.addEventListener("pointermove", function (e) {
       if (!down) return;
-      if (!moved && Math.abs(e.clientX - x0) < 7) return;
+      if (!moved && Math.abs(e.clientX - x0) < 7 && Math.abs(e.clientY - y0) < 7) return;
       if (!moved) { moved = true; try { box.setPointerCapture(e.pointerId); } catch (x) {} }
-      v = (e.clientX - last) / 120;
-      last = e.clientX;
-      rot += v;
+      vx = (e.clientX - lx) / (110 * ZOOM);
+      vy = e.clientY - ly;
+      lx = e.clientX;
+      ly = e.clientY;
+      rot += vx;
+      var rest = pan(vy);
+      if (rest) sheet.scrollTop += rest; // ёлка кончилась — листается само окно
       spin();
     });
     function up() {
       if (!down) return;
       down = false;
       (function glide() {
-        if (Math.abs(v) < .003 || !modal) return;
-        v *= .93; rot += v; spin();
+        if ((Math.abs(vx) < .003 && Math.abs(vy) < .6) || !modal) return;
+        vx *= .92; vy *= .92; rot += vx; pan(vy); spin();
         raf = requestAnimationFrame(glide);
       })();
     }
@@ -200,6 +253,7 @@
     box.addEventListener("pointercancel", up);
     // после прокрутки пальцем нажатие на игрушку не засчитываем
     box.addEventListener("click", function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    box.addEventListener("wheel", function (e) { e.preventDefault(); rot -= e.deltaX / 300; pan(-e.deltaY); spin(); }, { passive: false });
   }
 
   function renderSlots() {
@@ -213,7 +267,7 @@
       b.type = "button";
       if (t) {
         b.setAttribute("aria-label", "Игрушка: " + t.name);
-        b.append(pic(t, 44));
+        b.append(pic(t, 56));
         b.onclick = function () { about(t); };
       } else {
         b.setAttribute("aria-label", "Свободное место");
@@ -324,7 +378,7 @@
   }
 
   function hintText() {
-    return mine() ? "Крути ёлку. Нажми на «+», чтобы перевесить или сделать новую." : "Крути ёлку и нажми на «+», где повесить игрушку.";
+    return mine() ? "Крути вбок, тяни вверх и вниз. «+» — перевесить или сделать новую." : "Крути вбок, тяни вверх и вниз. Нажми «+», где повесить.";
   }
 
   function choose(i) {
@@ -400,12 +454,19 @@
     sync();
   }
 
-  function close() { if (modal) { modal.remove(); modal = null; canvas = null; nodes = []; } }
+  var swipes = false;
+  function close() {
+    if (!modal) return;
+    modal.remove(); modal = null; canvas = null; nodes = [];
+    if (swipes) try { Telegram.WebApp.enableVerticalSwipes(); } catch (e) {}
+  }
 
   function open() {
     close();
     sel = -1;
     draft = null;
+    // иначе Telegram сворачивает приложение, когда тянешь ёлку вниз
+    try { swipes = Telegram.WebApp.isVerticalSwipesEnabled; Telegram.WebApp.disableVerticalSwipes(); } catch (e) {}
     modal = el("div", "toy-modal");
     modal.onclick = function (e) { if (e.target === modal) close(); };
     var box = el("div", "toy-box");
@@ -418,7 +479,7 @@
     hint = el("p", "toy-hint", hintText());
     tree = el("div", "toy-tree");
     canvas = el("canvas");
-    tree.append(canvas, el("div", "toy-top", "★"));
+    tree.append(canvas);
     info = el("p", "toy-info");
     editor = el("div");
     editor.hidden = true;
@@ -429,15 +490,21 @@
     box.append(head, hint, tree, info, editor, delBtn);
     modal.append(box);
     document.body.append(modal);
-    TW = Math.min(tree.clientWidth, 360);
-    tree.style.width = TW + "px";
-    var d = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = TW * d;
-    canvas.height = TH * d;
+    VW = Math.min(tree.clientWidth, 480);
+    VH = Math.max(340, Math.min(560, Math.round(innerHeight * .62)));
+    tree.style.width = VW + "px";
+    tree.style.height = VH + "px";
+    DPR = Math.min(window.devicePixelRatio || 1, 1.25);
+    canvas.width = VW * DPR;
+    canvas.height = VH * DPR;
     if (!needles) makeSprites();
     var my = mine();
-    if (my) rot = -SLOTS[my.slot].a; // своя игрушка сразу спереди
-    drag(tree);
+    camY = 0;
+    if (my) { // своя игрушка сразу перед глазами
+      rot = -SLOTS[my.slot].a;
+      pan(VH / 2 - (72 + SLOTS[my.slot].level * 43) * ZOOM);
+    }
+    drag(tree, box);
     renderSlots();
     paint();
     // пока окно было закрыто, могли повесить новые игрушки
@@ -455,14 +522,13 @@
     ".toy-box{width:100%;max-width:520px;max-height:90%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--bg);color:var(--text)}" +
     ".toy-head{display:flex;align-items:center;justify-content:space-between;font-size:19px;margin-bottom:8px}" +
     ".toy-x{width:36px;height:36px;border:0;border-radius:12px;background:var(--card);color:var(--text);font-size:15px}" +
-    ".toy-tree{position:relative;height:480px;margin:6px auto 0;width:100%;border-radius:20px;overflow:hidden;background:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 82% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 40%,#cfe0ff,transparent),radial-gradient(1px 1px at 8% 52%,#fff,transparent),radial-gradient(1px 1px at 68% 26%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 8%,#cfe0ff,transparent),linear-gradient(#0a1240,#141c52 60%,#1d2a5e);touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}" +
+    ".toy-tree{position:relative;margin:6px auto 0;width:100%;border-radius:20px;overflow:hidden;background:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 82% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 40%,#cfe0ff,transparent),radial-gradient(1px 1px at 8% 52%,#fff,transparent),radial-gradient(1px 1px at 68% 26%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 8%,#cfe0ff,transparent),linear-gradient(#0a1240,#141c52 60%,#1d2a5e);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}" +
     ".toy-tree canvas{position:absolute;left:0;top:0;width:100%;height:100%}" +
-    ".toy-top{position:absolute;left:0;right:0;top:22px;text-align:center;font-size:34px;line-height:1;color:#ffd34d;text-shadow:0 0 14px #ffb300;z-index:20;pointer-events:none}" +
-    ".toy-on{position:absolute;left:0;top:0;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer}" +
-    ".toy-on svg,.toy-on img{display:block;pointer-events:none;filter:drop-shadow(0 4px 5px rgba(0,0,0,.45))}" +
-    ".toy-on.my svg,.toy-on.my img{filter:drop-shadow(0 0 7px #ffd34d) drop-shadow(0 0 3px #fff)}" +
-    ".toy-on.free{width:34px;height:34px;margin:5px;border-radius:50%;background:rgba(60,150,255,.55);box-shadow:inset 0 0 8px #bfe0ff,0 0 8px rgba(80,170,255,.6);color:#fff;font:300 22px/34px system-ui}" +
-    ".toy-on.free.sel{background:#ffb300;box-shadow:0 0 0 3px #fff,0 0 16px #ffd34d}" +
+    ".toy-on{position:absolute;left:0;top:0;width:60px;height:60px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center}" +
+    ".toy-on svg,.toy-on img{display:block;pointer-events:none}" +
+    ".toy-on.my{border-radius:50%;background:radial-gradient(closest-side,rgba(255,240,170,.95),rgba(255,210,70,.5) 60%,transparent)}" +
+    ".toy-on.free{width:46px;height:46px;margin:7px;border-radius:50%;background:radial-gradient(circle,rgba(90,175,255,.65) 55%,rgba(190,225,255,.9) 68%,rgba(80,170,255,0) 72%);color:#fff;font:300 28px/1 system-ui}" +
+    ".toy-on.free.sel{background:radial-gradient(circle,#ffb300 55%,#fff 66%,rgba(255,211,77,0) 72%)}" +
     ".toy-hint{margin:0;text-align:center;font-size:13px;color:var(--muted)}" +
     ".toy-tabs{display:flex;gap:8px;margin:8px 0}.toy-tab{flex:1;padding:10px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:14px}.toy-tab.on{border-color:var(--accent)}" +
     ".toy-empty{display:flex;align-items:center;height:120px;color:var(--muted);font-size:13px}" +

@@ -106,6 +106,13 @@
       ".ai-head::before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;background:url(/fir.webp) center top/auto 120px repeat-x}" +
       ".ai-head b{text-shadow:0 0 4px var(--card),0 0 8px var(--card),0 0 14px var(--card)}" +
       ".ai-head small{color:var(--text)}";
+    // кот в правом нижнем углу надевает колпак (чуть крупнее, чтобы сам кот не мельчал)
+    var cat = cab && document.querySelectorAll("#cat img");
+    if (cat && cat.length) {
+      cat[0].src = "cat/calm-xmas.webp";
+      if (cat[1]) cat[1].src = "cat/blink-xmas.webp";
+      s.textContent += "#cat{width:86px;height:86px}";
+    }
     // чтобы заголовки читались поверх хвои (особенно в светлой теме)
     s.textContent += "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}";
     document.head.appendChild(s);

@@ -7,7 +7,7 @@
 
   // from / to — «ММ-ДД», включительно. Если from > to, период переходит через Новый год.
   var THEMES = {
-    newyear:  { from: "12-15", to: "01-10", chip: "🎄 С Новым годом!",        strip: "lights",   fall: ["❄", "❅", "❆"], burstDays: ["12-31", "01-01"] },
+    newyear:  { from: "12-15", to: "01-10", chip: "🎄 С Новым годом!",        strip: "lights",   burstDays: ["12-31", "01-01"] },
     tatyana:  { from: "01-23", to: "01-25", chip: "🎓 С Татьяниным днём!",    strip: "pink",     confetti: true, fall: ["🎓"] },
     feb23:    { from: "02-20", to: "02-23", chip: "🛡 С 23 Февраля!",         strip: "army",     fall: ["⭐", "✨"] },
     mar8:     { from: "03-05", to: "03-08", chip: "💐 С 8 Марта!",            strip: "pink",     fall: ["🌸", "🌷", "🌼"] },
@@ -96,12 +96,12 @@
     s.textContent = cab
       // кабинет: ветки лежат на фоне страницы, заголовок чуть опущен
       ? "body{position:relative;isolation:isolate;padding-top:calc(" + safe + " + 72px)}" +
-        "body::before{content:'';position:absolute;left:0;right:0;top:0;height:190px;z-index:-1;pointer-events:none;background:" + img + "}" +
-        // чтобы заголовки читались поверх хвои (особенно в светлой теме)
-        "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}"
+        "body::before{content:'';position:absolute;left:0;right:0;top:0;height:190px;z-index:-1;pointer-events:none;background:" + img + "}"
       // расписание: шапка закреплена, поэтому ветки — её фон
       : "header{top:-48px;padding-top:calc(" + safe + " + 60px)}" +
         "header::before{content:'';position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;background:" + img + "}";
+    // чтобы заголовки читались поверх хвои (особенно в светлой теме)
+    s.textContent += "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}";
     document.head.appendChild(s);
     return true;
   }

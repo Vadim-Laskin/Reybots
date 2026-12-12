@@ -7,8 +7,24 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/app-offline.js"></script>
 <script src="/festive.js" defer></script>
+<script src="/snow.js" defer></script>
+<script>
+// тема берётся из Telegram (светлая или тёмная), вне Telegram — из настроек системы
+function applyTheme() {
+  var w = window.Telegram && Telegram.WebApp;
+  var t = (w && w.initData && w.colorScheme) || (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  document.documentElement.setAttribute("data-theme", t);
+  var c = t === "light" ? "#f2f3f7" : "#0e1014";
+  try { if (w) { w.setHeaderColor && w.setHeaderColor(c); w.setBackgroundColor && w.setBackgroundColor(c); } } catch (e) {}
+}
+applyTheme();
+try { Telegram.WebApp.onEvent("themeChanged", applyTheme); } catch (e) {}
+try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyTheme); } catch (e) {}
+</script>
 <style>
 :root{--bg:#0e1014;--card:#1a1d26;--redbg:#2a1a20;--accent:#8b7bff;--red:#ff5d6c;--green:#4ade80;--text:#eceef5;--muted:#8b90a0;--line:#2a2e3a}
+:root{color-scheme:dark}
+:root[data-theme=light]{--bg:#f2f3f7;--card:#ffffff;--redbg:#fde8ea;--accent:#6c5ce7;--red:#d92d40;--green:#15803d;--text:#14161c;--muted:#6b7080;--line:#e4e6ee;--amber:#a16207;color-scheme:light}
 *{box-sizing:border-box;margin:0}
 *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 input,textarea,[contenteditable],.ai-msgs,.ai-msgs *,.sel,.sel *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
@@ -128,8 +144,6 @@ const APP_SESSION = () => { try { return window.ReyApp?.session?.() || ""; } cat
 if (tg) {
   tg.ready();
   tg.expand();
-  tg.setHeaderColor?.("#0e1014");
-  tg.setBackgroundColor?.("#0e1014");
   tg.disableVerticalSwipes?.();
   try { if (tg.isVersionAtLeast?.("8.0")) tg.requestFullscreen?.(); } catch {}
 }

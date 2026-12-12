@@ -24,8 +24,8 @@ const murMemory = require("../../lib/memory");
 const lehi = require("../../lib/lehi");
 const registry = require("../../lib/registry");
 const journal = require("../../lib/journal");
-// пока ИИ только для админа; чтобы открыть всем участникам — переменная окружения AI_FOR_ALL=1
-const AI_FOR_ALL = process.env.AI_FOR_ALL === "1";
+// ИИ открыт всем участникам группы; оставить только админу — переменная окружения AI_FOR_ALL=0
+const AI_FOR_ALL = process.env.AI_FOR_ALL !== "0";
 const VOICE_NOTE = "\n\nРЕЖИМ ГОЛОСА: тебя озвучивают вслух. Отвечай по-русски, живо, 1–3 короткими предложениями. Без markdown, списков, эмодзи, ссылок и кода. Числа и время пиши словами так, как их говорят. Самым первым в ответе поставь ровно один тег эмоции в квадратных скобках: [радость], [грусть], [удивление], [злость], [мысль], [любовь], [сон] или [спокойно]. Пример: [радость] Привет! Рад тебя слышать.\n\nУПРАВЛЕНИЕ МОРДОЙ: ты кот, у тебя есть морда, и пользователь может просить мимику. Если он просит что-то сделать с мордой, поставь после тега эмоции тег действия из списка: [закрыть глаза], [открыть глаза], [подмигнуть], [высунуть язык], [убрать язык], [открыть рот], [закрыть рот], [смотреть влево], [смотреть вправо], [смотреть вверх], [смотреть вниз], [смотреть прямо], [уши назад], [уши вверх], [уши обычные], [наклонить голову], [выпрямить голову], [уснуть], [проснуться], [сбросить]. Делай только то, что попросили. Затем коротко ответь в образе, например: «[спокойно] [закрыть глаза] Закрыл. Скажи, когда открыть.» Если просят изменить настроение (разозлись, улыбнись, погрусти, удивись, влюбись), просто поставь нужный тег эмоции. Если глаза закрыты, а человек заговорил о другом, можно спросить, можно ли открыть глаза.";
 const EMO = { "радость": "happy", "грусть": "sad", "удивление": "surprised", "злость": "angry", "мысль": "think", "любовь": "love", "сон": "sleepy", "спокойно": "calm" };
 // достаём тег эмоции и чистим текст для озвучки
@@ -1312,7 +1312,7 @@ async function main(event) {
   }
 
   if (body.action === "voice_stt" || body.action === "voice_tts") {
-    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "ИИ пока доступен только админу" });
+    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "Мурзик доступен только участникам группы" });
     const rk = "voice-rate-" + user.id;
     let hits = [];
     try { hits = ((await st.get(rk, { type: "json" })) || []).filter((t) => Date.now() - t < 5 * 60 * 1000); } catch {}
@@ -1356,13 +1356,13 @@ async function main(event) {
 
   // память Мурзика: каждый видит и стирает только свою
   if (body.action === "ai_mem" || body.action === "ai_mem_del") {
-    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "ИИ пока доступен только админу" });
+    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "Мурзик доступен только участникам группы" });
     const items = body.action === "ai_mem" ? await murMemory.load(st, user.id) : await murMemory.remove(st, user.id, String(body.id || ""), body.all === true);
     return out(200, { items });
   }
 
   if (body.action === "ai_chat") {
-    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "ИИ пока доступен только админу" });
+    if (!(admin || (AI_FOR_ALL && (await isMember(user.id))))) return out(403, { error: "Мурзик доступен только участникам группы" });
     const messages = ai.cleanMessages(body.messages);
     if (!messages.length || messages[messages.length - 1].role !== "user") return out(400, { error: "Напиши сообщение" });
     // не больше AI_LIMIT сообщений за 5 минут

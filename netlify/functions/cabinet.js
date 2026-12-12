@@ -474,6 +474,9 @@ async function main(event) {
   const owner = adminList()[0] === String(user.id);
 
   /* ---------- ёлочные игрушки: у каждого участника одна, отдельным ключом, чтобы никто не перетёр чужую ---------- */
+  // пока ёлку с игрушками видит только админ; открыть всем — переменная окружения TOYS_FOR_ALL=1
+  if (/^toy(s$|_)/.test(String(body.action)) && !admin && process.env.TOYS_FOR_ALL !== "1") return out(403, { error: "Ёлка пока закрыта" });
+
   if (body.action === "toy_gen") {
     const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 100);
     if (wish.length < 2) return out(400, { error: "Напиши, какую игрушку нарисовать" });

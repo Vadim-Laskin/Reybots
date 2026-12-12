@@ -116,6 +116,7 @@
     // чтобы заголовки читались поверх хвои (особенно в светлой теме)
     s.textContent += "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}";
     document.head.appendChild(s);
+    document.documentElement.dataset.fir = "1"; // по этой отметке toys.js вешает игрушки
     return true;
   }
 

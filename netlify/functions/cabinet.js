@@ -472,6 +472,25 @@ async function main(event) {
   }
   const owner = adminList()[0] === String(user.id);
 
+  /* ---------- ёлочные игрушки: у каждого участника одна, отдельным ключом, чтобы никто не перетёр чужую ---------- */
+  if (body.action === "toys" || body.action === "toy_set" || body.action === "toy_del") {
+    if (body.action === "toy_set") {
+      const pick = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
+      const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 60);
+      await st.setJSON("toy-" + user.id, { shape: pick(body.shape, 7), color: pick(body.color, 8), deco: pick(body.deco, 5), wish, name: user.first_name || "?", ts: Date.now() });
+    }
+    // свою снимает каждый, чужую — только админ (на случай неподходящего пожелания)
+    const gone = body.action === "toy_del" ? (admin && /^\d+$/.test(String(body.id || "")) ? String(body.id) : String(user.id)) : "";
+    if (gone) await st.delete("toy-" + gone);
+    const { blobs } = await st.list({ prefix: "toy-" });
+    const all = await Promise.all(blobs.map(async (b) => {
+      const t = await st.get(b.key, { type: "json" }).catch(() => null);
+      const id = b.key.slice(4);
+      return t && { shape: t.shape, color: t.color, deco: t.deco, wish: t.wish, name: t.name, ts: t.ts, mine: id === String(user.id), id: admin ? id : undefined };
+    }));
+    return out(200, { toys: all.filter(Boolean).sort((a, b) => a.ts - b.ts), admin });
+  }
+
   /* ---------- профиль и подгруппы ---------- */
   if (body.action === "info") {
     const name = user.first_name || "";

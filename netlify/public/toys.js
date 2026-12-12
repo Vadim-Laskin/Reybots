@@ -218,8 +218,7 @@
     ".toy-head{display:flex;align-items:center;justify-content:space-between;font-size:19px;margin-bottom:8px}" +
     ".toy-x{width:36px;height:36px;border:0;border-radius:12px;background:var(--card);color:var(--text);font-size:15px}" +
     ".toy-tree{position:relative}" +
-    ".toy-crown{position:absolute;inset:18px 2% 26px;background:#0d3326 url(/fir.webp) 0 0/300px auto;clip-path:polygon(50% 0,64% 22%,58% 22%,77% 47%,68% 46%,90% 74%,80% 73%,100% 100%,0 100%,20% 73%,10% 74%,32% 46%,23% 47%,42% 22%,36% 22%)}" +
-    ".toy-tree::after{content:'';position:absolute;bottom:0;left:calc(50% - 14px);width:28px;height:28px;background:#6b4226;border-radius:0 0 6px 6px}" +
+    ".toy-crown{position:absolute;left:0;right:0;top:8px;bottom:0;background:url(/tree.webp) center/100% 100% no-repeat}" +
     ".toy-top{position:absolute;left:0;right:0;top:-4px;text-align:center;font-size:34px;line-height:1;color:#ffd34d;text-shadow:0 0 14px #ffb300}" +
     ".toy-on{position:absolute;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 4px;animation:toy-swing 3.4s ease-in-out infinite}" +
     ".toy-on.my{filter:drop-shadow(0 0 7px #ffd34d) drop-shadow(0 0 3px #fff)}" +

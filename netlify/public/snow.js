@@ -58,7 +58,7 @@
     c.th = Math.ceil(MAX + c.rad * .4 + 10);
     c.cv.className = "snowcap";
     c.cv.setAttribute("aria-hidden", "true");
-    c.cv.style.cssText = "position:absolute;left:0;top:0;margin:0;padding:0;pointer-events:none;z-index:4;width:" + width + "px;height:" + c.th + "px";
+    c.cv.style.cssText = "position:absolute;left:0;top:0;margin:0;padding:0;pointer-events:none;z-index:4;transform-origin:0 " + (MAX + 2) + "px;width:" + width + "px;height:" + c.th + "px";
     return c;
   }
 
@@ -67,16 +67,19 @@
     var seen = new Set(), els = document.querySelectorAll(TARGETS);
     for (var i = 0; i < els.length; i++) {
       var el = els[i], b = el.getBoundingClientRect();
-      if (b.width < 30 || getComputedStyle(el).visibility === "hidden") continue;
-      var width = Math.round(b.width), c = caps.get(el);
+      if (el.offsetWidth < 30 || !b.width || getComputedStyle(el).visibility === "hidden") continue;
+      var width = el.offsetWidth, c = caps.get(el);
       if (!c || c.w !== width) {
         if (c) c.cv.remove();
         c = makeCap(el, width);
         caps.set(el, c);
       }
       if (!c.cv.isConnected) { c.host.appendChild(c.cv); c.dirty = true; }
+      // нажатый блок сжимается — сугроб сжимается вместе с ним
+      var k = Math.round(b.width / width * 1000) / 1000;
+      if (c.k !== k) { c.k = k; c.cv.style.transform = k === 1 ? "" : "scale(" + k + ")"; }
       var now = c.cv.getBoundingClientRect();
-      var dx = b.left - now.left, dy = b.top - MAX - 2 - now.top;
+      var dx = b.left - now.left, dy = b.top - (MAX + 2) * k - now.top;
       if (Math.abs(dx) > .5 || Math.abs(dy) > .5) {
         c.x += dx; c.y += dy;
         c.cv.style.left = c.x + "px";
@@ -158,7 +161,7 @@
         var b = near[j].b;
         // часть снежинок садится на кнопку, остальные пролетают перед ней
         if (py < b.top && f.y >= b.top && f.x > b.left && f.x < b.right && Math.random() < .5) {
-          add(near[j].c, f.x - b.left, f.r * .7);
+          add(near[j].c, (f.x - b.left) / near[j].c.k, f.r * .7);
           landed = true;
           break;
         }
@@ -196,6 +199,10 @@
     resize();
     addEventListener("resize", resize);
     watch();
+    // пока палец на экране и чуть после — следим за блоками каждый кадр
+    ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function (e) {
+      addEventListener(e, function () { busy = performance.now() + 900; }, { passive: true, capture: true });
+    });
     requestAnimationFrame(tick);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

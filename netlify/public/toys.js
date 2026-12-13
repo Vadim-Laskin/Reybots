@@ -217,6 +217,43 @@
     frame = requestAnimationFrame(function () { frame = 0; paint(); place(); });
   }
 
+  var calm = false; // в телефоне включено уменьшение движения
+  try { calm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var touching = false, restUntil = 0, moving = 0, spinner = 0;
+
+  // камера не прыгает, а плавно доезжает до нужной высоты
+  function camTo(y) {
+    var from = camY;
+    camY = y; pan(0);
+    var to = camY, t0 = performance.now();
+    camY = from;
+    cancelAnimationFrame(moving);
+    moving = 0;
+    if (calm) { camY = to; return spin(); }
+    (function step() {
+      var k = Math.min(1, (performance.now() - t0) / 420);
+      camY = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      spin();
+      moving = k < 1 && modal ? requestAnimationFrame(step) : 0;
+    })();
+  }
+
+  // пока никто не трогает, ёлка медленно крутится сама (30 кадров в секунду хватает)
+  function autoSpin() {
+    cancelAnimationFrame(spinner);
+    var last = performance.now();
+    spinner = requestAnimationFrame(function step(t) {
+      if (!modal) return;
+      spinner = requestAnimationFrame(step);
+      if (t - last < 32) return;
+      var dt = Math.min(.1, (t - last) / 1000);
+      last = t;
+      if (calm || touching || t < restUntil || !editor.hidden) return;
+      rot += .11 * dt;
+      spin();
+    });
+  }
+
   function pan(dy) {
     var min = minCam(), under = editor && !editor.hidden ? editor.offsetHeight : 70;
     camY = Math.max(min, Math.min(Math.max(min, 470 * ZOOM - VH + under), camY - dy));
@@ -227,7 +264,7 @@
   // пальцем или мышью: вбок крутим, вверх-вниз сдвигаем, с разгоном
   function drag(box) {
     var x0 = 0, y0 = 0, lx = 0, ly = 0, vx = 0, vy = 0, moved = false, down = false, raf = 0;
-    box.addEventListener("pointerdown", function (e) { down = true; moved = false; x0 = lx = e.clientX; y0 = ly = e.clientY; vx = vy = 0; cancelAnimationFrame(raf); });
+    box.addEventListener("pointerdown", function (e) { down = true; touching = true; cancelAnimationFrame(moving); moved = false; x0 = lx = e.clientX; y0 = ly = e.clientY; vx = vy = 0; cancelAnimationFrame(raf); });
     box.addEventListener("pointermove", function (e) {
       if (!down) return;
       if (!moved && Math.abs(e.clientX - x0) < 7 && Math.abs(e.clientY - y0) < 7) return;
@@ -243,6 +280,8 @@
     function up() {
       if (!down) return;
       down = false;
+      touching = false;
+      restUntil = performance.now() + 2500; // дать рассмотреть, потом снова крутим
       (function glide() {
         if ((Math.abs(vx) < .003 && Math.abs(vy) < .6) || !modal) return;
         vx *= .92; vy *= .92; rot += vx; pan(vy); spin();
@@ -253,7 +292,7 @@
     box.addEventListener("pointercancel", up);
     // после прокрутки пальцем нажатие на игрушку не засчитываем
     box.addEventListener("click", function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-    box.addEventListener("wheel", function (e) { e.preventDefault(); rot -= e.deltaX / 300; pan(-e.deltaY); spin(); }, { passive: false });
+    box.addEventListener("wheel", function (e) { e.preventDefault(); rot -= e.deltaX / 300; pan(-e.deltaY); spin(); restUntil = performance.now() + 2500; }, { passive: false });
   }
 
   function renderSlots() {
@@ -281,6 +320,7 @@
   }
 
   function about(t) {
+    restUntil = performance.now() + 5000;
     info.replaceChildren(el("b", null, t.name), el("span", null, t.wish ? " — " + t.wish : ""));
     if (data.admin && t.id && !t.mine) {
       var x = el("button", "toy-del", "Снять");
@@ -371,8 +411,9 @@
       draft = null;
       hint.textContent = hintText();
       info.textContent = action === "toy_set" ? "Повесил! Твоя игрушка светится." : "";
-      pan(0);
-      spin();
+      camTo(camY);
+      restUntil = performance.now() + 4000;
+      if (action === "toy_set") modal.querySelectorAll(".toy-on.my").forEach(function (b) { b.classList.add("new"); });
     }).catch(function (e) {
       (editor.hidden ? info : err).textContent = e.message;
     }).then(function () { busy = false; });
@@ -393,16 +434,14 @@
     editor.hidden = false;
     // поднимаем выбранное место, чтобы его не закрывала мастерская
     var seen = headH + (VH - editor.offsetHeight - headH) / 2;
-    pan(camY - ((72 + SLOTS[i].level * 43) * ZOOM - seen));
-    spin();
+    camTo((72 + SLOTS[i].level * 43) * ZOOM - seen);
   }
 
   function dismiss() {
     sel = -1;
     editor.hidden = true;
     renderSlots();
-    pan(0);
-    spin();
+    camTo(camY);
   }
 
   function buildEditor() {
@@ -473,25 +512,31 @@
   }
 
   var swipes = false;
-  function close() {
+  function close(now) {
     if (!modal) return;
-    modal.remove(); modal = null; canvas = null; nodes = [];
+    var gone = modal;
+    modal = null; canvas = null; nodes = []; touching = false;
+    if (calm || now === true) gone.remove();
+    else {
+      gone.classList.add("out");
+      setTimeout(function () { gone.remove(); }, 280);
+    }
     if (swipes) try { Telegram.WebApp.enableVerticalSwipes(); } catch (e) {}
   }
 
   function open() {
-    close();
+    close(true);
     sel = -1;
     draft = null;
     // иначе Telegram сворачивает приложение, когда тянешь ёлку вниз
     try { swipes = Telegram.WebApp.isVerticalSwipesEnabled; Telegram.WebApp.disableVerticalSwipes(); } catch (e) {}
-    modal = el("div", "toy-modal");
+    modal = el("div", "toy-modal in");
     var head = el("div", "toy-head");
     var title = el("div");
     var x = el("button", "toy-x", "✕");
     x.type = "button";
     x.setAttribute("aria-label", "Закрыть");
-    x.onclick = close;
+    x.onclick = function () { close(); };
     hint = el("p", "toy-hint", hintText());
     title.append(el("b", null, "Наша ёлка"), hint);
     head.append(title, x);
@@ -526,6 +571,10 @@
     drag(tree);
     renderSlots();
     paint();
+    var opened = modal;
+    setTimeout(function () { opened.classList.remove("in"); }, 1200);
+    restUntil = performance.now() + 1000;
+    autoSpin();
     // пока окно было закрыто, могли повесить новые игрушки
     call("toys").then(function (j) { data = j; renderBanner(); if (modal) { renderSlots(); delBtn.hidden = !mine(); } }).catch(function () {});
   }
@@ -545,7 +594,15 @@
     ".toy-foot{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px) + 12px);z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px;pointer-events:none}" +
     ".toy-foot>*{pointer-events:auto}" +
     ".toy-sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:62%;z-index:40;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--bg);color:var(--text);box-shadow:0 -8px 30px rgba(0,0,0,.4)}" +
-    ".toy-sheet[hidden]{display:none}" +
+    ".toy-sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}.toy-sheet[hidden]{display:block;visibility:hidden;transform:translateY(105%);transition:transform .25s ease-in,visibility 0s .25s}" +
+    // открытие, закрытие и появление игрушек
+    ".toy-modal{animation:toy-show .3s ease both}.toy-modal.out{animation:toy-hide .27s ease both;pointer-events:none}" +
+    ".toy-modal.in .toy-tree{animation:toy-grow .6s cubic-bezier(.2,.8,.2,1) both}.toy-modal.in .toy-on>*,.toy-modal.in .toy-on.free{animation:toy-fade .5s .35s ease both}" +
+    ".toy-on.my.new>*{animation:toy-pop .7s cubic-bezier(.3,1.6,.5,1) both}.toy-info{animation:toy-fade .3s ease both}" +
+    ".toy-on.free.sel{animation:toy-pulse 1.4s ease-in-out infinite}" +
+    "@keyframes toy-show{from{opacity:0}}@keyframes toy-hide{to{opacity:0;transform:translateY(40px)}}" +
+    "@keyframes toy-grow{from{transform:translateY(50px) scale(.92);opacity:0}}@keyframes toy-fade{from{opacity:0;scale:.4}}" +
+    "@keyframes toy-pop{from{scale:0;rotate:-40deg}}@keyframes toy-pulse{50%{filter:brightness(1.25);scale:1.15}}" +
     ".toy-tree canvas{position:absolute;left:0;top:0;width:100%;height:100%}" +
     ".toy-on{position:absolute;left:0;top:0;width:60px;height:60px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center}" +
     ".toy-on svg,.toy-on img{display:block;pointer-events:none}" +
@@ -567,7 +624,7 @@
     ".toy-save{margin-top:6px;width:100%;padding:13px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:700}" +
     ".toy-del{padding:8px 14px;border:0;border-radius:14px;background:rgba(8,12,40,.85);color:#ff8a94;font:inherit;font-size:14px}.toy-del[hidden]{display:none}" +
     "@keyframes toy-swing{0%,100%{rotate:-5deg}50%{rotate:5deg}}" +
-    "@media (prefers-reduced-motion:reduce){.toy-hang{animation:none}}";
+    "@media (prefers-reduced-motion:reduce){.toy-hang,.toy-modal,.toy-modal *{animation:none!important;transition:none!important}}";
   document.head.append(css);
 
   // без входа (или без связи) игрушки просто не показываются

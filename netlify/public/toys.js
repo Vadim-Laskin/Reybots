@@ -103,7 +103,7 @@
   COUNTS.forEach(function (n, level) {
     for (var j = 0; j < n; j++) SLOTS.push({ level: level, a: (j + (level % 2) * 0.5) / n * 6.2832 });
   });
-  // ёлка крупнее экрана: влево-вправо она крутится, вверх-вниз сдвигается
+  // ёлка на весь экран: влево-вправо она крутится, вверх-вниз сдвигается
   var ZOOM = 1.65, TH = 480, VW = 360, VH = 480, DPR = 1, camY = 0, rot = 0, frame = 0;
   var needles = null, twigs = null, glow = null, tree, canvas, nodes = [], sel = -1;
   var half = function (y) { return 14 + (y - 40) / 390 * 156; }; // радиус ёлки на высоте y
@@ -218,13 +218,14 @@
   }
 
   function pan(dy) {
-    var max = Math.max(0, TH * ZOOM - VH), want = camY - dy;
-    camY = Math.max(0, Math.min(max, want));
-    return camY - want; // остаток, когда дальше ёлку двигать некуда
+    var min = minCam(), under = editor && !editor.hidden ? editor.offsetHeight : 70;
+    camY = Math.max(min, Math.min(Math.max(min, 470 * ZOOM - VH + under), camY - dy));
   }
 
+  function minCam() { return 40 * ZOOM - headH - 12; } // верхушка сразу под заголовком
+
   // пальцем или мышью: вбок крутим, вверх-вниз сдвигаем, с разгоном
-  function drag(box, sheet) {
+  function drag(box) {
     var x0 = 0, y0 = 0, lx = 0, ly = 0, vx = 0, vy = 0, moved = false, down = false, raf = 0;
     box.addEventListener("pointerdown", function (e) { down = true; moved = false; x0 = lx = e.clientX; y0 = ly = e.clientY; vx = vy = 0; cancelAnimationFrame(raf); });
     box.addEventListener("pointermove", function (e) {
@@ -236,8 +237,7 @@
       lx = e.clientX;
       ly = e.clientY;
       rot += vx;
-      var rest = pan(vy);
-      if (rest) sheet.scrollTop += rest; // ёлка кончилась — листается само окно
+      pan(vy);
       spin();
     });
     function up() {
@@ -292,7 +292,7 @@
 
   /* ---------- мастерская: открывается после выбора места ---------- */
   var STYLES = [["glass", "Стекло"], ["plush", "Плюш"], ["comic", "Комикс"], ["retro", "Как в детстве"], ["clay", "Пластилин"], ["gold", "Золото"]];
-  var draft, busy = false, info, preview, err, saveBtn, delBtn, editor, hint;
+  var draft, busy = false, info, preview, err, saveBtn, delBtn, editor, hint, headH = 90;
 
   function chips(title, items, key, paintChip) {
     var wrap = el("div", "toy-row");
@@ -371,7 +371,8 @@
       draft = null;
       hint.textContent = hintText();
       info.textContent = action === "toy_set" ? "Повесил! Твоя игрушка светится." : "";
-      if (action === "toy_set") modal.querySelector(".toy-box").scrollTo({ top: 0, behavior: "smooth" });
+      pan(0);
+      spin();
     }).catch(function (e) {
       (editor.hidden ? info : err).textContent = e.message;
     }).then(function () { busy = false; });
@@ -390,7 +391,18 @@
       : { mode: "ai", img: "", shape: 0, color: 0, deco: 3, wish: "", desc: "", style: 0 };
     buildEditor();
     editor.hidden = false;
-    editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // поднимаем выбранное место, чтобы его не закрывала мастерская
+    var seen = headH + (VH - editor.offsetHeight - headH) / 2;
+    pan(camY - ((72 + SLOTS[i].level * 43) * ZOOM - seen));
+    spin();
+  }
+
+  function dismiss() {
+    sel = -1;
+    editor.hidden = true;
+    renderSlots();
+    pan(0);
+    spin();
   }
 
   function buildEditor() {
@@ -450,7 +462,13 @@
     wish.placeholder = "Пожелание всем (необязательно)";
     wish.value = draft.wish;
     wish.oninput = function () { draft.wish = wish.value; };
-    editor.replaceChildren(el("div", "toy-title", "Моя игрушка"), tabs, preview, aiBox, own, wish, err, saveBtn);
+    var x = el("button", "toy-x", "✕");
+    x.type = "button";
+    x.setAttribute("aria-label", "Свернуть мастерскую");
+    x.onclick = dismiss;
+    var title = el("div", "toy-title");
+    title.append(el("b", null, "Моя игрушка"), x);
+    editor.replaceChildren(title, tabs, preview, aiBox, own, wish, err, saveBtn);
     sync();
   }
 
@@ -468,43 +486,44 @@
     // иначе Telegram сворачивает приложение, когда тянешь ёлку вниз
     try { swipes = Telegram.WebApp.isVerticalSwipesEnabled; Telegram.WebApp.disableVerticalSwipes(); } catch (e) {}
     modal = el("div", "toy-modal");
-    modal.onclick = function (e) { if (e.target === modal) close(); };
-    var box = el("div", "toy-box");
     var head = el("div", "toy-head");
+    var title = el("div");
     var x = el("button", "toy-x", "✕");
     x.type = "button";
     x.setAttribute("aria-label", "Закрыть");
     x.onclick = close;
-    head.append(el("b", null, "Наша ёлка"), x);
     hint = el("p", "toy-hint", hintText());
+    title.append(el("b", null, "Наша ёлка"), hint);
+    head.append(title, x);
     tree = el("div", "toy-tree");
     canvas = el("canvas");
     tree.append(canvas);
     info = el("p", "toy-info");
-    editor = el("div");
+    editor = el("div", "toy-sheet");
     editor.hidden = true;
     delBtn = el("button", "toy-del", "Снять мою игрушку");
     delBtn.type = "button";
     delBtn.hidden = !mine();
     delBtn.onclick = function () { send("toy_del"); };
-    box.append(head, hint, tree, info, editor, delBtn);
-    modal.append(box);
+    var foot = el("div", "toy-foot");
+    foot.append(info, delBtn);
+    modal.append(tree, head, foot, editor);
     document.body.append(modal);
-    VW = Math.min(tree.clientWidth, 480);
-    VH = Math.max(340, Math.min(560, Math.round(innerHeight * .62)));
-    tree.style.width = VW + "px";
-    tree.style.height = VH + "px";
-    DPR = Math.min(window.devicePixelRatio || 1, 1.25);
+    VW = modal.clientWidth;
+    VH = modal.clientHeight;
+    headH = head.offsetHeight;
+    ZOOM = Math.max(1.65, Math.min(2.1, VH / 430));
+    DPR = 1; // на весь экран хватает и этого, зато крутится плавнее
     canvas.width = VW * DPR;
     canvas.height = VH * DPR;
     if (!needles) makeSprites();
     var my = mine();
-    camY = 0;
+    camY = minCam();
     if (my) { // своя игрушка сразу перед глазами
       rot = -SLOTS[my.slot].a;
-      pan(VH / 2 - (72 + SLOTS[my.slot].level * 43) * ZOOM);
+      pan(camY - ((72 + SLOTS[my.slot].level * 43) * ZOOM - VH / 2));
     }
-    drag(tree, box);
+    drag(tree);
     renderSlots();
     paint();
     // пока окно было закрыто, могли повесить новые игрушки
@@ -518,23 +537,27 @@
     ".toy-hang::before{content:'';position:absolute;left:30px;top:-26px;width:2px;height:31px;background:repeating-linear-gradient(#e8334a 0 4px,#fff 4px 8px)}" +
     ".toy-hang svg,.toy-hang img{position:relative;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}" +
     ".toy-txt b{display:block;font-size:17px}.toy-txt small{color:var(--muted);font-size:14px}" +
-    ".toy-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.6)}" +
-    ".toy-box{width:100%;max-width:520px;max-height:90%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--bg);color:var(--text)}" +
-    ".toy-head{display:flex;align-items:center;justify-content:space-between;font-size:19px;margin-bottom:8px}" +
-    ".toy-x{width:36px;height:36px;border:0;border-radius:12px;background:var(--card);color:var(--text);font-size:15px}" +
-    ".toy-tree{position:relative;margin:6px auto 0;width:100%;border-radius:20px;overflow:hidden;background:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 82% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 40%,#cfe0ff,transparent),radial-gradient(1px 1px at 8% 52%,#fff,transparent),radial-gradient(1px 1px at 68% 26%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 8%,#cfe0ff,transparent),linear-gradient(#0a1240,#141c52 60%,#1d2a5e);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}" +
+    ".toy-modal{position:fixed;inset:0;z-index:60;overflow:hidden;color:#fff;background:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 82% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 40%,#cfe0ff,transparent),radial-gradient(1px 1px at 8% 52%,#fff,transparent),radial-gradient(1px 1px at 68% 26%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 8%,#cfe0ff,transparent),radial-gradient(1px 1px at 16% 82%,#fff,transparent),radial-gradient(1.5px 1.5px at 93% 74%,#cfe0ff,transparent),linear-gradient(#070d33,#141c52 60%,#1d2a5e)}" +
+    ".toy-tree{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}" +
+    ".toy-head{position:absolute;left:0;right:0;top:0;z-index:30;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 14px) 16px 14px;background:linear-gradient(rgba(7,13,51,.95) 55%,rgba(7,13,51,0));pointer-events:none}" +
+    ".toy-head b{font-size:20px}.toy-head .toy-x{pointer-events:auto;flex:none}" +
+    ".toy-x{width:36px;height:36px;border:0;border-radius:12px;background:rgba(128,128,160,.28);color:inherit;font-size:15px}" +
+    ".toy-foot{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px) + 12px);z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px;pointer-events:none}" +
+    ".toy-foot>*{pointer-events:auto}" +
+    ".toy-sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:62%;z-index:40;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--bg);color:var(--text);box-shadow:0 -8px 30px rgba(0,0,0,.4)}" +
+    ".toy-sheet[hidden]{display:none}" +
     ".toy-tree canvas{position:absolute;left:0;top:0;width:100%;height:100%}" +
     ".toy-on{position:absolute;left:0;top:0;width:60px;height:60px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center}" +
     ".toy-on svg,.toy-on img{display:block;pointer-events:none}" +
     ".toy-on.my{border-radius:50%;background:radial-gradient(closest-side,rgba(255,240,170,.95),rgba(255,210,70,.5) 60%,transparent)}" +
     ".toy-on.free{width:46px;height:46px;margin:7px;border-radius:50%;background:radial-gradient(circle,rgba(90,175,255,.65) 55%,rgba(190,225,255,.9) 68%,rgba(80,170,255,0) 72%);color:#fff;font:300 28px/1 system-ui}" +
     ".toy-on.free.sel{background:radial-gradient(circle,#ffb300 55%,#fff 66%,rgba(255,211,77,0) 72%)}" +
-    ".toy-hint{margin:0;text-align:center;font-size:13px;color:var(--muted)}" +
+    ".toy-hint{margin:4px 0 0;font-size:13px;color:#c3cbf0}" +
     ".toy-tabs{display:flex;gap:8px;margin:8px 0}.toy-tab{flex:1;padding:10px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:14px}.toy-tab.on{border-color:var(--accent)}" +
     ".toy-empty{display:flex;align-items:center;height:120px;color:var(--muted);font-size:13px}" +
     ".toy-gen{width:100%;margin-top:12px;padding:12px;border:2px solid var(--accent);border-radius:14px;background:none;color:var(--text);font:inherit;font-weight:700}.toy-gen:disabled,.toy-save:disabled{opacity:.5}" +
-    ".toy-info{min-height:22px;margin:10px 0 4px;text-align:center;font-size:14px;overflow-wrap:anywhere}" +
-    ".toy-title{margin:14px 0 2px;font-weight:700;font-size:17px}.toy-preview{display:flex;justify-content:center}" +
+    ".toy-info{margin:0;max-width:100%;padding:8px 14px;border-radius:14px;background:rgba(8,12,40,.85);text-align:center;font-size:14px;overflow-wrap:anywhere}.toy-info:empty{display:none}" +
+    ".toy-title{display:flex;align-items:center;justify-content:space-between;font-size:17px}.toy-preview{display:flex;justify-content:center}" +
     ".toy-label{margin:10px 0 6px;color:var(--muted);font-size:13px}.toy-row{display:flex;flex-wrap:wrap;gap:8px}" +
     ".toy-chip{min-width:44px;min-height:44px;padding:4px 10px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:14px}" +
     ".toy-chip.dot{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:50%}" +
@@ -542,7 +565,7 @@
     ".toy-wish{width:100%;box-sizing:border-box;margin:14px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit}" +
     ".toy-err{margin:6px 0;color:var(--red);font-size:13px}" +
     ".toy-save{margin-top:6px;width:100%;padding:13px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:700}" +
-    ".toy-del{display:block;margin:8px auto 0;padding:6px 10px;border:0;background:none;color:var(--red);font:inherit;font-size:14px}.toy-del[hidden]{display:none}" +
+    ".toy-del{padding:8px 14px;border:0;border-radius:14px;background:rgba(8,12,40,.85);color:#ff8a94;font:inherit;font-size:14px}.toy-del[hidden]{display:none}" +
     "@keyframes toy-swing{0%,100%{rotate:-5deg}50%{rotate:5deg}}" +
     "@media (prefers-reduced-motion:reduce){.toy-hang{animation:none}}";
   document.head.append(css);

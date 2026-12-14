@@ -161,6 +161,43 @@
     }
   }
 
+  // объёмная звезда на макушке: две сросшиеся пятиконечные пирамиды, крутится вместе с ёлкой
+  function star(g, cx, cy, R) {
+    if (cy < -R * 3 || cy > VH + R * 3) return;
+    var halo = g.createRadialGradient(cx, cy, 0, cx, cy, R * 2.1);
+    halo.addColorStop(0, "rgba(255,200,60,.65)");
+    halo.addColorStop(1, "rgba(255,180,0,0)");
+    g.fillStyle = halo;
+    g.fillRect(cx - R * 2.1, cy - R * 2.1, R * 4.2, R * 4.2);
+    var cos = Math.cos(rot), sin = Math.sin(rot), pts = [], i;
+    function turn(x, y, z) { return [x * cos + z * sin, y, z * cos - x * sin]; }
+    for (i = 0; i < 10; i++) {
+      var a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? R * .46 : R;
+      pts.push(turn(Math.cos(a) * r, Math.sin(a) * r, 0));
+    }
+    [1, -1].forEach(function (side) {
+      var mid = turn(0, 0, side * R * .34);
+      for (var i = 0; i < 10; i++) {
+        var p = pts[i], q = pts[(i + 1) % 10];
+        var ux = p[0] - mid[0], uy = p[1] - mid[1], uz = p[2] - mid[2];
+        var vx = q[0] - mid[0], vy = q[1] - mid[1], vz = q[2] - mid[2];
+        var nx = (uy * vz - uz * vy) * side, ny = (uz * vx - ux * vz) * side, nz = (ux * vy - uy * vx) * side;
+        if (nz <= 0) continue; // грань смотрит от нас
+        var len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        var lit = Math.max(0, (-nx * .5 - ny * .55 + nz * .67) / len); // свет сверху слева
+        g.fillStyle = g.strokeStyle = "hsl(" + (36 + lit * 14) + ",100%," + (38 + lit * 44) + "%)";
+        g.lineWidth = .6;
+        g.beginPath();
+        g.moveTo(cx + mid[0], cy + mid[1]);
+        g.lineTo(cx + p[0], cy + p[1]);
+        g.lineTo(cx + q[0], cy + q[1]);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+    });
+  }
+
   function paint() {
     if (!canvas) return;
     var g = canvas.getContext("2d"), cx = VW / 2, Z = ZOOM;
@@ -189,10 +226,7 @@
       var tw = twigs[p.z < -.25 ? 0 : p.z < .55 ? 1 : 2][p.k][Math.round((1 - s) / 2 * (ANGLES - 1))], q = size / 86;
       g.drawImage(tw.img, x + tw.x * q, p.sy + tw.y * q, tw.img.width * q, tw.img.height * q);
     }
-    g.fillStyle = "#ffd34d";
-    g.font = 34 * Z * .8 + "px system-ui";
-    g.textAlign = "center";
-    g.fillText("★", cx, 52 * Z - camY);
+    star(g, cx, 31 * Z - camY, 21 * Z);
   }
 
   function place() {
@@ -260,7 +294,7 @@
     camY = Math.max(min, Math.min(Math.max(min, 470 * ZOOM - VH + under), camY - dy));
   }
 
-  function minCam() { return 40 * ZOOM - headH - 12; } // верхушка сразу под заголовком
+  function minCam() { return 10 * ZOOM - headH - 10; } // звезда сразу под заголовком
 
   // пальцем или мышью: вбок крутим, вверх-вниз сдвигаем, с разгоном
   function drag(box) {

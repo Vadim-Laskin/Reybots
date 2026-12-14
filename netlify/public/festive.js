@@ -139,7 +139,27 @@
       box.appendChild(tip);
     }
 
+    // пасхалка: двенадцать быстрых нажатий, как двенадцать ударов курантов
+    var taps = 0, tapped = 0, start = 0;
+    function egg() {
+      mode = start; // гирлянда остаётся в том режиме, что был до серии
+      box.className = MODES[mode][0];
+      tip.classList.remove("show");
+      try { localStorage.setItem("garland", MODES[mode][0]); } catch (e) {}
+      var ctx = null; // звук разрешён только по нажатию, поэтому создаём здесь
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {}
+      if (window.NewYearEgg) return window.NewYearEgg(ctx);
+      var sc = document.createElement("script");
+      sc.src = "/egg.js";
+      sc.onload = function () { window.NewYearEgg(ctx); };
+      document.head.appendChild(sc);
+    }
+
     box.onclick = function () {
+      var now = Date.now();
+      if (now - tapped > 900) { taps = 0; start = mode; }
+      tapped = now;
+      if (++taps === 12) { taps = 0; return egg(); }
       mode = (mode + 1) % MODES.length;
       box.className = MODES[mode][0];
       tip.textContent = MODES[mode][1];

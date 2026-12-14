@@ -462,7 +462,7 @@
     renderSlots();
     info.textContent = "";
     draft = toy ? { mode: toy.img ? "ai" : "own", img: toy.img, keep: !!toy.img, shape: toy.shape, color: toy.color, deco: toy.deco, wish: toy.wish, desc: "", style: 0 }
-      : { mode: "ai", img: "", shape: 0, color: 0, deco: 3, wish: "", desc: "", style: 0 };
+      : { mode: data.ai ? "ai" : "own", img: "", shape: 0, color: 0, deco: 3, wish: "", desc: "", style: 0 };
     buildEditor();
     editor.hidden = false;
     // поднимаем выбранное место, чтобы его не закрывала мастерская
@@ -508,7 +508,8 @@
         .then(function () { busy = false; gen.disabled = false; gen.textContent = draft.img ? "Нарисовать заново" : "Нарисовать"; });
     };
     var aiBox = el("div");
-    aiBox.append(desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen);
+    if (data.ai) aiBox.append(desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen);
+    else aiBox.append(el("p", "toy-off", "Функция временно не работает. Пока игрушку можно собрать самому."));
 
     var own = el("div");
     own.append(
@@ -651,6 +652,7 @@
     ".toy-chip.dot{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border-radius:50%}" +
     ".toy-chip.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}" +
     ".toy-wish{width:100%;box-sizing:border-box;margin:14px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit}" +
+    ".toy-off{margin:12px 0;text-align:center;color:var(--muted);font-size:14px}" +
     ".toy-err{margin:6px 0;color:var(--red);font-size:13px}" +
     ".toy-save{margin-top:6px;width:100%;padding:13px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:700}" +
     ".toy-del{padding:8px 14px;border:0;border-radius:14px;background:rgba(8,12,40,.85);color:#ff8a94;font:inherit;font-size:14px}.toy-del[hidden]{display:none}" +

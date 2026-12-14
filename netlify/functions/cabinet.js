@@ -477,7 +477,10 @@ async function main(event) {
   // пока ёлку с игрушками видит только админ; открыть всем — переменная окружения TOYS_FOR_ALL=1
   if (/^toy(s$|_)/.test(String(body.action)) && !admin && process.env.TOYS_FOR_ALL !== "1") return out(403, { error: "Ёлка пока закрыта" });
 
+  // картинки нейросетью пока только админу; открыть всем — переменная окружения TOY_AI_FOR_ALL=1
+  const toyAi = admin || process.env.TOY_AI_FOR_ALL === "1";
   if (body.action === "toy_gen") {
+    if (!toyAi) return out(503, { error: "Функция временно не работает" });
     const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 100);
     if (wish.length < 2) return out(400, { error: "Напиши, какую игрушку нарисовать" });
     const rk = "toy-rate-" + user.id; // не начинается с toy-<цифры>, в список игрушек не попадает
@@ -543,7 +546,7 @@ async function main(event) {
       const mine = t.uid === String(user.id);
       return { slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine, key: mine ? t.n : undefined, id: admin ? t.id : undefined };
     });
-    return out(200, { toys, admin });
+    return out(200, { toys, admin, ai: toyAi });
   }
 
   /* ---------- профиль и подгруппы ---------- */

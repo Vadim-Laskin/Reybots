@@ -426,6 +426,15 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .tiles .item .ic .i{animation:5s ease-in-out infinite;animation-delay:calc(1.4s + var(--n,0) * 450ms)}
 #go-schedule .ic .i{animation-name:t-flip!important}
 #go-news .ic .i{animation-name:t-slide!important}
+/* непрочитанная новость: плитка светится и пульсирует, значок подрагивает */
+.nnew{position:absolute;top:10px;right:10px;padding:0 9px;height:24px;border-radius:12px;background:#ff5d6c;color:#fff;font:800 11px/24px sans-serif;font-style:normal;letter-spacing:.06em;animation:t-beat 1.2s ease-in-out infinite}
+.nnew[hidden]{display:none}
+.tiles #go-news.unread{border-color:rgb(var(--c));animation:t-in .55s cubic-bezier(.22,1.35,.36,1) backwards,nn-glow 1.6s ease-in-out .6s infinite}
+.tiles #go-news.unread .ic{background:rgb(var(--c));color:#fff}
+.tiles #go-news.unread .ic .i{animation:nn-ring 1.6s ease-in-out infinite!important}
+.tiles #go-news.unread .ic:after{animation:t-ring 1.6s ease-out infinite}
+@keyframes nn-glow{0%,100%{box-shadow:0 0 0 0 rgba(var(--c),.55),0 0 10px rgba(var(--c),.35);scale:1}50%{box-shadow:0 0 0 6px rgba(var(--c),0),0 0 26px rgba(var(--c),.75);scale:1.035}}
+@keyframes nn-ring{0%,55%,100%{transform:none}8%,24%,40%{transform:rotate(-14deg) scale(1.12)}16%,32%,48%{transform:rotate(14deg) scale(1.12)}}
 #go-bells .ic .i{animation-name:t-swing!important;transform-origin:50% 8%}
 #go-mine .ic .i{animation-name:t-bounce!important}
 #go-ideas .ic .i{animation-name:t-glow!important}
@@ -637,7 +646,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 
   <div class="menu tiles">
     <button class="item" id="go-schedule"><div class="ic"><span class="i" data-i="calendar"></span></div><b>Расписание</b></button>
-    <button class="item" id="go-news"><div class="ic"><span class="i" data-i="news"></span></div><b>Новости</b><i class="ndot" id="news-dot" hidden></i></button>
+    <button class="item" id="go-news"><div class="ic"><span class="i" data-i="news"></span></div><b>Новости</b><i class="nnew" id="news-dot" hidden>НОВОЕ</i></button>
     <button class="item" id="go-bells"><div class="ic"><span class="i" data-i="bell"></span></div><b>Расписание звонков</b></button>
     <button class="item" id="go-mine"><div class="ic"><span class="i" data-i="headphones"></span></div><b>Мои звуки</b></button>
     <button class="item" id="go-ideas"><div class="ic"><span class="i" data-i="bulb"></span></div><b>Улучшения</b></button>
@@ -3558,7 +3567,11 @@ const NEWS_SEEN = "news-seen";
 const nsGet = () => { try { return Number(localStorage.getItem(NEWS_SEEN) || 0); } catch { return 0; } };
 const nsSet = (t) => { try { localStorage.setItem(NEWS_SEEN, String(t)); } catch {} };
 const nDate = (ts) => new Date(ts).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Novosibirsk" });
-function newsDot() { $("#news-dot").hidden = !(INFO?.news && INFO.news > nsGet()); }
+function newsDot() {
+  const fresh = !!(INFO?.news && INFO.news > nsGet());
+  $("#news-dot").hidden = !fresh;
+  $("#go-news").classList.toggle("unread", fresh);
+}
 let NEWS = [], NCUR = null;
 async function openNews() {
   $("#news-new").hidden = !INFO?.isAdmin;

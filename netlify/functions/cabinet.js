@@ -494,12 +494,15 @@ async function main(event) {
   }
 
   if (body.action === "toys" || body.action === "toy_set" || body.action === "toy_del") {
-    const SLOTS = 75; // столько мест на ёлке, порядок задаёт toys.js
+    const SLOTS = 84, MAX_TOYS = 4; // столько же задано в toys.js
+    // у человека не больше четырёх ключей: toy-<id>, toy-<id>-2 … -4
+    const keyOf = (n) => "toy-" + user.id + (n > 1 ? "-" + n : "");
     const load = async () => {
       const { blobs } = await st.list({ prefix: "toy-" });
-      const all = await Promise.all(blobs.filter((b) => /^toy-\d+$/.test(b.key)).map(async (b) => {
+      const all = await Promise.all(blobs.filter((b) => /^toy-\d+(-[2-4])?$/.test(b.key)).map(async (b) => {
         const t = await st.get(b.key, { type: "json" }).catch(() => null);
-        return t && { ...t, uid: b.key.slice(4) };
+        const [, uid, n] = b.key.split("-");
+        return t && { ...t, id: b.key.slice(4), uid, n: Number(n || 1) };
       }));
       // игрушкам без места (повешенным раньше) раздаём свободные по очереди
       const list = all.filter(Boolean).sort((a, b) => a.ts - b.ts);
@@ -516,19 +519,30 @@ async function main(event) {
     if (body.action === "toy_set") {
       const pick = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
       const list = await load();
-      const prev = list.find((t) => t.uid === String(user.id));
+      const own = list.filter((t) => t.uid === String(user.id));
+      // key — номер своей игрушки, которую меняют или перевешивают; без него вешается новая
+      const prev = body.key ? own.find((t) => t.n === body.key) : undefined;
+      if (body.key && !prev) return out(404, { error: "Этой игрушки уже нет на ёлке" });
+      let n = prev && prev.n;
+      if (!n) for (let k = 1; k <= MAX_TOYS && !n; k++) if (!own.some((t) => t.n === k)) n = k;
+      if (!n) return out(400, { error: "Больше четырёх игрушек повесить нельзя" });
       const slot = pick(body.slot, SLOTS);
-      if (list.some((t) => t.slot === slot && t.uid !== String(user.id))) return out(409, { error: "Это место уже заняли, выбери другое" });
+      if (list.some((t) => t.slot === slot && !(t.uid === String(user.id) && t.n === n))) return out(409, { error: "Это место уже заняли, выбери другое" });
       const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 60);
       // картинка нейросети приходит уже уменьшенной и без фона
       const sent = String(body.img || "");
       const img = sent.length < 90000 && /^data:image\/(webp|png);base64,[A-Za-z0-9+\/=]+$/.test(sent) ? sent : body.keep && prev ? prev.img : undefined;
-      await st.setJSON("toy-" + user.id, { slot, shape: pick(body.shape, 7), color: pick(body.color, 8), deco: pick(body.deco, 5), img, wish, name: user.first_name || "?", ts: prev ? prev.ts : Date.now() });
+      await st.setJSON(keyOf(n), { slot, shape: pick(body.shape, 7), color: pick(body.color, 8), deco: pick(body.deco, 5), img, wish, name: user.first_name || "?", ts: prev ? prev.ts : Date.now() });
     }
-    // свою снимает каждый, чужую — только админ (на случай неподходящей игрушки)
-    const gone = body.action === "toy_del" ? (admin && /^\d+$/.test(String(body.id || "")) ? String(body.id) : String(user.id)) : "";
-    if (gone) await st.delete("toy-" + gone);
-    const toys = (await load()).map((t) => ({ slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine: t.uid === String(user.id), id: admin ? t.uid : undefined }));
+    // свои снимает каждый, чужие — только админ (на случай неподходящей игрушки)
+    if (body.action === "toy_del") {
+      if (admin && /^\d+(-[2-4])?$/.test(String(body.id || ""))) await st.delete("toy-" + body.id);
+      else if ([1, 2, 3, 4].includes(body.key)) await st.delete(keyOf(body.key));
+    }
+    const toys = (await load()).map((t) => {
+      const mine = t.uid === String(user.id);
+      return { slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine, key: mine ? t.n : undefined, id: admin ? t.id : undefined };
+    });
     return out(200, { toys, admin });
   }
 

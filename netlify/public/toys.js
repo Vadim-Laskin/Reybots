@@ -64,7 +64,8 @@
     return a === 1 && b !== 11 ? "игрушка" : a >= 2 && a <= 4 && (b < 12 || b > 14) ? "игрушки" : "игрушек";
   }
 
-  function mine() { return data.toys.filter(function (t) { return t.mine; })[0]; }
+  var MAX_TOYS = 4, moveToy = null, editing = null; // editing — своя игрушка в мастерской, null — новая
+  function mineAll() { return data.toys.filter(function (t) { return t.mine; }); }
 
   // картинка игрушки: нарисованная нейросетью или собранная из формы, цвета и узора
   function pic(t, size) {
@@ -88,17 +89,17 @@
       else if (header) header.after(banner);
       else return;
     }
-    var my = mine(), n = data.toys.length;
+    var own = mineAll(), my = own[own.length - 1], n = data.toys.length;
     var hang = el("span", "toy-hang");
     hang.append(pic(my || { shape: 5, color: 1, deco: 3 }, 62));
     var txt = el("span", "toy-txt");
-    txt.append(el("b", null, my ? "Твоя игрушка на ёлке" : "Создай свою игрушку!"),
+    txt.append(el("b", null, my ? "Твоих игрушек на ёлке: " + own.length + " из " + MAX_TOYS : "Создай свою игрушку!"),
       el("small", null, n ? "Уже " + n + " " + plural(n) + " ›" : "Повесь первую ›"));
     banner.replaceChildren(hang, txt);
   }
 
   /* ---------- объёмная ёлка: хвоя и места расположены по кругу и крутятся вместе ---------- */
-  var COUNTS = [3, 4, 6, 7, 8, 10, 11, 12, 14]; // мест на каждом ярусе, всего 75 (столько же проверяет сервер)
+  var COUNTS = [3, 4, 6, 8, 10, 11, 12, 14, 16]; // мест на каждом ярусе, всего 84 (столько же проверяет сервер)
   var SLOTS = [];
   COUNTS.forEach(function (n, level) {
     for (var j = 0; j < n; j++) SLOTS.push({ level: level, a: (j + (level % 2) * 0.5) / n * 6.2832 });
@@ -311,7 +312,7 @@
       } else {
         b.setAttribute("aria-label", "Свободное место");
         b.textContent = "+";
-        b.onclick = function () { choose(i); };
+        b.onclick = function () { tapFree(i); };
       }
       tree.append(b);
       nodes.push({ slot: i, b: b });
@@ -319,20 +320,50 @@
     place();
   }
 
+  function button(cls, text, fn) {
+    var b = el("button", cls, text);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  }
+
   function about(t) {
     restUntil = performance.now() + 5000;
-    info.replaceChildren(el("b", null, t.name), el("span", null, t.wish ? " — " + t.wish : ""));
-    if (data.admin && t.id && !t.mine) {
-      var x = el("button", "toy-del", "Снять");
-      x.type = "button";
-      x.onclick = function () { send("toy_del", { id: t.id }); };
-      info.append(x);
+    moveToy = null;
+    info.replaceChildren(el("b", null, t.mine ? "Твоя игрушка" : t.name), el("span", null, t.wish ? " — " + t.wish : ""));
+    if (t.mine) {
+      var row = el("div", "toy-acts");
+      row.append(
+        button("toy-act", "Перевесить", function () {
+          moveToy = t;
+          restUntil = performance.now() + 8000;
+          info.textContent = "Нажми «+», куда её перевесить";
+        }),
+        button("toy-act", "Изменить", function () { choose(t.slot, t); }),
+        button("toy-del", "Снять", function () { send("toy_del", { key: t.key }); }));
+      info.append(row);
+    } else if (data.admin && t.id) {
+      info.append(button("toy-del", "Снять", function () { send("toy_del", { id: t.id }); }));
     }
+  }
+
+  // нажали на свободное место: перевесить выбранную или сделать новую
+  function tapFree(i) {
+    if (moveToy) {
+      var t = moveToy;
+      moveToy = null;
+      return send("toy_set", { key: t.key, slot: i, shape: t.shape, color: t.color, deco: t.deco, wish: t.wish, img: "", keep: !!t.img });
+    }
+    if (mineAll().length >= MAX_TOYS) {
+      info.textContent = "Все " + MAX_TOYS + " игрушки уже висят. Нажми на свою, чтобы перевесить или снять.";
+      return;
+    }
+    choose(i);
   }
 
   /* ---------- мастерская: открывается после выбора места ---------- */
   var STYLES = [["glass", "Стекло"], ["plush", "Плюш"], ["comic", "Комикс"], ["retro", "Как в детстве"], ["clay", "Пластилин"], ["gold", "Золото"]];
-  var draft, busy = false, info, preview, err, saveBtn, delBtn, editor, hint, headH = 90;
+  var draft, busy = false, info, preview, err, saveBtn, editor, hint, headH = 90;
 
   function chips(title, items, key, paintChip) {
     var wrap = el("div", "toy-row");
@@ -405,12 +436,12 @@
       renderBanner();
       if (!modal) return;
       sel = -1;
+      moveToy = editing = null;
       editor.hidden = true;
       renderSlots();
-      delBtn.hidden = !mine();
       draft = null;
       hint.textContent = hintText();
-      info.textContent = action === "toy_set" ? "Повесил! Твоя игрушка светится." : "";
+      info.textContent = action === "toy_set" ? "Повесил! Твои игрушки светятся." : "";
       camTo(camY);
       restUntil = performance.now() + 4000;
       if (action === "toy_set") modal.querySelectorAll(".toy-on.my").forEach(function (b) { b.classList.add("new"); });
@@ -420,15 +451,17 @@
   }
 
   function hintText() {
-    return mine() ? "Крути вбок, тяни вверх и вниз. «+» — перевесить или сделать новую." : "Крути вбок, тяни вверх и вниз. Нажми «+», где повесить.";
+    var n = mineAll().length;
+    return n >= MAX_TOYS ? "Все " + MAX_TOYS + " игрушки на ёлке. Нажми на свою, чтобы изменить." : "Нажми «+», где повесить. Твоих игрушек: " + n + " из " + MAX_TOYS + ".";
   }
 
-  function choose(i) {
+  function choose(i, toy) {
     sel = i;
+    editing = toy || null;
+    moveToy = null;
     renderSlots();
     info.textContent = "";
-    var my = mine();
-    if (!draft) draft = my ? { mode: my.img ? "ai" : "own", img: my.img, keep: !!my.img, shape: my.shape, color: my.color, deco: my.deco, wish: my.wish, desc: "", style: 0 }
+    draft = toy ? { mode: toy.img ? "ai" : "own", img: toy.img, keep: !!toy.img, shape: toy.shape, color: toy.color, deco: toy.deco, wish: toy.wish, desc: "", style: 0 }
       : { mode: "ai", img: "", shape: 0, color: 0, deco: 3, wish: "", desc: "", style: 0 };
     buildEditor();
     editor.hidden = false;
@@ -447,11 +480,11 @@
   function buildEditor() {
     preview = el("div", "toy-preview");
     err = el("p", "toy-err");
-    saveBtn = el("button", "toy-save", mine() ? "Перевесить сюда" : "Повесить сюда");
+    saveBtn = el("button", "toy-save", editing ? "Сохранить" : "Повесить сюда");
     saveBtn.type = "button";
     saveBtn.onclick = function () {
       var ai = draft.mode === "ai";
-      send("toy_set", { slot: sel, shape: draft.shape, color: draft.color, deco: draft.deco, wish: draft.wish, img: ai && !draft.keep ? draft.img : "", keep: ai && !!draft.keep });
+      send("toy_set", { key: editing ? editing.key : 0, slot: sel, shape: draft.shape, color: draft.color, deco: draft.deco, wish: draft.wish, img: ai && !draft.keep ? draft.img : "", keep: ai && !!draft.keep });
     };
 
     var desc = el("input", "toy-wish");
@@ -506,7 +539,7 @@
     x.setAttribute("aria-label", "Свернуть мастерскую");
     x.onclick = dismiss;
     var title = el("div", "toy-title");
-    title.append(el("b", null, "Моя игрушка"), x);
+    title.append(el("b", null, editing ? "Моя игрушка" : "Новая игрушка"), x);
     editor.replaceChildren(title, tabs, preview, aiBox, own, wish, err, saveBtn);
     sync();
   }
@@ -546,12 +579,9 @@
     info = el("p", "toy-info");
     editor = el("div", "toy-sheet");
     editor.hidden = true;
-    delBtn = el("button", "toy-del", "Снять мою игрушку");
-    delBtn.type = "button";
-    delBtn.hidden = !mine();
-    delBtn.onclick = function () { send("toy_del"); };
+    moveToy = editing = null;
     var foot = el("div", "toy-foot");
-    foot.append(info, delBtn);
+    foot.append(info);
     modal.append(tree, head, foot, editor);
     document.body.append(modal);
     VW = modal.clientWidth;
@@ -562,7 +592,7 @@
     canvas.width = VW * DPR;
     canvas.height = VH * DPR;
     if (!needles) makeSprites();
-    var my = mine();
+    var my = mineAll()[0];
     camY = minCam();
     if (my) { // своя игрушка сразу перед глазами
       rot = -SLOTS[my.slot].a;
@@ -576,7 +606,7 @@
     restUntil = performance.now() + 1000;
     autoSpin();
     // пока окно было закрыто, могли повесить новые игрушки
-    call("toys").then(function (j) { data = j; renderBanner(); if (modal) { renderSlots(); delBtn.hidden = !mine(); } }).catch(function () {});
+    call("toys").then(function (j) { data = j; renderBanner(); if (modal) { renderSlots(); hint.textContent = hintText(); } }).catch(function () {});
   }
 
   var css = document.createElement("style");
@@ -613,6 +643,7 @@
     ".toy-tabs{display:flex;gap:8px;margin:8px 0}.toy-tab{flex:1;padding:10px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:14px}.toy-tab.on{border-color:var(--accent)}" +
     ".toy-empty{display:flex;align-items:center;height:120px;color:var(--muted);font-size:13px}" +
     ".toy-gen{width:100%;margin-top:12px;padding:12px;border:2px solid var(--accent);border-radius:14px;background:none;color:var(--text);font:inherit;font-weight:700}.toy-gen:disabled,.toy-save:disabled{opacity:.5}" +
+    ".toy-acts{display:flex;justify-content:center;gap:8px;margin-top:8px}.toy-act{padding:8px 14px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-size:14px}" +
     ".toy-info{margin:0;max-width:100%;padding:8px 14px;border-radius:14px;background:rgba(8,12,40,.85);text-align:center;font-size:14px;overflow-wrap:anywhere}.toy-info:empty{display:none}" +
     ".toy-title{display:flex;align-items:center;justify-content:space-between;font-size:17px}.toy-preview{display:flex;justify-content:center}" +
     ".toy-label{margin:10px 0 6px;color:var(--muted);font-size:13px}.toy-row{display:flex;flex-wrap:wrap;gap:8px}" +

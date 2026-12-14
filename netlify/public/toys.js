@@ -226,7 +226,7 @@
       var tw = twigs[p.z < -.25 ? 0 : p.z < .55 ? 1 : 2][p.k][Math.round((1 - s) / 2 * (ANGLES - 1))], q = size / 86;
       g.drawImage(tw.img, x + tw.x * q, p.sy + tw.y * q, tw.img.width * q, tw.img.height * q);
     }
-    star(g, cx, 31 * Z - camY, 21 * Z);
+    star(g, cx, 17 * Z - camY, 21 * Z);
   }
 
   function place() {
@@ -294,7 +294,7 @@
     camY = Math.max(min, Math.min(Math.max(min, 470 * ZOOM - VH + under), camY - dy));
   }
 
-  function minCam() { return 10 * ZOOM - headH - 10; } // звезда сразу под заголовком
+  function minCam() { return -4 * ZOOM - headH - 10; } // звезда сразу под заголовком
 
   // пальцем или мышью: вбок крутим, вверх-вниз сдвигаем, с разгоном
   function drag(box) {

@@ -85,6 +85,77 @@
   // еловые ветки с огоньками сверху страницы: под содержимым, уезжают вместе с прокруткой
   var FIR = { from: "12-01", to: "01-10" };
 
+  // гирлянда на ветках: нажатие переключает режим, выбор запоминается на этом телефоне
+  var MODES = [["chase", "Бегущие огни"], ["pairs", "По очереди"], ["wave", "Плавная волна"], ["twinkle", "Мерцание"], ["rainbow", "Переливы"], ["flash", "Вспышки"], ["off", "Выключена"]];
+  var BULBS = ["#ff4d5e", "#ffc533", "#3ddc84", "#3fa9ff", "#c56bff"];
+
+  function garland(cab, safe) {
+    var host = cab ? document.body : document.querySelector("header");
+    if (!host) return;
+    var box = document.createElement("button"), tip = document.createElement("span"), mode = 0, timer = 0;
+    box.type = "button";
+    box.id = "garland";
+    box.setAttribute("aria-label", "Гирлянда: переключить режим");
+    try { var saved = localStorage.getItem("garland"); MODES.forEach(function (m, i) { if (m[0] === saved) mode = i; }); } catch (e) {}
+
+    var css = document.createElement("style");
+    css.textContent =
+      "#garland{position:absolute;left:0;right:0;top:calc(" + safe + " + 2px);height:52px;width:100%;margin:0;padding:0;border:0;background:none;z-index:2;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+      "#garland svg{position:absolute;left:0;top:0;pointer-events:none}" +
+      "#garland i{position:absolute;width:10px;height:15px;margin-left:-5px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;background:var(--b);box-shadow:0 0 9px 3px var(--b);pointer-events:none}" +
+      "#garland i::before{content:'';position:absolute;left:2px;top:-4px;width:6px;height:5px;border-radius:2px;background:#4b5a52}" +
+      "#garland span{position:absolute;left:50%;top:34px;translate:-50% 0;padding:4px 10px;border-radius:10px;background:rgba(10,14,20,.85);color:#fff;font:600 12px system-ui;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}" +
+      "#garland span.show{opacity:1}" +
+      "#garland.chase i{animation:g-blink 1.2s infinite;animation-delay:calc(var(--i)*.15s - 30s)}" +
+      "#garland.pairs i{animation:g-blink 1.1s steps(1) infinite;animation-delay:calc(var(--odd)*.55s - 30s)}" +
+      "#garland.wave i{animation:g-soft 2.6s ease-in-out infinite;animation-delay:calc(var(--i)*.18s - 30s)}" +
+      "#garland.twinkle i{animation:g-blink var(--d) ease-in-out infinite;animation-delay:calc(var(--r)*-1s)}" +
+      "#garland.rainbow i{animation:g-hue 4s linear infinite;animation-delay:calc(var(--i)*.25s - 30s)}" +
+      "#garland.flash i{animation:g-flash 1.6s infinite}" +
+      "#garland.off i{opacity:.35;box-shadow:none}" +
+      "@keyframes g-blink{0%,45%{opacity:1}55%,90%{opacity:.25;box-shadow:none}}" +
+      "@keyframes g-soft{50%{opacity:.2;box-shadow:0 0 2px 0 var(--b)}}" +
+      "@keyframes g-hue{to{filter:hue-rotate(360deg)}}" +
+      "@keyframes g-flash{0%,8%,16%{opacity:1}4%,12%,30%,100%{opacity:.2;box-shadow:none}}" +
+      "@media (prefers-reduced-motion:reduce){#garland i{animation:none!important}}";
+    document.head.appendChild(css);
+
+    function build() {
+      var w = box.clientWidth, spans = Math.max(3, Math.round(w / 130)), sw = w / spans, sag = 14;
+      var d = "M0 4", i, n = Math.floor(w / 25);
+      for (i = 0; i < spans; i++) d += " Q" + (sw * (i + .5)) + " " + (4 + sag * 2) + " " + (sw * (i + 1)) + " 4";
+      box.innerHTML = '<svg width="' + w + '" height="40" fill="none" stroke="#25352c" stroke-width="2"><path d="' + d + '"/></svg>';
+      for (i = 0; i < n; i++) {
+        var x = (i + .5) * w / n, t = (x % sw) / sw, b = document.createElement("i");
+        b.style.left = x + "px";
+        b.style.top = (4 + 4 * sag * t * (1 - t) + 3) + "px";
+        b.style.setProperty("--b", BULBS[i % BULBS.length]);
+        b.style.setProperty("--i", i);
+        b.style.setProperty("--odd", i % 2);
+        b.style.setProperty("--r", (Math.random() * 3).toFixed(2));
+        b.style.setProperty("--d", (.9 + Math.random() * 1.8).toFixed(2) + "s");
+        box.appendChild(b);
+      }
+      box.appendChild(tip);
+    }
+
+    box.onclick = function () {
+      mode = (mode + 1) % MODES.length;
+      box.className = MODES[mode][0];
+      tip.textContent = MODES[mode][1];
+      tip.classList.add("show");
+      clearTimeout(timer);
+      timer = setTimeout(function () { tip.classList.remove("show"); }, 1300);
+      try { localStorage.setItem("garland", MODES[mode][0]); } catch (e) {}
+      try { Telegram.WebApp.HapticFeedback.impactOccurred("light"); } catch (e) {}
+    };
+    box.className = MODES[mode][0];
+    host.appendChild(box);
+    build();
+    var width = box.clientWidth;
+    addEventListener("resize", function () { if (box.clientWidth !== width) { width = box.clientWidth; build(); } });
+  }
+
   function fir() {
     var q = "";
     try { q = new URLSearchParams(location.search).get("festive") || ""; } catch (e) {}
@@ -116,6 +187,7 @@
     // чтобы заголовки читались поверх хвои (особенно в светлой теме)
     s.textContent += "h1,.hi,.screen>.link{text-shadow:0 0 4px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}";
     document.head.appendChild(s);
+    garland(cab, safe);
     document.documentElement.dataset.fir = "1"; // по этой отметке toys.js вешает игрушки
     return true;
   }

@@ -110,6 +110,21 @@
   var half = function (y) { return 14 + (y - 40) / 390 * 156; }; // радиус ёлки на высоте y
   var ANGLES = 13, SWING = 1.05; // веточки заранее нарисованы под разными углами — так кадр рисуется быстро
 
+  // качество подстраивается под телефон: 0 — всё, 1 — попроще (меньше хвои и пикселей), 2 — ещё и не крутится сама
+  var quality = 0;
+  try { quality = Math.min(2, Math.max(0, +localStorage.getItem("toyq") || 0)); } catch (e) {}
+  function sharpness() {
+    DPR = quality ? .7 : 1; // на весь экран хватает и этого, зато крутится плавнее
+    canvas.width = Math.round(VW * DPR);
+    canvas.height = Math.round(VH * DPR);
+  }
+  function lower() {
+    quality++;
+    try { localStorage.setItem("toyq", quality); } catch (e) {}
+    sharpness();
+    spin();
+  }
+
   function makeSprites() {
     var seed = 5, rnd = function (a, z) { seed = (seed * 16807) % 2147483647; return a + seed / 2147483647 * (z - a); };
     var flat = [11, 16, 22].map(function (tone) {
@@ -209,6 +224,7 @@
     var seen = [];
     for (var i = 0; i < needles.length; i++) {
       var p = needles[i];
+      if (quality && !p.light && i % 3 === 2) continue; // на слабом телефоне хвои меньше, но веточки крупнее
       p.z = Math.cos(p.a + rot);
       var y = (p.y + p.r * p.z * .07) * Z - camY;
       if (y < -60 || y > VH + 60 || (p.light && p.z < -.1) || p.z < -.45) continue; // дальнюю сторону всё равно закрывает основа
@@ -220,7 +236,7 @@
     for (i = 0; i < seen.length; i++) {
       p = seen[i];
       var s = Math.sin(p.a + rot), x = cx + p.r * s * Z;
-      var size = (p.light ? p.light : p.len) * Z;
+      var size = (p.light ? p.light : p.len * (quality ? 1.2 : 1)) * Z;
       if (x < -size || x > VW + size) continue;
       if (p.light) { g.drawImage(glow, x - size / 2, p.sy - size / 2, size, size); continue; }
       var tw = twigs[p.z < -.25 ? 0 : p.z < .55 ? 1 : 2][p.k][Math.round((1 - s) / 2 * (ANGLES - 1))], q = size / 86;
@@ -241,8 +257,10 @@
       if (!n.shown) { n.b.style.visibility = "visible"; n.shown = true; }
       var k = .78 + .34 * Math.max(0, z);
       n.b.style.transform = "translate3d(" + (x - 30).toFixed(1) + "px," + (top - 30).toFixed(1) + "px,0) scale(" + k.toFixed(2) + ")";
-      n.b.style.zIndex = 10 + Math.round(z * 9);
-      n.b.style.opacity = z > .55 ? 1 : (.45 + z).toFixed(2);
+      // стиль меняем, только когда значение правда изменилось: так телефону меньше работы
+      var zi = 10 + Math.round(z * 9), op = z > .55 ? "1" : (Math.round((.45 + z) * 20) / 20).toString();
+      if (n.zi !== zi) n.b.style.zIndex = n.zi = zi;
+      if (n.op !== op) n.b.style.opacity = n.op = op;
     });
   }
 
@@ -276,14 +294,24 @@
   // пока никто не трогает, ёлка медленно крутится сама (30 кадров в секунду хватает)
   function autoSpin() {
     cancelAnimationFrame(spinner);
-    var last = performance.now();
+    var last = performance.now(), prev = 0, from = last + 1800, sum = 0, count = 0;
     spinner = requestAnimationFrame(function step(t) {
       if (!modal) return;
       spinner = requestAnimationFrame(step);
+      // пока ёлка движется, следим за частотой кадров: не успевает телефон — упрощаем
+      var gap = t - prev;
+      prev = t;
+      if (quality < 2 && !calm && editor.hidden && t > from && (touching || t >= restUntil) && gap < 400) {
+        sum += gap;
+        if (++count >= 45) {
+          if (sum / count > (quality ? 45 : 25)) { lower(); from = t + 800; }
+          sum = count = 0;
+        }
+      }
       if (t - last < 32) return;
       var dt = Math.min(.1, (t - last) / 1000);
       last = t;
-      if (calm || touching || t < restUntil || !editor.hidden) return;
+      if (calm || quality > 1 || touching || t < restUntil || !editor.hidden) return;
       rot += .11 * dt;
       spin();
     });
@@ -584,6 +612,7 @@
     if (!modal) return;
     var gone = modal;
     modal = null; canvas = null; nodes = []; touching = false;
+    document.documentElement.classList.remove("toy-open");
     if (calm || now === true) gone.remove();
     else {
       gone.classList.add("out");
@@ -623,9 +652,7 @@
     VH = modal.clientHeight;
     headH = head.offsetHeight;
     ZOOM = Math.max(1.65, Math.min(2.1, VH / 430));
-    DPR = 1; // на весь экран хватает и этого, зато крутится плавнее
-    canvas.width = VW * DPR;
-    canvas.height = VH * DPR;
+    sharpness();
     if (!needles) makeSprites();
     var my = mineAll()[0];
     camY = minCam();
@@ -638,6 +665,8 @@
     paint();
     var opened = modal;
     setTimeout(function () { opened.classList.remove("in"); }, 1200);
+    // когда ёлка закрыла экран, всё под ней не рисуем и не анимируем
+    setTimeout(function () { if (modal === opened) document.documentElement.classList.add("toy-open"); }, 350);
     restUntil = performance.now() + 1000;
     autoSpin();
     // пока окно было закрыто, могли повесить новые игрушки
@@ -660,6 +689,7 @@
     ".toy-foot>*{pointer-events:auto}" +
     ".toy-sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:62%;z-index:40;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--bg);color:var(--text);box-shadow:0 -8px 30px rgba(0,0,0,.4)}" +
     ".toy-sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}.toy-sheet[hidden]{display:block;visibility:hidden;transform:translateY(105%);transition:transform .25s ease-in,visibility 0s .25s}" +
+    ".toy-open body>:not(.toy-modal){visibility:hidden}.toy-open body>:not(.toy-modal),.toy-open body>:not(.toy-modal) *{animation-play-state:paused!important}" +
     // открытие, закрытие и появление игрушек
     ".toy-modal{animation:toy-show .3s ease both}.toy-modal.out{animation:toy-hide .27s ease both;pointer-events:none}" +
     ".toy-modal.in .toy-tree{animation:toy-grow .6s cubic-bezier(.2,.8,.2,1) both}.toy-modal.in .toy-on>*,.toy-modal.in .toy-on.free{animation:toy-fade .5s .35s ease both}" +

@@ -46,6 +46,8 @@
 .pl-seek input{flex:1;min-width:0;accent-color:var(--accent);height:18px}
 .pl-vid{position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;margin-bottom:12px;background:#000;padding:0}
 .pl-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pl-acts{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
+.pl-acts button{border-radius:16px;padding:10px 14px;color:var(--text);font:inherit;font-size:14px;font-weight:600}
 .pl-empty{text-align:center;color:var(--muted);padding:30px 10px}
 .pl-note{font-size:12px;color:var(--muted);margin:0 2px 12px;line-height:1.4}`;
   document.head.append(el("style", null, css));
@@ -74,9 +76,9 @@
   };
 
   let built = false, LIST = [], CUR = -1, GENRES = [], MODE = "chart", REQ = 0, FULL = false;
-  let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, ui = {};
+  let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, actBox, ui = {}, STUCK = 0;
   // YouTube: плеер создаётся при первой песне, пока играет другое — на паузе
-  let YT = null, YTREADY = null, YTSTATE = -1, TICK = 0, ENGINE = "";
+  let lastWarn = "", YT = null, YTREADY = null, YTSTATE = -1, TICK = 0, ENGINE = "";
   const keyOf = (t) => (t ? t.yt || t.url : "");
   let CURKEY = "";
 
@@ -91,7 +93,7 @@
           playerVars: { playsinline: 1, rel: 0, modestbranding: 1, fs: 1, origin: location.origin },
           events: {
             onReady: () => resolve(YT),
-            onStateChange: (e) => { YTSTATE = e.data; if (e.data === 0) step(1, true); paint(); },
+            onStateChange: (e) => { YTSTATE = e.data; if (e.data === 1) clearStuck(); if (e.data === 0) step(1, true); paint(); },
             onError: () => { fail(new Error("Это видео нельзя воспроизвести здесь. Пробую следующее")); step(1, true); },
           },
         });
@@ -140,6 +142,8 @@
     noteBox = el("div", "pl-note", "");
     vidBox = el("div", "pl-vid pl-glass");
     vidBox.hidden = true;
+    actBox = el("div", "pl-acts");
+    actBox.hidden = true;
 
     const form = el("form", "pl-search");
     qInput = el("input", "pl-glass");
@@ -190,7 +194,7 @@
     seek.append(ui.cur, ui.range, ui.dur);
     bar.append(top, seek);
 
-    root.append(bg, back, crumbs, h, hi, vidBox, noteBox, form, chipsBox, listBox, bar);
+    root.append(bg, back, crumbs, h, hi, vidBox, noteBox, actBox, form, chipsBox, listBox, bar);
     document.body.append(root);
 
     ui.range.oninput = () => {
@@ -244,9 +248,51 @@
     paint();
   }
 
+  function clearStuck() {
+    clearTimeout(STUCK);
+    actBox.hidden = true;
+    actBox.replaceChildren();
+    setNote(FULL ? "" : lastWarn);
+  }
+
+  // видео не пошло за 8 секунд: чаще всего YouTube просит подтвердить, что это не бот
+  function showStuck(t) {
+    noteBox.textContent = "Видео не запустилось: YouTube, похоже, просит подтвердить, что вы не бот. Нажми «Войти» в рамке видео (лучше без VPN) или включи фрагмент.";
+    noteBox.hidden = false;
+    actBox.replaceChildren();
+    const mk = (label, fn) => {
+      const b = el("button", "pl-glass", label);
+      b.type = "button";
+      b.onclick = fn;
+      actBox.append(b);
+    };
+    mk("Фрагмент 30 с", async () => {
+      try {
+        const j = await api("player_preview", { q: (t.artist + " " + t.title).trim() });
+        if (!j.track || CURKEY !== t.yt) return fail(new Error("Фрагмент не нашёлся"));
+        ytCall("pauseVideo");
+        ENGINE = "audio";
+        vidBox.hidden = true;
+        clearStuck();
+        audio.src = j.track.url;
+        audio.play().catch(() => {});
+        noteBox.textContent = "Играет 30-секундный фрагмент.";
+        noteBox.hidden = false;
+        paint();
+      } catch (e) { fail(e); }
+    });
+    mk("Открыть на YouTube", () => {
+      const u = "https://www.youtube.com/watch?v=" + encodeURIComponent(t.yt);
+      try { if (window.Telegram && Telegram.WebApp && Telegram.WebApp.openLink) return Telegram.WebApp.openLink(u); } catch {}
+      window.open(u, "_blank");
+    });
+    actBox.hidden = false;
+  }
+
   async function playAt(i) {
     const t = LIST[i];
     if (!t) return;
+    clearStuck();
     CUR = i;
     CURKEY = keyOf(t);
     const wasYt = ENGINE === "yt";
@@ -258,6 +304,7 @@
         await loadYT();
         if (CURKEY !== t.yt) return; // пока грузился плеер, выбрали другое
         ytCall("loadVideoById", t.yt);
+        STUCK = setTimeout(() => { if (CURKEY === t.yt && ENGINE === "yt" && YTSTATE !== 1 && YTSTATE !== 3) showStuck(t); }, 8000);
       } catch (e) { fail(e); }
     } else {
       if (wasYt) ytCall("pauseVideo");
@@ -316,6 +363,7 @@
       LIST = j.tracks || [];
       CUR = CURKEY ? LIST.findIndex((t) => keyOf(t) === CURKEY) : -1;
       FULL = !!j.full;
+      lastWarn = j.warn || "";
       setNote(j.warn);
       renderList();
       if (mode !== "search") chipsBox.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === chip));

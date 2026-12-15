@@ -732,6 +732,18 @@ async function main(event, ctx) {
     if (!admin) return out(403, { error: "Плеер пока только для админа" });
     const PLAYER_GENRES = { "Поп": "русский поп", "Рэп": "русский рэп", "Рок": "русский рок", "Инди": "русское инди", "Электроника": "русская электроника", "Шансон": "русский шансон", "Классика": "классическая музыка", "Джаз": "джаз" };
     const action = String(body.action);
+    // 30-секундный фрагмент того же трека: запасной вариант, если встроенный YouTube не запустился
+    if (action === "player_preview") {
+      const q = typeof body.q === "string" ? body.q.trim().slice(0, 100) : "";
+      if (!q) return out(400, { error: "Пустой запрос" });
+      try {
+        const t = (await require("../../lib/music/free").search(q, 5))[0];
+        return out(200, { track: t || null });
+      } catch (e) {
+        console.log("player preview error:", e.message);
+        return out(502, { error: "Не получилось найти фрагмент" });
+      }
+    }
     let query = "", genre = "";
     if (action === "player_search") {
       query = typeof body.q === "string" ? body.q.trim() : "";

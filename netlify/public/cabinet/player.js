@@ -94,7 +94,7 @@
           events: {
             onReady: () => resolve(YT),
             onStateChange: (e) => { YTSTATE = e.data; if (e.data === 1) clearStuck(); if (e.data === 0) step(1, true); paint(); },
-            onError: () => { fail(new Error("Это видео нельзя воспроизвести здесь. Пробую следующее")); step(1, true); },
+            onError: () => { if (CUR >= 0 && ENGINE === "yt") showStuck(LIST[CUR]); },
           },
         });
       };
@@ -209,8 +209,7 @@
     audio.addEventListener("ended", () => step(1, true));
     audio.addEventListener("error", () => {
       if (CUR < 0 || ENGINE !== "audio") return;
-      fail(new Error("Не получилось воспроизвести трек. Пробую следующий"));
-      step(1, true);
+      fail(new Error("Не получилось воспроизвести трек"));
     });
   }
 

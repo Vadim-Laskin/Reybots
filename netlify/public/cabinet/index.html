@@ -57,7 +57,7 @@ h1{font-size:26px}
 .item .ic{position:relative;width:clamp(58px,19vw,78px);height:clamp(58px,19vw,78px);flex:none;border-radius:36%;background:rgba(var(--c),.18);color:rgb(var(--c));display:flex;align-items:center;justify-content:center}
 .item .ic .i{width:52%;height:52%}
 .item b{display:block;max-width:100%;font-size:clamp(14px,4.3vw,17px);line-height:1.2}
-#go-schedule{--c:139,123,255}#go-news{--c:56,168,245}#go-bells{--c:245,176,40}#go-mine{--c:236,90,180}#go-ideas{--c:230,196,30}#go-hw{--c:46,196,120}#go-mat{--c:32,196,200}#go-bd{--c:255,100,112}#go-games{--c:155,123,255}#go-apanel{--c:150,160,190}#go-lehi{--c:255,140,70}#go-knights{--c:90,130,255}
+#go-schedule{--c:139,123,255}#go-news{--c:56,168,245}#go-bells{--c:245,176,40}#go-mine{--c:236,90,180}#go-ideas{--c:230,196,30}#go-hw{--c:46,196,120}#go-mat{--c:32,196,200}#go-bd{--c:255,100,112}#go-games{--c:155,123,255}#go-player{--c:255,120,180}#go-apanel{--c:150,160,190}#go-lehi{--c:255,140,70}#go-knights{--c:90,130,255}
 .tbadge.soft{background:rgba(var(--c),.3);color:var(--text);animation:none}
 .tbadge{position:absolute;top:10px;right:10px;min-width:24px;height:24px;padding:0 7px;box-sizing:border-box;border-radius:12px;background:#ff5d6c;color:#fff;font:700 13px/24px sans-serif;font-style:normal;animation:t-beat 1.6s ease-in-out infinite}
 
@@ -663,6 +663,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
     <button class="item" id="go-bd"><div class="ic"><span class="i" data-i="gift"></span></div><b>День рождения</b></button>
     <button class="item" id="go-knights"><div class="ic"><span class="i" data-i="shield"></span></div><b>Реестр</b></button>
     <button class="item" id="go-games"><div class="ic"><span class="i" data-i="play"></span></div><b>Игры</b></button>
+    <button class="item" id="go-player"><div class="ic"><span class="i" data-i="music"></span></div><b>Плеер</b></button>
     <button class="item" id="go-lehi" hidden><div class="ic"><span class="i" data-i="users"></span></div><b>Имена Лёхи</b></button>
     <button class="item" id="go-apanel" hidden><div class="ic"><span class="i" data-i="shield"></span></div><b>Админ-панель</b><i class="tbadge" id="ap-badge" hidden></i></button>
   </div>
@@ -3433,7 +3434,7 @@ const ADMIN_TREE = [
     rows: [
       { icon: "headphones", title: "Звуки", desc: "Все звуки на стикеры", count: () => ITEMS.length, open: () => show("admin") },
       { icon: "homework", title: "Домашка", desc: "Кто и что загрузил", count: () => HW.filter((h) => !h.posted).length, hot: true, open: () => { renderHwAdmin(); show("hwadmin"); } },
-      { icon: "music", title: "Плеер", desc: "Популярная русская музыка", open: () => window.ReyPlayer.open() },
+      { icon: "music", title: "Плеер", desc: "Популярная русская музыка", open: () => window.ReyPlayer.open("apanel") },
     ],
   },
   {
@@ -4262,6 +4263,7 @@ $("#go-bells").onclick = () => show("bells");
 $("#go-ideas").onclick = () => { renderIdeas(); show("ideas"); };
 $("#go-hw").onclick = openHwList;
 $("#go-games").onclick = openGamesApp;
+$("#go-player").onclick = () => window.ReyPlayer.open("home");
 $("#go-lehi").onclick = openLehi;
 $("#go-knights").onclick = () => openKnights("home");
 $("#go-apanel").onclick = () => { if (INFO?.isAdmin) { renderApanel(); show("apanel"); } };

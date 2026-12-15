@@ -730,10 +730,11 @@ async function main(event, ctx) {
   // плеер: пока только админу. С ключом YOUTUBE_API_KEY играют полные песни (lib/music/youtube.js),
   // без ключа или при исчерпанной квоте — бесплатные 30-секундные фрагменты (lib/music/free.js)
   if (/^player_/.test(String(body.action))) {
-    // своя библиотека mp3 (lib/music/library.js): открыта админу, остальным участникам — при PLAYER_FOR_ALL=1
+    // общая библиотека mp3 (lib/music/library.js): загружают и слушают все участники, удаляет только админ.
+    // Закрыть её для всех, кроме админа, можно переменной окружения PLAYER_FOR_ALL=0
     if (/^player_(lib|up_start|up_chunk|up_done|get|edit|del)$/.test(String(body.action))) {
-      if (!admin && process.env.PLAYER_FOR_ALL !== "1") return out(403, { error: "Плеер пока только для админа" });
-      const r = await require("../../lib/music/library").handle(st, user.id, body);
+      if (!admin && process.env.PLAYER_FOR_ALL === "0") return out(403, { error: "Плеер пока только для админа" });
+      const r = await require("../../lib/music/library").handle(st, { id: user.id, name: user.first_name || user.name || user.username || "", admin }, body);
       return out(r.status, r.obj);
     }
     if (!admin) return out(403, { error: "Плеер пока только для админа" });

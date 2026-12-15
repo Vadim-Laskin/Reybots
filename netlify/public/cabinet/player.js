@@ -1,6 +1,6 @@
 /* Плеер. Стеклянный интерфейс.
-   «Моя музыка»: человек сам загружает свои mp3 (личная библиотека, lib/music/library.js). Название, исполнитель
-   и обложка берутся из тегов файла (id3.js), перед сохранением человек всё проверяет и правит.
+   «Библиотека»: общая, mp3 загружают и слушают все участники, удалять может только админ (lib/music/library.js).
+   Название, исполнитель и обложка берутся из тегов файла (id3.js), перед сохранением человек всё проверяет и правит.
    «Обзор» (только админ): чарт и поиск. Полные песни играет встроенный YouTube (нужен YOUTUBE_API_KEY),
    без ключа или при проблемах — бесплатные 30-секундные фрагменты.
    Использует функции страницы кабинета: $, el, api, show, fail, ask, note, ico. */
@@ -110,8 +110,8 @@
   let built = false, LIST = [], CUR = -1, GENRES = [], MODE = "chart", REQ = 0, FULL = false;
   // вкладки и библиотека: MINE — свои треки (массив всегда один и тот же, его меняют на месте),
   // QUEUE — список, по которому идут «Далее/Назад»; LIST — то, что показано во вкладке «Обзор»
-  let TAB = "mine", MINE = [], MINE_LOADED = false, LIM = { tracks: 40, sizeMb: 15, chunk: 2621440 }, QUEUE = [], PLAYTOK = 0, SH = null;
-  let SHOWN = false, tabMine, tabBrowse, tabAdd, navBar, HI, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
+  let TAB = "mine", MINE = [], MINE_LOADED = false, LIM = { tracks: 150, perUser: 15, sizeMb: 15, chunk: 2621440 }, QUEUE = [], PLAYTOK = 0, SH = null;
+  let SHOWN = false, crumbsEl, tabMine, tabBrowse, tabAdd, navBar, HI, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
   const CACHE = new Map(), FETCH = new Map(); // id трека -> адрес собранного файла / идущая загрузка
   let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, actBox, ui = {}, STUCK = 0;
   // YouTube: плеер создаётся при первой песне, пока играет другое — на паузе
@@ -173,7 +173,7 @@
     back.append(ico("back"), document.createTextNode("Назад"));
     back.onclick = () => window.back();
 
-    const crumbs = el("div", "crumbs", "Админ-панель › Контент › Плеер");
+    crumbsEl = el("div", "crumbs", "Админ-панель › Контент › Плеер");
     const h = el("h1", null, "Плеер");
     const hi = el("div", "hi", "Популярная русская музыка");
 
@@ -190,7 +190,7 @@
       return b;
     };
     tabBrowse = nb("Обзор", "discover", () => setTab("browse"));
-    tabMine = nb("Моя музыка", "lib", () => setTab("mine"));
+    tabMine = nb("Библиотека", "lib", () => setTab("mine"));
     tabAdd = nb("Добавить", "plus", () => { setTab("mine"); fileIn.click(); });
     tabAdd.classList.add("add");
     if (isAdm) navBar.append(tabBrowse);
@@ -207,7 +207,7 @@
       fileIn.value = "";
       pickFile(f);
     };
-    const mineNote = el("div", "pl-note", "Библиотека личная: файлы видишь и слушаешь только ты. Название, исполнитель и обложка берутся из файла, перед сохранением их можно проверить и поправить. Загружай только то, что у тебя есть право слушать.");
+    const mineNote = el("div", "pl-note", "Общая библиотека: mp3 добавляют все, слушать могут все. Название, исполнитель и обложка берутся из файла, перед сохранением их можно проверить и поправить. Удалять треки может только админ. Загружай только то, на что у тебя есть право.");
     mineList = el("div", "pl-list");
     paneMine.append(fileIn, mineNote, mineList);
 
@@ -276,7 +276,7 @@
     imgIn.hidden = true;
     buildSheet();
 
-    root.append(bg, back, crumbs, h, hi, paneMine, paneBrowse, bar, navBar, imgIn, sheet.bg);
+    root.append(bg, back, crumbsEl, h, hi, paneMine, paneBrowse, bar, navBar, imgIn, sheet.bg);
     document.body.append(root);
 
     ui.range.oninput = () => {
@@ -311,7 +311,7 @@
     tabBrowse.classList.toggle("on", t === "browse");
     paneMine.hidden = t !== "mine";
     paneBrowse.hidden = t !== "browse";
-    HI.textContent = t === "mine" ? "Твоя музыка: свои mp3" : "Популярная русская музыка";
+    HI.textContent = t === "mine" ? "Общая библиотека группы" : "Популярная русская музыка";
     syncVid();
     if (t === "browse" && !LIST.length) load("player_chart", {}, "chart", chipsBox.firstChild);
     if (t === "mine" && !MINE_LOADED) loadMine();
@@ -332,7 +332,7 @@
   function renderRows(box, list, own) {
     box.replaceChildren();
     if (!list.length) {
-      box.append(el("div", "pl-empty", own ? "Здесь пока пусто. Нажми «Добавить» внизу и выбери свой mp3" : "Ничего не найдено"));
+      box.append(el("div", "pl-empty", own ? "Здесь пока пусто. Нажми «Добавить» внизу и загрузи первый mp3" : "Ничего не найдено"));
       return;
     }
     list.forEach((t, i) => {
@@ -344,7 +344,9 @@
       const cv = el("div", "pl-cv");
       cover(cv, t.cover);
       const tx = el("div", "pl-tx");
-      tx.append(el("b", null, t.title), el("small", null, t.artist || (own ? "Неизвестный исполнитель" : "")));
+      const isAdm = typeof INFO !== "undefined" && INFO && INFO.isAdmin;
+      const sub = (t.artist || (own ? "Неизвестный исполнитель" : "")) + (own && isAdm && t.by ? " · " + t.by : ""); // кто загрузил, видно админу
+      tx.append(el("b", null, t.title), el("small", null, sub));
       const eq = el("span", "pl-eq");
       eq.append(el("i"), el("i"), el("i"));
       r.append(n, cv, tx, eq);
@@ -357,7 +359,8 @@
           b.onclick = (e) => { e.stopPropagation(); fn(); };
           return b;
         };
-        r.append(mini("pencil", "Изменить", () => openEdit(t)), mini("trash", "Удалить", () => askDel(t)));
+        if (isAdm || t.mine) r.append(mini("pencil", "Изменить", () => openEdit(t)));
+        if (isAdm) r.append(mini("trash", "Удалить", () => askDel(t)));
       }
       r.onclick = () => (keyOf(t) === CURKEY ? toggle() : playAt(i, list));
       r.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onclick(); } };
@@ -406,16 +409,16 @@
         i.onerror = () => bad(new Error("Не получилось открыть картинку"));
         i.src = url;
       });
-      const S = 256, c = document.createElement("canvas");
+      const S = 160, c = document.createElement("canvas");
       c.width = c.height = S;
       const x = c.getContext("2d");
       x.fillStyle = "#fff";
       x.fillRect(0, 0, S, S);
       const m = Math.min(img.width, img.height);
       x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
-      for (const q of [0.8, 0.65, 0.5, 0.35]) {
+      for (const q of [0.72, 0.6, 0.48, 0.36, 0.28]) {
         const d = c.toDataURL("image/jpeg", q);
-        if (d.length <= 58000) return d;
+        if (d.length <= 23000) return d;
       }
       throw new Error("Картинка слишком сложная, выбери другую");
     } finally {
@@ -523,7 +526,8 @@
     if (!/\.mp3$/i.test(file.name) && file.type !== "audio/mpeg") return fail(new Error("Нужен файл в формате mp3"));
     if (file.size > LIM.sizeMb * 1048576) return fail(new Error(`Файл больше ${LIM.sizeMb} МБ`));
     if (file.size < 1024) return fail(new Error("Файл пустой"));
-    if (MINE.length >= LIM.tracks) return fail(new Error(`В библиотеке уже ${LIM.tracks} треков. Удали ненужные`));
+    if (MINE.length >= LIM.tracks) return fail(new Error("Библиотека заполнена. Пусть админ удалит ненужные треки"));
+    if (MINE.filter((t) => t.mine).length >= LIM.perUser) return fail(new Error(`Ты уже добавил ${LIM.perUser} треков, это максимум`));
     SH = { mode: "new", file, title: "", artist: "", cover: "", coverChanged: true, busy: true, durationMs: 0 };
     sheet.title.value = sheet.artist.value = "";
     sheet.title.disabled = sheet.artist.disabled = true;
@@ -598,7 +602,7 @@
       MINE.push(d.track);
       renderMine();
       closeSheet();
-      try { note("#ok", "Трек добавлен в библиотеку", 3000); } catch {}
+      try { note("#ok", "Трек добавлен в общую библиотеку", 3000); } catch {}
     } catch (e) {
       if (id) api("player_del", { id }).catch(() => {});
       if (SH) { busy(false, "Проверь данные трека"); }
@@ -750,7 +754,7 @@
     ui.next.disabled = QUEUE.length < 2;
     if ("mediaSession" in navigator && !t.yt) {
       try {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: t.album || "", artwork: t.cover ? [{ src: t.cover, sizes: "256x256" }] : [] });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: t.album || "", artwork: t.cover ? [{ src: t.cover, sizes: "160x160" }] : [] });
       } catch {}
     }
     paint();
@@ -863,8 +867,12 @@
     first.classList.add("on");
   }
 
-  function open() {
+  // from: откуда открыли («apanel» — из админ-панели, «home» — с главной); по кнопке «Назад» вернёмся туда же
+  function open(from) {
     build();
+    from = from === "apanel" ? "apanel" : "home";
+    PARENT.player = from;
+    crumbsEl.hidden = from !== "apanel";
     show("player");
     if (!SHOWN) {
       SHOWN = true;

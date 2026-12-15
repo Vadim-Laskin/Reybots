@@ -1268,7 +1268,7 @@ async function togglePlay(id, btn) {
 
 /* ---------- навигация ---------- */
 // куда ведёт «Назад» с вложенных экранов (по умолчанию на главную)
-const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", knights: "apanel", journal: "apanel", jrimp: "journal" };
+const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", player: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", knights: "apanel", journal: "apanel", jrimp: "journal" };
 function show(id) {
   stopAudio();
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
@@ -3433,6 +3433,7 @@ const ADMIN_TREE = [
     rows: [
       { icon: "headphones", title: "Звуки", desc: "Все звуки на стикеры", count: () => ITEMS.length, open: () => show("admin") },
       { icon: "homework", title: "Домашка", desc: "Кто и что загрузил", count: () => HW.filter((h) => !h.posted).length, hot: true, open: () => { renderHwAdmin(); show("hwadmin"); } },
+      { icon: "music", title: "Плеер", desc: "Популярная русская музыка", open: () => window.ReyPlayer.open() },
     ],
   },
   {
@@ -4468,5 +4469,6 @@ window.addEventListener("focus", onResume);
 try { tg?.onEvent("activated", onResume); } catch {}
 </script>
 <script src="/cabinet/journal.js"></script>
+<script src="/cabinet/player.js"></script>
 </body>
 </html>

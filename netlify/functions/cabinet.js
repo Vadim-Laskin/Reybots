@@ -726,6 +726,30 @@ async function main(event, ctx) {
     return out(200, { ok: true });
   }
 
+  // плеер: пока только админу; источник бесплатный, без ключа (lib/music/free.js)
+  if (/^player_/.test(String(body.action))) {
+    if (!admin) return out(403, { error: "Плеер пока только для админа" });
+    const PLAYER_GENRES = { "Поп": "русский поп", "Рэп": "русский рэп", "Рок": "русский рок", "Инди": "русское инди", "Электроника": "русская электроника", "Шансон": "русский шансон", "Классика": "классическая музыка", "Джаз": "джаз" };
+    try {
+      const free = require("../../lib/music/free");
+      if (body.action === "player_chart") return out(200, { tracks: await free.chart(), genres: Object.keys(PLAYER_GENRES) });
+      if (body.action === "player_search") {
+        const q = typeof body.q === "string" ? body.q.trim() : "";
+        if (!q || q.length > 100) return out(400, { error: "Пустой или слишком длинный запрос" });
+        return out(200, { tracks: await free.search(q) });
+      }
+      if (body.action === "player_genre") {
+        const q = PLAYER_GENRES[body.name];
+        if (!q) return out(400, { error: "Неизвестный жанр" });
+        return out(200, { tracks: await free.search(q) });
+      }
+    } catch (e) {
+      console.log("player error:", e.message);
+      return out(502, { error: "Не получилось загрузить музыку. Попробуй позже." });
+    }
+    return out(400, { error: "Неизвестное действие плеера" });
+  }
+
   if (body.action === "people") {
     if (!admin) return out(403, { error: "Только для админа" });
     let list = [];

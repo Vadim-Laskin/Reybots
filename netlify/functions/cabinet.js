@@ -458,6 +458,7 @@ const LOG_ACTIONS = {
   gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
   jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
   jr_set: "Журнал: изменил оценку", jr_col_del: "Журнал: удалил колонку", jr_import: "Журнал: импортировал оценки",
+  player_up_done: "Плеер: добавил трек", player_del: "Плеер: удалил трек",
   ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
 };
 const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_)/;
@@ -729,6 +730,12 @@ async function main(event, ctx) {
   // плеер: пока только админу. С ключом YOUTUBE_API_KEY играют полные песни (lib/music/youtube.js),
   // без ключа или при исчерпанной квоте — бесплатные 30-секундные фрагменты (lib/music/free.js)
   if (/^player_/.test(String(body.action))) {
+    // своя библиотека mp3 (lib/music/library.js): открыта админу, остальным участникам — при PLAYER_FOR_ALL=1
+    if (/^player_(lib|up_start|up_chunk|up_done|get|edit|del)$/.test(String(body.action))) {
+      if (!admin && process.env.PLAYER_FOR_ALL !== "1") return out(403, { error: "Плеер пока только для админа" });
+      const r = await require("../../lib/music/library").handle(st, user.id, body);
+      return out(r.status, r.obj);
+    }
     if (!admin) return out(403, { error: "Плеер пока только для админа" });
     const PLAYER_GENRES = { "Поп": "русский поп", "Рэп": "русский рэп", "Рок": "русский рок", "Инди": "русское инди", "Электроника": "русская электроника", "Шансон": "русский шансон", "Классика": "классическая музыка", "Джаз": "джаз" };
     const action = String(body.action);

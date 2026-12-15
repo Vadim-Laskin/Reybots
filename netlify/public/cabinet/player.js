@@ -1,7 +1,9 @@
-/* Плеер (пока только для админа): чарт России, поиск, жанры. Стеклянный интерфейс.
-   Полные песни играет встроенный плеер YouTube (нужен YOUTUBE_API_KEY на сервере).
-   Без ключа или при исчерпанной квоте сервер отдаёт бесплатные 30-секундные фрагменты (аудио-тег).
-   Использует функции страницы кабинета: $, el, api, show, fail. */
+/* Плеер. Стеклянный интерфейс.
+   «Моя музыка»: человек сам загружает свои mp3 (личная библиотека, lib/music/library.js). Название, исполнитель
+   и обложка берутся из тегов файла (id3.js), перед сохранением человек всё проверяет и правит.
+   «Обзор» (только админ): чарт и поиск. Полные песни играет встроенный YouTube (нужен YOUTUBE_API_KEY),
+   без ключа или при проблемах — бесплатные 30-секундные фрагменты.
+   Использует функции страницы кабинета: $, el, api, show, fail, ask, note, ico. */
 (function () {
   "use strict";
   const css = `
@@ -48,6 +50,31 @@
 .pl-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pl-acts{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
 .pl-acts button{border-radius:16px;padding:10px 14px;color:var(--text);font:inherit;font-size:14px;font-weight:600}
+.pl-tabs{display:flex;gap:8px;margin-bottom:14px}
+.pl-tabs button{flex:1;border-radius:18px;padding:11px 8px;color:var(--text);font:inherit;font-weight:700}
+.pl-tabs button.on{background:var(--accent);border-color:transparent;color:#fff}
+.pl-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:18px;padding:14px;font:inherit;font-weight:700;background:var(--accent);color:#fff;margin:0 0 14px}
+.pl-mini{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.pl-mini .i{width:19px;height:19px}
+.pl-row{cursor:pointer}
+.pl-sheet-bg{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.pl-sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 16px calc(var(--bot) + 18px);background:var(--card);color:var(--text)}
+.pl-sheet h2{font-size:20px;margin-bottom:12px}
+.pl-shead{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+.pl-shead .pl-cv{width:96px;height:96px;border-radius:16px}
+.pl-shead .pl-cv .i{width:36px;height:36px}
+.pl-cvb{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.pl-cvb button,.pl-sbtns button{border:1px solid var(--line);background:none;color:var(--text);border-radius:14px;padding:10px 12px;font:inherit;font-weight:600;font-size:14px}
+.pl-lbl{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.pl-in{width:100%;border:1px solid var(--line);background:rgba(128,128,128,.12);color:var(--text);border-radius:14px;padding:12px;font:inherit;outline:0}
+.pl-found{font-size:12.5px;line-height:1.35;margin-top:4px;color:var(--muted)}
+.pl-found.ok{color:var(--green)}.pl-found.no{color:var(--amber)}
+.pl-sbtns{display:flex;gap:8px;margin-top:16px}
+.pl-sbtns button{flex:1;padding:13px}
+.pl-sbtns .pl-go{background:var(--accent);border-color:transparent;color:#fff;font-weight:700}
+.pl-sbtns button:disabled{opacity:.5}
+.pl-prog{height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:14px}
+.pl-prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
 .pl-empty{text-align:center;color:var(--muted);padding:30px 10px}
 .pl-note{font-size:12px;color:var(--muted);margin:0 2px 12px;line-height:1.4}`;
   document.head.append(el("style", null, css));
@@ -76,10 +103,15 @@
   };
 
   let built = false, LIST = [], CUR = -1, GENRES = [], MODE = "chart", REQ = 0, FULL = false;
+  // вкладки и библиотека: MINE — свои треки (массив всегда один и тот же, его меняют на месте),
+  // QUEUE — список, по которому идут «Далее/Назад»; LIST — то, что показано во вкладке «Обзор»
+  let TAB = "mine", MINE = [], MINE_LOADED = false, LIM = { tracks: 40, sizeMb: 15, chunk: 2621440 }, QUEUE = [], PLAYTOK = 0, SH = null;
+  let tabMine, tabBrowse, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
+  const CACHE = new Map(), FETCH = new Map(); // id трека -> адрес собранного файла / идущая загрузка
   let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, actBox, ui = {}, STUCK = 0;
   // YouTube: плеер создаётся при первой песне, пока играет другое — на паузе
   let lastWarn = "", YT = null, YTREADY = null, YTSTATE = -1, TICK = 0, ENGINE = "";
-  const keyOf = (t) => (t ? t.yt || t.url : "");
+  const keyOf = (t) => (t ? (t.own ? "own:" + t.id : t.yt || t.url) : "");
   let CURKEY = "";
 
   function loadYT() {
@@ -94,7 +126,7 @@
           events: {
             onReady: () => resolve(YT),
             onStateChange: (e) => { YTSTATE = e.data; if (e.data === 1) clearStuck(); if (e.data === 0) step(1, true); paint(); },
-            onError: () => { if (CUR >= 0 && ENGINE === "yt") showStuck(LIST[CUR]); },
+            onError: () => { if (CUR >= 0 && ENGINE === "yt") showStuck(QUEUE[CUR]); },
           },
         });
       };
@@ -138,7 +170,41 @@
 
     const crumbs = el("div", "crumbs", "Админ-панель › Контент › Плеер");
     const h = el("h1", null, "Плеер");
-    const hi = el("div", "hi", "Популярная русская музыка");
+    const hi = el("div", "hi", "Твоя музыка: загрузи свои mp3");
+
+    // вкладки (во «Обзор» пускаем только админа: он работает через YouTube-ключ)
+    const isAdm = typeof INFO !== "undefined" && INFO && INFO.isAdmin;
+    const tabs = el("div", "pl-tabs");
+    tabMine = el("button", "pl-glass on", "Моя музыка");
+    tabBrowse = el("button", "pl-glass", "Обзор");
+    tabMine.type = tabBrowse.type = "button";
+    tabMine.onclick = () => setTab("mine");
+    tabBrowse.onclick = () => setTab("browse");
+    tabs.append(tabMine);
+    if (isAdm) tabs.append(tabBrowse);
+
+    // ---- вкладка «Моя музыка» ----
+    paneMine = el("div");
+    const addBtn = el("button", "pl-add");
+    addBtn.type = "button";
+    addBtn.append(ico("upload"), document.createTextNode("Добавить mp3"));
+    fileIn = el("input");
+    fileIn.type = "file";
+    fileIn.accept = "audio/mpeg,.mp3";
+    fileIn.hidden = true;
+    addBtn.onclick = () => fileIn.click();
+    fileIn.onchange = () => {
+      const f = fileIn.files && fileIn.files[0];
+      fileIn.value = "";
+      pickFile(f);
+    };
+    const mineNote = el("div", "pl-note", "Библиотека личная: файлы видишь и слушаешь только ты. Название, исполнитель и обложка берутся из файла, перед сохранением их можно проверить и поправить. Загружай только то, что у тебя есть право слушать.");
+    mineList = el("div", "pl-list");
+    paneMine.append(addBtn, fileIn, mineNote, mineList);
+
+    // ---- вкладка «Обзор» ----
+    paneBrowse = el("div");
+    paneBrowse.hidden = true;
     noteBox = el("div", "pl-note", "");
     vidBox = el("div", "pl-vid pl-glass");
     vidBox.hidden = true;
@@ -160,11 +226,12 @@
     form.onsubmit = (e) => {
       e.preventDefault();
       const q = qInput.value.trim();
-      if (q) load("search", { q }, "search");
+      if (q) load("player_search", { q }, "search");
     };
 
     chipsBox = el("div", "pl-chips");
     listBox = el("div", "pl-list");
+    paneBrowse.append(vidBox, noteBox, actBox, form, chipsBox, listBox);
 
     // нижняя стеклянная панель
     bar = el("div", "pl-bar pl-glass");
@@ -194,7 +261,13 @@
     seek.append(ui.cur, ui.range, ui.dur);
     bar.append(top, seek);
 
-    root.append(bg, back, crumbs, h, hi, vidBox, noteBox, actBox, form, chipsBox, listBox, bar);
+    imgIn = el("input");
+    imgIn.type = "file";
+    imgIn.accept = "image/*";
+    imgIn.hidden = true;
+    buildSheet();
+
+    root.append(bg, back, crumbs, h, hi, tabs, paneMine, paneBrowse, bar, imgIn, sheet.bg);
     document.body.append(root);
 
     ui.range.oninput = () => {
@@ -207,44 +280,403 @@
     audio.addEventListener("play", paint);
     audio.addEventListener("pause", paint);
     audio.addEventListener("ended", () => step(1, true));
+    audio.addEventListener("loadedmetadata", () => { if (ENGINE === "audio" && isFinite(audio.duration)) ui.dur.textContent = fmt(audio.duration); });
     audio.addEventListener("error", () => {
-      if (CUR < 0 || ENGINE !== "audio") return;
+      if (CUR < 0 || ENGINE !== "audio" || !audio.src) return;
       fail(new Error("Не получилось воспроизвести трек"));
     });
+    if ("mediaSession" in navigator) {
+      const hs = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch {} };
+      hs("play", toggle);
+      hs("pause", toggle);
+      hs("nexttrack", () => step(1));
+      hs("previoustrack", () => step(-1));
+    }
+  }
+
+  const syncVid = () => { if (vidBox) vidBox.hidden = !(ENGINE === "yt" && TAB === "browse"); };
+
+  function setTab(t) {
+    TAB = t;
+    tabMine.classList.toggle("on", t === "mine");
+    tabBrowse.classList.toggle("on", t === "browse");
+    paneMine.hidden = t !== "mine";
+    paneBrowse.hidden = t !== "browse";
+    syncVid();
+    if (t === "browse" && !LIST.length) load("player_chart", {}, "chart", chipsBox.firstChild);
   }
 
   function paint() {
     const playing = isPlaying();
     ui.pp.innerHTML = icon(playing ? "pause" : "play");
     ui.pp.setAttribute("aria-label", playing ? "Пауза" : "Играть");
-    listBox.querySelectorAll(".pl-row").forEach((r, i) => {
-      r.classList.toggle("on", i === CUR);
-      r.classList.toggle("go", i === CUR && playing);
+    root.querySelectorAll(".pl-row").forEach((r) => {
+      const on = r.dataset.key === CURKEY;
+      r.classList.toggle("on", on);
+      r.classList.toggle("go", on && playing);
     });
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
   }
 
-  function renderList() {
-    listBox.replaceChildren();
-    if (!LIST.length) {
-      listBox.append(el("div", "pl-empty", "Ничего не найдено"));
+  function renderRows(box, list, own) {
+    box.replaceChildren();
+    if (!list.length) {
+      box.append(el("div", "pl-empty", own ? "Здесь пока пусто. Добавь свой первый mp3" : "Ничего не найдено"));
       return;
     }
-    LIST.forEach((t, i) => {
-      const r = el("button", "pl-row pl-glass");
-      r.type = "button";
+    list.forEach((t, i) => {
+      const r = el("div", "pl-row pl-glass");
+      r.tabIndex = 0;
+      r.setAttribute("role", "button");
+      r.dataset.key = keyOf(t);
       const n = el("span", "pl-n", String(i + 1));
       const cv = el("div", "pl-cv");
       cover(cv, t.cover);
       const tx = el("div", "pl-tx");
-      tx.append(el("b", null, t.title), el("small", null, t.artist));
+      tx.append(el("b", null, t.title), el("small", null, t.artist || (own ? "Неизвестный исполнитель" : "")));
       const eq = el("span", "pl-eq");
       eq.append(el("i"), el("i"), el("i"));
       r.append(n, cv, tx, eq);
-      r.onclick = () => (i === CUR ? toggle() : playAt(i));
-      listBox.append(r);
+      if (own) {
+        const mini = (icn, label, fn) => {
+          const b = el("button", "pl-mini");
+          b.type = "button";
+          b.setAttribute("aria-label", label);
+          b.append(ico(icn));
+          b.onclick = (e) => { e.stopPropagation(); fn(); };
+          return b;
+        };
+        r.append(mini("pencil", "Изменить", () => openEdit(t)), mini("trash", "Удалить", () => askDel(t)));
+      }
+      r.onclick = () => (keyOf(t) === CURKEY ? toggle() : playAt(i, list));
+      r.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onclick(); } };
+      box.append(r);
     });
     paint();
+  }
+  const renderList = () => renderRows(listBox, LIST, false);
+  const renderMine = () => renderRows(mineList, MINE, true);
+
+  async function loadMine() {
+    mineList.replaceChildren(el("div", "pl-empty", "Загружаю…"));
+    try {
+      const j = await api("player_lib");
+      MINE.length = 0;
+      MINE.push(...(j.tracks || []));
+      if (j.limits) LIM = j.limits;
+      MINE_LOADED = true;
+      renderMine();
+    } catch (e) {
+      mineList.replaceChildren(el("div", "pl-empty", e.message || "Не получилось загрузить"));
+    }
+  }
+
+  /* ---------- загрузка и проверка файла ---------- */
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const unb64 = (s) => {
+    const b = atob(s), u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return u;
+  };
+  const toB64 = (blob) => new Promise((ok, bad) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(String(fr.result).split(",")[1] || "");
+    fr.onerror = () => bad(new Error("Не получилось прочитать файл"));
+    fr.readAsDataURL(blob);
+  });
+
+  // обложка: квадрат 256x256, jpeg, чтобы вес был небольшим
+  async function coverFrom(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise((ok, bad) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = () => bad(new Error("Не получилось открыть картинку"));
+        i.src = url;
+      });
+      const S = 256, c = document.createElement("canvas");
+      c.width = c.height = S;
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff";
+      x.fillRect(0, 0, S, S);
+      const m = Math.min(img.width, img.height);
+      x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
+      for (const q of [0.8, 0.65, 0.5, 0.35]) {
+        const d = c.toDataURL("image/jpeg", q);
+        if (d.length <= 58000) return d;
+      }
+      throw new Error("Картинка слишком сложная, выбери другую");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function durationOf(file) {
+    return new Promise((res) => {
+      const a = new Audio(), u = URL.createObjectURL(file);
+      let done = false;
+      const fin = (v) => { if (done) return; done = true; URL.revokeObjectURL(u); res(v); };
+      a.preload = "metadata";
+      a.onloadedmetadata = () => fin(isFinite(a.duration) ? Math.round(a.duration * 1000) : 0);
+      a.onerror = () => fin(0);
+      setTimeout(() => fin(0), 6000);
+      a.src = u;
+    });
+  }
+
+  function buildSheet() {
+    const bgd = el("div", "pl-sheet-bg");
+    bgd.hidden = true;
+    const box = el("div", "pl-sheet");
+    sheet.h = el("h2", null, "");
+    const head = el("div", "pl-shead");
+    sheet.cv = el("div", "pl-cv");
+    const cb = el("div", "pl-cvb");
+    const pick = el("button", null, "Выбрать обложку");
+    pick.type = "button";
+    pick.onclick = () => imgIn.click();
+    const drop = el("button", null, "Убрать обложку");
+    drop.type = "button";
+    drop.onclick = () => { SH.cover = ""; SH.coverChanged = true; sheet.paintCover(); };
+    cb.append(pick, drop);
+    head.append(sheet.cv, cb);
+    sheet.fCover = el("div", "pl-found");
+    const l1 = el("label", "pl-lbl", "Название");
+    sheet.title = el("input", "pl-in");
+    sheet.title.maxLength = 120;
+    sheet.title.placeholder = "Название песни";
+    sheet.fTitle = el("div", "pl-found");
+    const l2 = el("label", "pl-lbl", "Исполнитель");
+    sheet.artist = el("input", "pl-in");
+    sheet.artist.maxLength = 120;
+    sheet.artist.placeholder = "Исполнитель";
+    sheet.fArtist = el("div", "pl-found");
+    sheet.prog = el("div", "pl-prog");
+    sheet.bar = el("i");
+    sheet.prog.append(sheet.bar);
+    sheet.prog.hidden = true;
+    const btns = el("div", "pl-sbtns");
+    sheet.cancel = el("button", null, "Отмена");
+    sheet.cancel.type = "button";
+    sheet.cancel.onclick = () => closeSheet();
+    sheet.save = el("button", "pl-go", "Сохранить");
+    sheet.save.type = "button";
+    sheet.save.onclick = () => (SH.mode === "new" ? saveNew() : saveEdit());
+    btns.append(sheet.cancel, sheet.save);
+    box.append(sheet.h, head, sheet.fCover, l1, sheet.title, sheet.fTitle, l2, sheet.artist, sheet.fArtist, sheet.prog, btns);
+    bgd.append(box);
+    bgd.onclick = (e) => { if (e.target === bgd && !SH?.busy) closeSheet(); };
+    sheet.bg = bgd;
+    sheet.paintCover = () => {
+      cover(sheet.cv, SH.cover);
+      drop.hidden = !SH.cover;
+      pick.textContent = SH.cover ? "Заменить обложку" : "Выбрать обложку";
+    };
+    imgIn.onchange = async () => {
+      const f = imgIn.files && imgIn.files[0];
+      imgIn.value = "";
+      if (!f || !SH || SH.busy) return;
+      try {
+        SH.cover = await coverFrom(f);
+        SH.coverChanged = true;
+        sheet.paintCover();
+      } catch (e) { fail(e); }
+    };
+  }
+
+  const found = (node, ok, yes, no) => {
+    node.textContent = ok ? yes : no;
+    node.className = "pl-found " + (ok ? "ok" : "no");
+  };
+
+  function showSheet(heading, saveLabel) {
+    sheet.h.textContent = heading;
+    sheet.save.textContent = saveLabel;
+    sheet.title.value = SH.title;
+    sheet.artist.value = SH.artist;
+    sheet.paintCover();
+    sheet.prog.hidden = true;
+    sheet.save.disabled = sheet.cancel.disabled = false;
+    sheet.title.disabled = sheet.artist.disabled = false;
+    sheet.bg.hidden = false;
+  }
+
+  function closeSheet() {
+    SH = null;
+    sheet.bg.hidden = true;
+  }
+
+  async function pickFile(file) {
+    if (!file) return;
+    if (!/\.mp3$/i.test(file.name) && file.type !== "audio/mpeg") return fail(new Error("Нужен файл в формате mp3"));
+    if (file.size > LIM.sizeMb * 1048576) return fail(new Error(`Файл больше ${LIM.sizeMb} МБ`));
+    if (file.size < 1024) return fail(new Error("Файл пустой"));
+    if (MINE.length >= LIM.tracks) return fail(new Error(`В библиотеке уже ${LIM.tracks} треков. Удали ненужные`));
+    SH = { mode: "new", file, title: "", artist: "", cover: "", coverChanged: true, busy: true, durationMs: 0 };
+    sheet.title.value = sheet.artist.value = "";
+    sheet.title.disabled = sheet.artist.disabled = true;
+    sheet.paintCover();
+    sheet.h.textContent = "Читаю файл…";
+    sheet.save.disabled = true;
+    sheet.bg.hidden = false;
+    let tags = { title: "", artist: "", cover: null };
+    try { tags = await window.ReyId3.read(file); } catch {}
+    let cov = "";
+    if (tags.cover) { try { cov = await coverFrom(new Blob([tags.cover.bytes], { type: tags.cover.mime })); } catch {} }
+    const dur = await durationOf(file);
+    if (!SH || SH.file !== file) return; // пока читали, закрыли окно
+    let title = tags.title, artist = tags.artist, guessed = false;
+    const base = file.name.replace(/\.mp3$/i, "").replace(/_/g, " ").trim();
+    if (!title) {
+      // «Исполнитель - Название» в имени файла
+      const m = /^(.{1,80}?)\s+[-–—]\s+(.{1,120})$/.exec(base);
+      if (m) {
+        if (!artist) artist = m[1];
+        title = m[2];
+      } else title = base;
+      guessed = true;
+    }
+    Object.assign(SH, { title, artist, cover: cov, durationMs: dur, busy: false });
+    showSheet("Проверь данные трека", "Добавить в библиотеку");
+    sheet.fCover.textContent = "";
+    found(sheet.fTitle, !!tags.title, "Название найдено в файле. Проверь, что всё верно.", guessed ? "В файле нет названия: подставил из имени файла. Проверь или впиши своё." : "Название не найдено, впиши сам.");
+    found(sheet.fArtist, !!tags.artist, "Исполнитель найден в файле. Проверь, что всё верно.", artist ? "В файле нет исполнителя: взял из имени файла. Проверь." : "Исполнитель не найден, впиши сам (можно оставить пустым).");
+    found(sheet.fCover, !!cov, "Обложка найдена в файле.", "Обложки в файле нет. Можно выбрать свою картинку (или оставить без неё).");
+  }
+
+  function openEdit(t) {
+    SH = { mode: "edit", id: t.id, track: t, title: t.title, artist: t.artist || "", cover: t.cover || "", coverChanged: false, busy: false };
+    showSheet("Изменить трек", "Сохранить");
+    for (const n of [sheet.fTitle, sheet.fArtist, sheet.fCover]) { n.textContent = ""; n.className = "pl-found"; }
+  }
+
+  const readFields = () => {
+    SH.title = sheet.title.value.replace(/\s+/g, " ").trim();
+    SH.artist = sheet.artist.value.replace(/\s+/g, " ").trim();
+    return SH.title ? true : (fail(new Error("Укажи название")), false);
+  };
+  const busy = (on, text) => {
+    SH.busy = on;
+    sheet.save.disabled = sheet.cancel.disabled = on;
+    sheet.title.disabled = sheet.artist.disabled = on;
+    sheet.prog.hidden = !on;
+    if (text) sheet.h.textContent = text;
+  };
+
+  async function saveNew() {
+    if (!readFields()) return;
+    const file = SH.file, chunk = LIM.chunk, chunks = Math.ceil(file.size / chunk);
+    let id = null;
+    busy(true, "Загружаю… 0%");
+    sheet.bar.style.width = "0%";
+    try {
+      const st = await api("player_up_start", { title: SH.title, artist: SH.artist, cover: SH.cover || "", size: file.size, chunks, durationMs: SH.durationMs });
+      id = st.id;
+      for (let n = 0; n < chunks; n++) {
+        const data = await toB64(file.slice(n * chunk, (n + 1) * chunk));
+        for (let a = 0; ; a++) {
+          try { await api("player_up_chunk", { id, n, data }); break; }
+          catch (e) { if (a >= 2 || e.status === 400 || e.status === 403) throw e; await sleep(900); }
+        }
+        const pct = Math.round(((n + 1) / chunks) * 100);
+        sheet.bar.style.width = pct + "%";
+        sheet.h.textContent = `Загружаю… ${pct}%`;
+      }
+      const d = await api("player_up_done", { id });
+      MINE.push(d.track);
+      renderMine();
+      closeSheet();
+      try { note("#ok", "Трек добавлен в библиотеку", 3000); } catch {}
+    } catch (e) {
+      if (id) api("player_del", { id }).catch(() => {});
+      if (SH) { busy(false, "Проверь данные трека"); }
+      fail(e);
+    }
+  }
+
+  async function saveEdit() {
+    if (!readFields()) return;
+    busy(true);
+    sheet.prog.hidden = true;
+    try {
+      const body = { id: SH.id, title: SH.title, artist: SH.artist };
+      if (SH.coverChanged) body.cover = SH.cover || "";
+      const d = await api("player_edit", body);
+      Object.assign(SH.track, d.track);
+      renderMine();
+      if (CURKEY === "own:" + SH.id) fillBar(SH.track);
+      closeSheet();
+    } catch (e) {
+      busy(false);
+      fail(e);
+    }
+  }
+
+  function askDel(t) {
+    ask(`Удалить «${t.title}» из библиотеки?`, async () => {
+      try {
+        await api("player_del", { id: t.id });
+        const i = MINE.indexOf(t);
+        if (i >= 0) MINE.splice(i, 1);
+        const u = CACHE.get(t.id);
+        if (u) { URL.revokeObjectURL(u); CACHE.delete(t.id); }
+        if (CURKEY === "own:" + t.id) {
+          audio.pause();
+          audio.removeAttribute("src");
+          CURKEY = "";
+          CUR = -1;
+          bar.hidden = true;
+          ENGINE = "";
+        } else if (QUEUE === MINE && i >= 0 && i < CUR) CUR--;
+        renderMine();
+      } catch (e) { fail(e); }
+    });
+  }
+
+  /* ---------- проигрывание своих файлов ---------- */
+  // файл приходит кусками, собирается в Blob и играет из памяти; последние несколько треков хранятся в кэше
+  function ownUrl(t) {
+    if (CACHE.has(t.id)) {
+      const u = CACHE.get(t.id);
+      CACHE.delete(t.id);
+      CACHE.set(t.id, u); // «свежий» в конец
+      return Promise.resolve(u);
+    }
+    if (FETCH.has(t.id)) return FETCH.get(t.id).p;
+    const ent = { cb: null };
+    ent.p = (async () => {
+      try {
+        const parts = [];
+        for (let n = 0; n < t.chunks; n++) {
+          const j = await api("player_get", { id: t.id, n });
+          parts.push(unb64(j.data));
+          if (ent.cb) ent.cb(n + 1, t.chunks);
+        }
+        const u = URL.createObjectURL(new Blob(parts, { type: "audio/mpeg" }));
+        CACHE.set(t.id, u);
+        const keep = CURKEY.startsWith("own:") ? CURKEY.slice(4) : "";
+        for (const [k, v] of CACHE) {
+          if (CACHE.size <= 6) break;
+          if (k === keep || k === t.id) continue;
+          URL.revokeObjectURL(v);
+          CACHE.delete(k);
+        }
+        return u;
+      } finally {
+        FETCH.delete(t.id);
+      }
+    })();
+    FETCH.set(t.id, ent);
+    return ent.p;
+  }
+
+  function fillBar(t) {
+    bar.hidden = false;
+    ui.title.textContent = t.title;
+    ui.artist.textContent = t.artist || (t.own ? "Неизвестный исполнитель" : "");
+    cover(ui.cv, t.cover);
+    bg.style.backgroundImage = t.cover ? `url("${t.cover.replace(/"/g, "%22")}")` : "";
   }
 
   function clearStuck() {
@@ -271,7 +703,7 @@
         if (!j.track || CURKEY !== t.yt) return fail(new Error("Фрагмент не нашёлся"));
         ytCall("pauseVideo");
         ENGINE = "audio";
-        vidBox.hidden = true;
+        syncVid();
         clearStuck();
         audio.src = j.track.url;
         audio.play().catch(() => {});
@@ -288,61 +720,80 @@
     actBox.hidden = false;
   }
 
-  async function playAt(i) {
-    const t = LIST[i];
+  async function playAt(i, list) {
+    if (list) QUEUE = list;
+    const t = QUEUE[i];
     if (!t) return;
+    const tok = ++PLAYTOK;
     clearStuck();
     CUR = i;
     CURKEY = keyOf(t);
     const wasYt = ENGINE === "yt";
     ENGINE = t.yt ? "yt" : "audio";
-    if (t.yt) {
-      audio.pause();
-      vidBox.hidden = false;
-      try {
-        await loadYT();
-        if (CURKEY !== t.yt) return; // пока грузился плеер, выбрали другое
-        ytCall("loadVideoById", t.yt);
-        STUCK = setTimeout(() => { if (CURKEY === t.yt && ENGINE === "yt" && YTSTATE !== 1 && YTSTATE !== 3) showStuck(t); }, 8000);
-      } catch (e) { fail(e); }
-    } else {
-      if (wasYt) ytCall("pauseVideo");
-      vidBox.hidden = true;
-      audio.src = t.url;
-      audio.play().catch(() => {}); // автозапуск мог быть заблокирован: тогда человек нажмёт ещё раз
-    }
-    bar.hidden = false;
-    ui.title.textContent = t.title;
-    ui.artist.textContent = t.artist;
-    cover(ui.cv, t.cover);
-    bg.style.backgroundImage = t.cover ? `url("${t.cover.replace(/"/g, "%22")}")` : "";
+    syncVid();
+    fillBar(t);
     ui.range.value = 0;
     ui.cur.textContent = "0:00";
     ui.dur.textContent = fmt(t.durationMs / 1000);
-    ui.prev.disabled = LIST.length < 2;
-    ui.next.disabled = LIST.length < 2;
-    if ("mediaSession" in navigator) {
+    ui.prev.disabled = QUEUE.length < 2;
+    ui.next.disabled = QUEUE.length < 2;
+    if ("mediaSession" in navigator && !t.yt) {
       try {
-        if (ENGINE === "audio") navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.cover ? [{ src: t.cover, sizes: "400x400" }] : [] });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: t.album || "", artwork: t.cover ? [{ src: t.cover, sizes: "256x256" }] : [] });
       } catch {}
+    }
+    paint();
+    if (t.yt) {
+      audio.pause();
+      try {
+        await loadYT();
+        if (tok !== PLAYTOK) return; // пока грузился плеер, выбрали другое
+        ytCall("loadVideoById", t.yt);
+        STUCK = setTimeout(() => { if (CURKEY === t.yt && ENGINE === "yt" && YTSTATE !== 1 && YTSTATE !== 3) showStuck(t); }, 8000);
+      } catch (e) { fail(e); }
+    } else if (t.own) {
+      if (wasYt) ytCall("pauseVideo");
+      audio.pause();
+      const ent = () => FETCH.get(t.id);
+      ui.artist.textContent = "Загружаю…";
+      try {
+        const p = ownUrl(t);
+        const e = ent();
+        if (e) e.cb = (n, c) => { if (tok === PLAYTOK) ui.artist.textContent = `Загружаю… ${n}/${c}`; };
+        const url = await p;
+        if (tok !== PLAYTOK) return;
+        audio.src = url;
+        audio.play().catch(() => {}); // автозапуск мог быть заблокирован: тогда человек нажмёт ещё раз
+        ui.artist.textContent = t.artist || "Неизвестный исполнитель";
+        const nx = QUEUE[i + 1];
+        if (nx && nx.own && !CACHE.has(nx.id)) ownUrl(nx).catch(() => {}); // следующий догружаем заранее
+      } catch (e) {
+        if (tok === PLAYTOK) ui.artist.textContent = "Не загрузилось, нажми ещё раз";
+        fail(e);
+      }
+    } else {
+      if (wasYt) ytCall("pauseVideo");
+      audio.src = t.url;
+      audio.play().catch(() => {});
     }
     paint();
   }
 
   function step(d, auto) {
-    if (!LIST.length) return;
+    if (!QUEUE.length) return;
     let n = CUR + d;
-    if (n >= LIST.length) {
-      if (auto && LIST.length === 1) return;
+    if (n >= QUEUE.length) {
+      if (auto && QUEUE.length === 1) return;
       n = 0;
     }
-    if (n < 0) n = LIST.length - 1;
+    if (n < 0) n = QUEUE.length - 1;
     playAt(n);
   }
 
   function toggle() {
-    if (CUR < 0) return LIST.length && playAt(0);
+    if (CUR < 0) return QUEUE.length && playAt(0);
     if (ENGINE === "yt") return isPlaying() ? ytCall("pauseVideo") : ytCall("playVideo");
+    if (!audio.src) return playAt(CUR);
     audio.paused ? audio.play().catch(() => {}) : audio.pause();
   }
 
@@ -358,9 +809,7 @@
         GENRES = j.genres;
         buildChips();
       }
-      // трек, который играет сейчас, остаётся в очереди, пока человек не выберет другой
       LIST = j.tracks || [];
-      CUR = CURKEY ? LIST.findIndex((t) => keyOf(t) === CURKEY) : -1;
       FULL = !!j.full;
       lastWarn = j.warn || "";
       setNote(j.warn);
@@ -406,7 +855,7 @@
   function open() {
     build();
     show("player");
-    if (!LIST.length) load("player_chart", {}, "chart", chipsBox.firstChild);
+    if (!MINE_LOADED) loadMine();
   }
 
   window.ReyPlayer = { open };

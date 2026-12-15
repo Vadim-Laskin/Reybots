@@ -2,14 +2,16 @@ const {
   getSchedule, store, nskInfo, toMin, fmtTime, sigOf, getPosted, savePosted, dayCaption,
 } = require("../../lib/natk");
 const { send, sendDay } = require("../../lib/render");
+const audit = require("../../lib/audit");
 
 const { applyTestMode } = require("../../lib/testmode");
-exports.handler = async (event) => {
+exports.handler = audit.wrap("расписание", async (event) => {
   await applyTestMode(store(event));
   let s;
   try {
     s = await getSchedule(event);
   } catch (e) {
+    await audit.add(store(event), "error", null, "Расписание недоступно", e.message);
     await send(`Расписание недоступно: ${e.message}. Сохранённой копии тоже нет.`);
     return { statusCode: 200 };
   }
@@ -47,6 +49,9 @@ exports.handler = async (event) => {
   if (id) {
     posted[day.date] = sigOf(day);
     await savePosted(st, posted);
+    await audit.add(st, "system", null, "Отправил расписание в группу", `${prefix}, ${day.date}`);
+  } else {
+    await audit.add(st, "error", null, "Расписание не отправилось", `${prefix}, ${day.date}`);
   }
   return { statusCode: 200 };
-};
+});

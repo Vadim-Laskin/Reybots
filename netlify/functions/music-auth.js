@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { store } = require("../../lib/natk");
 const codes = require("../../lib/music/codes");
 const session = require("../../lib/music/session");
+const audit = require("../../lib/audit");
 
 const out = (status, obj) => ({
   statusCode: status,
@@ -39,16 +40,20 @@ exports.handler = async (event) => {
     const st = store(event);
     const fk = failKey(ipOf(event));
     const fails = await readFails(st, fk);
+    if (fails.n >= MAX_FAILS) await audit.add(st, "deny", null, "Музыка: слишком много неверных кодов", "блокировка на 10 минут");
     if (fails.n >= MAX_FAILS) return out(429, { error: "Слишком много попыток. Подожди несколько минут." });
 
     const user = await codes.consume(st, body.code);
     if (!user) {
+      await audit.add(st, "deny", null, "Музыка: неверный или устаревший код");
       await st.setJSON(fk, { n: fails.n + 1, ts: fails.n ? fails.ts : Date.now() }).catch(() => {});
       return out(401, { error: "Код неверный или устарел. Получи новый в боте." });
     }
+    await audit.add(st, "login", { id: user.id, first_name: user.name, username: user.username }, "Вошёл в музыкальное приложение");
     return out(200, { token: session.sign(user), user: { id: user.id, name: user.name } });
   } catch (e) {
     console.log("music-auth error:", e.stack);
+    await audit.add(store(event), "error", null, "Ошибка входа в музыку", e.message);
     return out(500, { error: "Ошибка сервера" });
   }
 };

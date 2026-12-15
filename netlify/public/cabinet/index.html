@@ -46,6 +46,7 @@ h1{font-size:26px}
 .logrow small{display:block;color:var(--muted);font-size:12px}
 .logrow b{font-weight:600;font-size:14px}
 .logrow.login{border-left-color:rgb(46,196,120)}.logrow.admin{border-left-color:rgb(139,123,255)}
+.logrow.system{border-left-color:rgb(32,196,200)}
 .logrow.deny{border-left-color:rgb(245,176,40)}.logrow.error{border-left-color:rgb(255,100,112)}
 #log-day{margin-bottom:10px}
 
@@ -1671,7 +1672,7 @@ function renderUsers() {
 }
 
 /* ---------- логи (только админ) ---------- */
-const LOG_KINDS = { "": "Все", act: "Действия", login: "Входы", admin: "Админ", deny: "Отказы", error: "Ошибки" };
+const LOG_KINDS = { "": "Все", act: "Действия", login: "Входы", admin: "Админ", system: "Бот", deny: "Отказы", error: "Ошибки" };
 let LOG = { day: "", kind: "", items: [], next: "", req: 0 };
 function openLogs() {
   show("logs");
@@ -1708,7 +1709,7 @@ function renderLogs() {
   LOG.items.forEach((x) => {
     const c = el("div", "logrow " + x.kind);
     const time = new Date(x.ts + 7 * 3600e3).toISOString().slice(11, 19);
-    const who = (x.name || "Без имени") + (x.username ? " @" + x.username : "") + (x.uid ? " · " + x.uid : "");
+    const who = x.uid ? (x.name || "Без имени") + (x.username ? " @" + x.username : "") + " · " + x.uid : "Бот (сам)";
     c.append(el("small", null, time + " · " + who), el("b", null, x.text));
     if (x.info) c.append(el("div", "muted", x.info));
     box.append(c);

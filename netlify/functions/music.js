@@ -2,6 +2,8 @@
 // Тело: {"action": "search" | "chart" | "genre" | "stream" | "me", ...}
 const session = require("../../lib/music/session");
 const provider = require("../../lib/music/provider");
+const audit = require("../../lib/audit");
+const { store } = require("../../lib/natk");
 
 const out = (status, obj) => ({
   statusCode: status,
@@ -16,11 +18,13 @@ const GENRES = {
 };
 
 exports.handler = async (event) => {
+  let who = null, what = "";
   try {
     if (event.httpMethod !== "POST") return out(405, { error: "Только POST" });
     const h = event.headers.authorization || event.headers.Authorization || "";
     const user = session.verify(h.replace(/^Bearer\s+/i, ""));
     if (!user) return out(401, { error: "Нужно войти заново" });
+    who = { id: user.id, first_name: user.name, username: user.username };
 
     let body;
     try {
@@ -29,6 +33,7 @@ exports.handler = async (event) => {
       return out(400, { error: "Плохой запрос" });
     }
 
+    what = String(body.action || "");
     switch (body.action) {
       case "me":
         return out(200, { user, demo: !provider.enabled(), genres: Object.keys(GENRES) });
@@ -58,6 +63,7 @@ exports.handler = async (event) => {
     }
   } catch (e) {
     console.log("music error:", e.stack);
+    await audit.add(store(event), "error", who, "Музыка: не получилось получить треки", `${what}: ${e.message}`);
     return out(502, { error: "Не получилось получить музыку. Попробуй позже." });
   }
 };

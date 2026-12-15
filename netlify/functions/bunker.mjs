@@ -3,6 +3,7 @@
 import { getStore } from "bunker-blobs";
 import { handle } from "../../lib/bunker/api.mjs";
 import { moderate } from "../../lib/bunker/moderate.mjs";
+import audit from "../../lib/audit.js";
 
 const tg = async (method, payload = {}) =>
   (await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/${method}`, {
@@ -27,6 +28,12 @@ async function botName() {
   return name;
 }
 
+// общий журнал лежит в хранилище «schedule», как и у кабинета; та же версия библиотеки, что и у игры
+const logStore = () => getStore(process.env.BLOBS_TOKEN && process.env.BLOBS_SITE_ID
+  ? { name: "schedule", consistency: "strong", siteID: process.env.BLOBS_SITE_ID, token: process.env.BLOBS_TOKEN }
+  : { name: "schedule", consistency: "strong" });
+const log = async (kind, user, text, info) => { try { await audit.add(logStore(), kind, user, text, info); } catch {} };
+
 const json = (status, data) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
 export default async (req) => {
@@ -35,9 +42,10 @@ export default async (req) => {
   try { body = await req.json(); } catch { return json(400, { error: "Плохой запрос" }); }
   try {
     const st = getStore({ name: "bunker", consistency: "strong" });
-    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate, isAdmin: (uid) => admins().includes(String(uid)) })));
+    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate, log, isAdmin: (uid) => admins().includes(String(uid)) })));
   } catch (e) {
     console.log("bunker error:", e.stack);
+    await log("error", null, "Ошибка в «Бункере»", e.message);
     return json(500, { error: "Ошибка сервера, попробуйте ещё раз" });
   }
 };

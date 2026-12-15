@@ -1,5 +1,6 @@
 const { applyTestMode } = require("../../lib/testmode");
 const { store } = require("../../lib/natk");
+const audit = require("../../lib/audit");
 
 // 1 января в 00:00 по Новосибирску = 31 декабря 17:00 UTC
 exports.handler = async (event) => {
@@ -22,6 +23,7 @@ exports.handler = async (event) => {
   });
   const j = await r.json();
   console.log("newyear:", JSON.stringify(j).slice(0, 200));
+  await audit.add(st, j.ok ? "system" : "error", null, j.ok ? "Поздравил группу с Новым годом" : "Новогоднее поздравление не отправилось", j.ok ? String(year) : j.description);
   if (j.ok) {
     try {
       await st.set(key, "1");

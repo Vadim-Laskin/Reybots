@@ -2,6 +2,7 @@ const { store, nskInfo } = require("../../lib/natk");
 const { isMember } = require("../../lib/sounds");
 const { applyTestMode } = require("../../lib/testmode");
 const HOLIDAYS = require("../../lib/holidays");
+const audit = require("../../lib/audit");
 
 const H = { "Content-Type": "application/json" };
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -27,6 +28,7 @@ async function holiday(st, today) {
     if (await st.get(key)) return; // уже поздравляли
   } catch {}
   const j = await tg("sendMessage", { chat_id: process.env.CHAT_ID, text });
+  await audit.add(st, j.ok ? "system" : "error", null, j.ok ? "Поздравил группу с праздником" : "Праздничное поздравление не отправилось", j.ok ? today.slice(5) : j.description);
   if (j.ok) {
     try {
       await st.set(key, "1");
@@ -45,6 +47,7 @@ exports.handler = async (event) => {
     await holiday(st, today);
   } catch (e) {
     console.log("holiday failed:", e.message);
+    await audit.add(st, "error", null, "Сбой праздничного поздравления", e.message);
   }
   let md = today.slice(5);
   // 29 февраля в невисокосный год отмечаем 28-го
@@ -56,6 +59,7 @@ exports.handler = async (event) => {
     people = (await Promise.all(blobs.map((b) => st.get(b.key, { type: "json" }).catch(() => null)))).filter(Boolean);
   } catch (e) {
     console.log("birthday: list failed:", e.message);
+    await audit.add(st, "error", null, "Дни рождения: не удалось прочитать список", e.message);
     return { statusCode: 200 };
   }
 
@@ -90,6 +94,7 @@ exports.handler = async (event) => {
     parse_mode: "HTML",
     disable_web_page_preview: true,
   });
+  await audit.add(st, j.ok ? "system" : "error", null, j.ok ? "Поздравил именинников" : "Поздравление именинников не отправилось", j.ok ? `${names.length} чел.` : j.description);
   if (j.ok) {
     for (const p of done) {
       try {

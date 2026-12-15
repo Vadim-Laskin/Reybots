@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const { store } = require("../../lib/natk");
 const { speak } = require("../../lib/tts");
+const audit = require("../../lib/audit");
 const CATASTROPHES = require("../../lib/bunker/catastrophes");
 
 const json = (statusCode, data, cache = "no-store") => ({ statusCode, headers: { "Content-Type": "application/json", "Cache-Control": cache }, body: JSON.stringify(data) });
@@ -41,6 +42,7 @@ exports.handler = async (event) => {
     return json(200, data, "public, max-age=86400");
   } catch (e) {
     console.log("bunker voice failed:", e.message);
+    if (st) await audit.add(st, "error", null, "Бункер: озвучка не получилась", e.message);
     return json(502, { error: e.message });
   }
 };

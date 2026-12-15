@@ -2,9 +2,10 @@ const {
   getSchedule, store, nskInfo, toMin, sigOf, isSuspicious, getPosted, savePosted,
 } = require("../../lib/natk");
 const { sendDay } = require("../../lib/render");
+const audit = require("../../lib/audit");
 
 const { applyTestMode } = require("../../lib/testmode");
-exports.handler = async (event) => {
+exports.handler = audit.wrap("проверка расписания", async (event) => {
   let s;
   try {
     s = await getSchedule(event);
@@ -103,10 +104,13 @@ exports.handler = async (event) => {
     if (id) {
       posted[date] = sig;
       changed = true;
+      await audit.add(st, "system", null, "Сообщил об изменении в расписании", `${prefix}, ${date}`);
+    } else {
+      await audit.add(st, "error", null, "Сообщение об изменении расписания не отправилось", `${prefix}, ${date}`);
     }
   }
   meta.count = s.days.length;
   await saveAll(confirmed);
   if (changed) await savePosted(st, posted);
   return { statusCode: 200 };
-};
+});

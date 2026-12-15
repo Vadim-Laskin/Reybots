@@ -689,7 +689,7 @@
     ".toy-foot>*{pointer-events:auto}" +
     ".toy-sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:62%;z-index:40;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px calc(20px + env(safe-area-inset-bottom,0px) + var(--tg-safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--bg);color:var(--text);box-shadow:0 -8px 30px rgba(0,0,0,.4)}" +
     ".toy-sheet{transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}.toy-sheet[hidden]{display:block;visibility:hidden;transform:translateY(105%);transition:transform .25s ease-in,visibility 0s .25s}" +
-    ".toy-open body>:not(.toy-modal){visibility:hidden}.toy-open body>:not(.toy-modal),.toy-open body>:not(.toy-modal) *{animation-play-state:paused!important}" +
+    ".toy-open body>:not(.toy-modal,.boot,.lock){visibility:hidden}.toy-open body>:not(.toy-modal,.boot,.lock),.toy-open body>:not(.toy-modal,.boot,.lock) *{animation-play-state:paused!important}" +
     // открытие, закрытие и появление игрушек
     ".toy-modal{animation:toy-show .3s ease both}.toy-modal.out{animation:toy-hide .27s ease both;pointer-events:none}" +
     ".toy-modal.in .toy-tree{animation:toy-grow .6s cubic-bezier(.2,.8,.2,1) both}.toy-modal.in .toy-on>*,.toy-modal.in .toy-on.free{animation:toy-fade .5s .35s ease both}" +
@@ -724,6 +724,27 @@
     "@media (prefers-reduced-motion:reduce){.toy-hang,.toy-modal,.toy-modal *{animation:none!important;transition:none!important}}";
   document.head.append(css);
 
+  // ссылка t.me/…/cabinet?startapp=tree открывает приложение сразу на ёлке (крестик возвращает в кабинет)
+  function byLink() {
+    var tg = window.Telegram && Telegram.WebApp, q = (tg && tg.initDataUnsafe) || {};
+    if (q.start_param !== "tree" && !/[?&](tgWebAppStartParam=tree|tree=1)(&|$)/.test(location.search)) return false;
+    // один раз за запуск: если уйти в игры и вернуться, ёлка сама не выскакивает
+    var key = "toylink", run = String(q.query_id || q.auth_date || "1");
+    try {
+      if (sessionStorage.getItem(key) === run) return false;
+      sessionStorage.setItem(key, run);
+    } catch (e) {}
+    return true;
+  }
+
+  // ждём, пока уйдёт «Загрузка…»; если доступ закрыт замком — ёлку не открываем
+  function openWhenReady() {
+    var boot = document.getElementById("boot"), lock = document.getElementById("lock");
+    if (lock && !lock.hidden) return;
+    if (boot && !boot.classList.contains("off")) return setTimeout(openWhenReady, 150);
+    if (!modal) open();
+  }
+
   // без входа (или без связи) игрушки просто не показываются
-  call("toys").then(function (j) { data = j; renderBanner(); }).catch(function () {});
+  call("toys").then(function (j) { data = j; renderBanner(); if (byLink()) openWhenReady(); }).catch(function () {});
 })();

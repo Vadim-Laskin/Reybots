@@ -726,28 +726,41 @@ async function main(event, ctx) {
     return out(200, { ok: true });
   }
 
-  // плеер: пока только админу; источник бесплатный, без ключа (lib/music/free.js)
+  // плеер: пока только админу. С ключом YOUTUBE_API_KEY играют полные песни (lib/music/youtube.js),
+  // без ключа или при исчерпанной квоте — бесплатные 30-секундные фрагменты (lib/music/free.js)
   if (/^player_/.test(String(body.action))) {
     if (!admin) return out(403, { error: "Плеер пока только для админа" });
     const PLAYER_GENRES = { "Поп": "русский поп", "Рэп": "русский рэп", "Рок": "русский рок", "Инди": "русское инди", "Электроника": "русская электроника", "Шансон": "русский шансон", "Классика": "классическая музыка", "Джаз": "джаз" };
+    const action = String(body.action);
+    let query = "", genre = "";
+    if (action === "player_search") {
+      query = typeof body.q === "string" ? body.q.trim() : "";
+      if (!query || query.length > 100) return out(400, { error: "Пустой или слишком длинный запрос" });
+    } else if (action === "player_genre") {
+      genre = PLAYER_GENRES[body.name];
+      if (!genre) return out(400, { error: "Неизвестный жанр" });
+    } else if (action !== "player_chart") return out(400, { error: "Неизвестное действие плеера" });
+    const run = (src, yt) => action === "player_chart" ? src.chart() : src.search(yt && genre ? genre + " хиты" : query || genre);
+    const meta = action === "player_chart" ? { genres: Object.keys(PLAYER_GENRES) } : {};
+    const yt = require("../../lib/music/youtube");
+    const free = require("../../lib/music/free");
+    let warn = yt.enabled() ? "" : "no_key";
+    if (yt.enabled()) {
+      try {
+        const tracks = await run(yt, true);
+        if (tracks.length) return out(200, { ...meta, tracks, full: true });
+        warn = "empty";
+      } catch (e) {
+        console.log("player youtube error:", e.message);
+        warn = e.quota ? "quota" : e.badKey ? "bad_key" : "error";
+      }
+    }
     try {
-      const free = require("../../lib/music/free");
-      if (body.action === "player_chart") return out(200, { tracks: await free.chart(), genres: Object.keys(PLAYER_GENRES) });
-      if (body.action === "player_search") {
-        const q = typeof body.q === "string" ? body.q.trim() : "";
-        if (!q || q.length > 100) return out(400, { error: "Пустой или слишком длинный запрос" });
-        return out(200, { tracks: await free.search(q) });
-      }
-      if (body.action === "player_genre") {
-        const q = PLAYER_GENRES[body.name];
-        if (!q) return out(400, { error: "Неизвестный жанр" });
-        return out(200, { tracks: await free.search(q) });
-      }
+      return out(200, { ...meta, tracks: await run(free, false), full: false, warn });
     } catch (e) {
       console.log("player error:", e.message);
       return out(502, { error: "Не получилось загрузить музыку. Попробуй позже." });
     }
-    return out(400, { error: "Неизвестное действие плеера" });
   }
 
   if (body.action === "people") {

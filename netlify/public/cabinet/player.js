@@ -1,5 +1,6 @@
 /* Плеер (пока только для админа): чарт России, поиск, жанры. Стеклянный интерфейс.
-   Источник: бесплатный API Apple без ключа, поэтому играют 30-секундные фрагменты.
+   Полные песни играет встроенный плеер YouTube (нужен YOUTUBE_API_KEY на сервере).
+   Без ключа или при исчерпанной квоте сервер отдаёт бесплатные 30-секундные фрагменты (аудио-тег).
    Использует функции страницы кабинета: $, el, api, show, fail. */
 (function () {
   "use strict";
@@ -43,6 +44,8 @@
 .pl-ctl .pp:disabled,.pl-ctl button:disabled{opacity:.4}
 .pl-seek{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .pl-seek input{flex:1;min-width:0;accent-color:var(--accent);height:18px}
+.pl-vid{position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;margin-bottom:12px;background:#000;padding:0}
+.pl-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pl-empty{text-align:center;color:var(--muted);padding:30px 10px}
 .pl-note{font-size:12px;color:var(--muted);margin:0 2px 12px;line-height:1.4}`;
   document.head.append(el("style", null, css));
@@ -70,8 +73,50 @@
     if (!url) node.append(ico("music"));
   };
 
-  let built = false, LIST = [], CUR = -1, GENRES = [], MODE = "chart", REQ = 0;
-  let audio, root, listBox, chipsBox, qInput, bg, bar, ui = {};
+  let built = false, LIST = [], CUR = -1, GENRES = [], MODE = "chart", REQ = 0, FULL = false;
+  let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, ui = {};
+  // YouTube: плеер создаётся при первой песне, пока играет другое — на паузе
+  let YT = null, YTREADY = null, YTSTATE = -1, TICK = 0, ENGINE = "";
+  const keyOf = (t) => (t ? t.yt || t.url : "");
+  let CURKEY = "";
+
+  function loadYT() {
+    if (YTREADY) return YTREADY;
+    YTREADY = new Promise((resolve, reject) => {
+      const done = () => {
+        const holder = el("div");
+        vidBox.append(holder);
+        YT = new window.YT.Player(holder, {
+          width: "100%", height: "100%",
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1, fs: 1, origin: location.origin },
+          events: {
+            onReady: () => resolve(YT),
+            onStateChange: (e) => { YTSTATE = e.data; if (e.data === 0) step(1, true); paint(); },
+            onError: () => { fail(new Error("Это видео нельзя воспроизвести здесь. Пробую следующее")); step(1, true); },
+          },
+        });
+      };
+      if (window.YT && window.YT.Player) return done();
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { try { prev && prev(); } catch {} done(); };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = () => { YTREADY = null; reject(new Error("Не получилось загрузить плеер YouTube")); };
+      document.head.append(s);
+    });
+    return YTREADY;
+  }
+  const ytCall = (fn, ...a) => { try { return YT && YT[fn] ? YT[fn](...a) : undefined; } catch { return undefined; } };
+  const isPlaying = () => (ENGINE === "yt" ? YTSTATE === 1 || YTSTATE === 3 : !!audio && !audio.paused && !audio.ended);
+  const curTime = () => (ENGINE === "yt" ? Number(ytCall("getCurrentTime")) || 0 : audio.currentTime);
+  const curDur = () => (ENGINE === "yt" ? Number(ytCall("getDuration")) || 0 : audio.duration);
+  function tick() {
+    if (!ENGINE) return;
+    const d = curDur(), t = curTime();
+    ui.cur.textContent = fmt(t);
+    if (d) ui.dur.textContent = fmt(d);
+    if (d && document.activeElement !== ui.range) ui.range.value = Math.round((t / d) * 1000);
+  }
 
   function build() {
     if (built) return;
@@ -92,7 +137,9 @@
     const crumbs = el("div", "crumbs", "Админ-панель › Контент › Плеер");
     const h = el("h1", null, "Плеер");
     const hi = el("div", "hi", "Популярная русская музыка");
-    const note = el("div", "pl-note", "Бесплатный источник без ключа: играют 30-секундные фрагменты. Для полных треков нужен другой источник.");
+    noteBox = el("div", "pl-note", "");
+    vidBox = el("div", "pl-vid pl-glass");
+    vidBox.hidden = true;
 
     const form = el("form", "pl-search");
     qInput = el("input", "pl-glass");
@@ -143,29 +190,28 @@
     seek.append(ui.cur, ui.range, ui.dur);
     bar.append(top, seek);
 
-    root.append(bg, back, crumbs, h, hi, note, form, chipsBox, listBox, bar);
+    root.append(bg, back, crumbs, h, hi, vidBox, noteBox, form, chipsBox, listBox, bar);
     document.body.append(root);
 
     ui.range.oninput = () => {
-      if (audio.duration) audio.currentTime = (ui.range.value / 1000) * audio.duration;
+      const d = curDur();
+      if (!d) return;
+      const t = (ui.range.value / 1000) * d;
+      if (ENGINE === "yt") ytCall("seekTo", t, true); else audio.currentTime = t;
     };
-    audio.addEventListener("timeupdate", () => {
-      ui.cur.textContent = fmt(audio.currentTime);
-      if (audio.duration && document.activeElement !== ui.range) ui.range.value = Math.round((audio.currentTime / audio.duration) * 1000);
-    });
-    audio.addEventListener("loadedmetadata", () => (ui.dur.textContent = fmt(audio.duration)));
+    TICK = setInterval(tick, 500);
     audio.addEventListener("play", paint);
     audio.addEventListener("pause", paint);
     audio.addEventListener("ended", () => step(1, true));
     audio.addEventListener("error", () => {
-      if (CUR < 0) return;
+      if (CUR < 0 || ENGINE !== "audio") return;
       fail(new Error("Не получилось воспроизвести трек. Пробую следующий"));
       step(1, true);
     });
   }
 
   function paint() {
-    const playing = !audio.paused && !audio.ended;
+    const playing = isPlaying();
     ui.pp.innerHTML = icon(playing ? "pause" : "play");
     ui.pp.setAttribute("aria-label", playing ? "Пауза" : "Играть");
     listBox.querySelectorAll(".pl-row").forEach((r, i) => {
@@ -198,12 +244,27 @@
     paint();
   }
 
-  function playAt(i) {
+  async function playAt(i) {
     const t = LIST[i];
     if (!t) return;
     CUR = i;
-    audio.src = t.url;
-    audio.play().catch(() => {}); // автозапуск мог быть заблокирован: тогда человек нажмёт ещё раз
+    CURKEY = keyOf(t);
+    const wasYt = ENGINE === "yt";
+    ENGINE = t.yt ? "yt" : "audio";
+    if (t.yt) {
+      audio.pause();
+      vidBox.hidden = false;
+      try {
+        await loadYT();
+        if (CURKEY !== t.yt) return; // пока грузился плеер, выбрали другое
+        ytCall("loadVideoById", t.yt);
+      } catch (e) { fail(e); }
+    } else {
+      if (wasYt) ytCall("pauseVideo");
+      vidBox.hidden = true;
+      audio.src = t.url;
+      audio.play().catch(() => {}); // автозапуск мог быть заблокирован: тогда человек нажмёт ещё раз
+    }
     bar.hidden = false;
     ui.title.textContent = t.title;
     ui.artist.textContent = t.artist;
@@ -216,7 +277,7 @@
     ui.next.disabled = LIST.length < 2;
     if ("mediaSession" in navigator) {
       try {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.cover ? [{ src: t.cover, sizes: "400x400" }] : [] });
+        if (ENGINE === "audio") navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.cover ? [{ src: t.cover, sizes: "400x400" }] : [] });
       } catch {}
     }
     paint();
@@ -235,6 +296,7 @@
 
   function toggle() {
     if (CUR < 0) return LIST.length && playAt(0);
+    if (ENGINE === "yt") return isPlaying() ? ytCall("pauseVideo") : ytCall("playVideo");
     audio.paused ? audio.play().catch(() => {}) : audio.pause();
   }
 
@@ -251,9 +313,10 @@
         buildChips();
       }
       // трек, который играет сейчас, остаётся в очереди, пока человек не выберет другой
-      const playingUrl = CUR >= 0 ? audio.src : "";
       LIST = j.tracks || [];
-      CUR = playingUrl ? LIST.findIndex((t) => t.url === playingUrl) : -1;
+      CUR = CURKEY ? LIST.findIndex((t) => keyOf(t) === CURKEY) : -1;
+      FULL = !!j.full;
+      setNote(j.warn);
       renderList();
       if (mode !== "search") chipsBox.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === chip));
     } catch (e) {
@@ -261,6 +324,19 @@
       listBox.replaceChildren(el("div", "pl-empty", e.message || "Не получилось загрузить"));
       fail(e);
     }
+  }
+
+  function setNote(warn) {
+    const m = {
+      "": FULL ? "Полные песни с YouTube." : "",
+      no_key: "Играют 30-секундные фрагменты. Для полных песен добавь ключ YOUTUBE_API_KEY в настройки Netlify.",
+      bad_key: "Ключ YouTube не подошёл: проверь YOUTUBE_API_KEY и что включён YouTube Data API v3. Пока играют 30-секундные фрагменты.",
+      quota: "Дневная квота YouTube закончилась (обновляется ночью). Пока играют 30-секундные фрагменты.",
+      empty: "YouTube ничего не вернул. Пока играют 30-секундные фрагменты.",
+      error: "YouTube сейчас не отвечает. Пока играют 30-секундные фрагменты.",
+    };
+    noteBox.textContent = m[warn || ""] ?? "";
+    noteBox.hidden = !noteBox.textContent;
   }
 
   function buildChips() {

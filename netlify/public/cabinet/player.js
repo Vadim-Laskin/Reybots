@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   const css = `
-#player{position:relative;padding-bottom:150px}
+#player{position:relative;padding-bottom:250px}
 .pl-bg{position:fixed;inset:-40px;z-index:-1;background:var(--bg) center/cover no-repeat;filter:blur(60px) saturate(1.6) brightness(.55);opacity:.9;transition:background-image .6s}
 :root[data-theme=light] .pl-bg{filter:blur(60px) saturate(1.4) brightness(1.15);opacity:.7}
 .pl-glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 8px 32px rgba(0,0,0,.25)}
@@ -36,7 +36,7 @@
 .pl-eq i{width:3px;background:var(--accent);border-radius:2px;animation:pl-eq 0.9s ease-in-out infinite}
 .pl-eq i:nth-child(2){animation-delay:.2s}.pl-eq i:nth-child(3){animation-delay:.4s}
 @keyframes pl-eq{0%,100%{height:4px}50%{height:16px}}
-.pl-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--bot) + 12px);z-index:60;border-radius:24px;padding:12px 14px 10px;max-width:560px;margin:0 auto}
+.pl-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--bot) + 92px);z-index:60;border-radius:24px;padding:12px 14px 10px;max-width:560px;margin:0 auto}
 .pl-top{display:flex;align-items:center;gap:12px}
 .pl-top .pl-cv{width:56px;height:56px}
 .pl-ctl{display:flex;align-items:center;gap:4px;flex:none}
@@ -50,9 +50,11 @@
 .pl-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pl-acts{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
 .pl-acts button{border-radius:16px;padding:10px 14px;color:var(--text);font:inherit;font-size:14px;font-weight:600}
-.pl-tabs{display:flex;gap:8px;margin-bottom:14px}
-.pl-tabs button{flex:1;border-radius:18px;padding:11px 8px;color:var(--text);font:inherit;font-weight:700}
-.pl-tabs button.on{background:var(--accent);border-color:transparent;color:#fff}
+.pl-nav{position:fixed;left:12px;right:12px;bottom:calc(var(--bot) + 12px);z-index:61;max-width:560px;margin:0 auto;height:62px;border-radius:26px;display:flex;align-items:stretch;padding:6px;gap:4px}
+.pl-nav button{flex:1;min-width:0;border:0;border-radius:20px;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.pl-nav button svg{width:23px;height:23px}
+.pl-nav button.on{background:var(--accent);color:#fff}
+.pl-nav button.add{color:var(--text)}
 .pl-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:18px;padding:14px;font:inherit;font-weight:700;background:var(--accent);color:#fff;margin:0 0 14px}
 .pl-mini{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .pl-mini .i{width:19px;height:19px}
@@ -85,6 +87,9 @@
     prev: '<path d="M6 5v14" /><path d="M20 5.5v13L9 12z" fill="currentColor"/>',
     next: '<path d="M18 5v14" /><path d="M4 5.5v13L15 12z" fill="currentColor"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    discover: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    lib: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[n]}</svg>`;
   const btn = (cls, label, html, fn) => {
@@ -106,7 +111,7 @@
   // вкладки и библиотека: MINE — свои треки (массив всегда один и тот же, его меняют на месте),
   // QUEUE — список, по которому идут «Далее/Назад»; LIST — то, что показано во вкладке «Обзор»
   let TAB = "mine", MINE = [], MINE_LOADED = false, LIM = { tracks: 40, sizeMb: 15, chunk: 2621440 }, QUEUE = [], PLAYTOK = 0, SH = null;
-  let tabMine, tabBrowse, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
+  let SHOWN = false, tabMine, tabBrowse, tabAdd, navBar, HI, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
   const CACHE = new Map(), FETCH = new Map(); // id трека -> адрес собранного файла / идущая загрузка
   let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, actBox, ui = {}, STUCK = 0;
   // YouTube: плеер создаётся при первой песне, пока играет другое — на паузе
@@ -170,29 +175,33 @@
 
     const crumbs = el("div", "crumbs", "Админ-панель › Контент › Плеер");
     const h = el("h1", null, "Плеер");
-    const hi = el("div", "hi", "Твоя музыка: загрузи свои mp3");
+    const hi = el("div", "hi", "Популярная русская музыка");
 
-    // вкладки (во «Обзор» пускаем только админа: он работает через YouTube-ключ)
+    // нижнее меню: «Обзор» (только админ: чарт и поиск через YouTube), «Моя музыка» и кнопка «Добавить»
     const isAdm = typeof INFO !== "undefined" && INFO && INFO.isAdmin;
-    const tabs = el("div", "pl-tabs");
-    tabMine = el("button", "pl-glass on", "Моя музыка");
-    tabBrowse = el("button", "pl-glass", "Обзор");
-    tabMine.type = tabBrowse.type = "button";
-    tabMine.onclick = () => setTab("mine");
-    tabBrowse.onclick = () => setTab("browse");
-    tabs.append(tabMine);
-    if (isAdm) tabs.append(tabBrowse);
+    HI = hi;
+    navBar = el("div", "pl-nav pl-glass");
+    const nb = (label, ic, fn) => {
+      const b = el("button");
+      b.type = "button";
+      b.innerHTML = icon(ic);
+      b.append(el("span", null, label));
+      b.onclick = fn;
+      return b;
+    };
+    tabBrowse = nb("Обзор", "discover", () => setTab("browse"));
+    tabMine = nb("Моя музыка", "lib", () => setTab("mine"));
+    tabAdd = nb("Добавить", "plus", () => { setTab("mine"); fileIn.click(); });
+    tabAdd.classList.add("add");
+    if (isAdm) navBar.append(tabBrowse);
+    navBar.append(tabMine, tabAdd);
 
     // ---- вкладка «Моя музыка» ----
     paneMine = el("div");
-    const addBtn = el("button", "pl-add");
-    addBtn.type = "button";
-    addBtn.append(ico("upload"), document.createTextNode("Добавить mp3"));
     fileIn = el("input");
     fileIn.type = "file";
     fileIn.accept = "audio/mpeg,.mp3";
     fileIn.hidden = true;
-    addBtn.onclick = () => fileIn.click();
     fileIn.onchange = () => {
       const f = fileIn.files && fileIn.files[0];
       fileIn.value = "";
@@ -200,7 +209,7 @@
     };
     const mineNote = el("div", "pl-note", "Библиотека личная: файлы видишь и слушаешь только ты. Название, исполнитель и обложка берутся из файла, перед сохранением их можно проверить и поправить. Загружай только то, что у тебя есть право слушать.");
     mineList = el("div", "pl-list");
-    paneMine.append(addBtn, fileIn, mineNote, mineList);
+    paneMine.append(fileIn, mineNote, mineList);
 
     // ---- вкладка «Обзор» ----
     paneBrowse = el("div");
@@ -267,7 +276,7 @@
     imgIn.hidden = true;
     buildSheet();
 
-    root.append(bg, back, crumbs, h, hi, tabs, paneMine, paneBrowse, bar, imgIn, sheet.bg);
+    root.append(bg, back, crumbs, h, hi, paneMine, paneBrowse, bar, navBar, imgIn, sheet.bg);
     document.body.append(root);
 
     ui.range.oninput = () => {
@@ -302,8 +311,10 @@
     tabBrowse.classList.toggle("on", t === "browse");
     paneMine.hidden = t !== "mine";
     paneBrowse.hidden = t !== "browse";
+    HI.textContent = t === "mine" ? "Твоя музыка: свои mp3" : "Популярная русская музыка";
     syncVid();
     if (t === "browse" && !LIST.length) load("player_chart", {}, "chart", chipsBox.firstChild);
+    if (t === "mine" && !MINE_LOADED) loadMine();
   }
 
   function paint() {
@@ -321,7 +332,7 @@
   function renderRows(box, list, own) {
     box.replaceChildren();
     if (!list.length) {
-      box.append(el("div", "pl-empty", own ? "Здесь пока пусто. Добавь свой первый mp3" : "Ничего не найдено"));
+      box.append(el("div", "pl-empty", own ? "Здесь пока пусто. Нажми «Добавить» внизу и выбери свой mp3" : "Ничего не найдено"));
       return;
     }
     list.forEach((t, i) => {
@@ -855,7 +866,10 @@
   function open() {
     build();
     show("player");
-    if (!MINE_LOADED) loadMine();
+    if (!SHOWN) {
+      SHOWN = true;
+      setTab(typeof INFO !== "undefined" && INFO && INFO.isAdmin ? "browse" : "mine");
+    }
   }
 
   window.ReyPlayer = { open };

@@ -29,6 +29,7 @@ async function isMember(uid) {
 
 /* ---------- вход в мобильное приложение ---------- */
 const appauth = require("../../lib/appauth");
+const audit = require("../../lib/audit");
 
 // человек перешёл по ссылке t.me/<бот>?start=app_<код>: проверяем его и просим подтвердить вход
 async function appLogin(st, msg, code) {
@@ -43,6 +44,7 @@ async function appLogin(st, msg, code) {
   }
   if (!(await isMember(uid))) {
     await appauth.putRec(st, code, { ...rec, st: "no", reason: "not_member" });
+    await audit.add(st, "deny", msg.from, "Чужой пытался войти в приложение");
     return say(chat, "🔒 <b>Приложение работает только для группы РЭУ-26.256.</b>", { parse_mode: "HTML" });
   }
   await appauth.putRec(st, code, {
@@ -86,6 +88,7 @@ async function appCallback(st, cq) {
   }
   if (act === "aok") {
     await appauth.putRec(st, code, { ...rec, st: "ok", okTs: Date.now() });
+    await audit.add(st, "login", cq.from, "Вошёл в приложение кабинета");
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Вход подтверждён" });
     if (chat && mid) await tg("editMessageText", { chat_id: chat, message_id: mid, text: "✅ Вход подтверждён." });
     if (chat) await say(chat, "✅ Готово! Зайдите в приложение, вход выполнится автоматически.");
@@ -114,6 +117,7 @@ async function musicCode(st, cq) {
     name: cq.from.first_name || "",
     username: cq.from.username || "",
   });
+  await audit.add(st, "login", cq.from, "Получил код входа в музыку");
   await tg("answerCallbackQuery", { callback_query_id: cq.id });
   return say(
     chat,
@@ -140,6 +144,7 @@ async function privateChat(st, msg) {
     const param = msg.text.split(/\s+/)[1] || "";
     if (param.startsWith("app_")) return appLogin(st, msg, param.slice(4));
     if (!(await isMember(uid))) {
+      await audit.add(st, "deny", msg.from, "Чужой написал боту /start");
       return say(chat, "🔒 <b>Бот работает только для группы РЭУ-26.256.</b>\n\n<i>Если хотите сделать такого же бота, нажмите кнопку ниже.</i>", {
         parse_mode: "HTML",
         reply_markup: { inline_keyboard: [[{ text: "Сделать бота", url: "https://t.me/laskin01" }]] },
@@ -220,6 +225,7 @@ async function privateChat(st, msg) {
       ts: Date.now(),
     };
     await save(st, sounds);
+    await audit.add(st, "act", msg.from, "Добавил звук на стикер через бота", p.emoji);
     try {
       await st.delete(`pending-${uid}`);
     } catch {}
@@ -271,6 +277,7 @@ exports.handler = async (event) => {
       else await appCallback(st, upd.callback_query);
     } catch (e) {
       console.log("callback error:", e.message);
+      await audit.add(st, "error", upd.callback_query.from, "Ошибка в боте (кнопка)", e.message);
     }
     return ok;
   }
@@ -289,9 +296,11 @@ exports.handler = async (event) => {
     else if (msg.text && msg.text.startsWith("/")) {
       // команды подгружаем только здесь, чтобы их сбой не ломал остальную работу бота
       await require("../../lib/commands").groupCommand(event, msg);
+      await audit.add(st, "act", msg.from, "Команда в группе", msg.text.split(/\s+/)[0]);
     }
   } catch (e) {
     console.log("bot error:", e.message);
+    await audit.add(st, "error", msg.from, "Ошибка в боте", e.message);
   }
   return ok;
 };

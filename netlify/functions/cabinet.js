@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { verifySession } = require("../../lib/appauth");
+const audit = require("../../lib/audit");
 const { store, nskInfo, getSchedule } = require("../../lib/natk");
 const { loadHw, saveHw, postHomework, latestPosted, norm, subjectsOf, subgroupSubjects, nextLesson, postIfLessonTomorrow } = require("../../lib/homework");
 const nextBd = (bd, today) => {
@@ -441,7 +442,49 @@ async function sendFile(chat, buf, filename) {
   };
 }
 
-async function main(event) {
+/* ---------- логи: что записывать ---------- */
+// только то, что что-то меняет; просмотры и списки не пишем, чтобы не засорять. Тексты переписки с ИИ и личных рассылок тоже не пишем
+const LOG_ACTIONS = {
+  upload: "Добавил звук на стикер", delete: "Удалил звук",
+  hw_add: "Загрузил домашку", hw_edit: "Изменил домашку", hw_del: "Удалил домашку", hw_now: "Отправил домашку в группу",
+  mat_add: "Добавил материал", mat_del: "Удалил материал",
+  toy_gen: "Нарисовал игрушку нейросетью", toy_set: "Повесил игрушку", toy_del: "Снял игрушку",
+  registry_set: "Изменил реестр", lehi_add: "Добавил имя Лёхи", lehi_del: "Удалил имя Лёхи", lehi_send: "Отправил сообщение Лёхе",
+  bd_set: "Указал день рождения", bd_clear: "Убрал день рождения",
+  sg_self: "Выбрал подгруппу", setsg: "Изменил подгруппу участнику", notif_set: "Изменил уведомления",
+  sch_set: "Изменил расписание", upd_send: "Отправил обновление в группу", dm_send: "Сделал личную рассылку",
+  news_save: "Сохранил новость", news_del: "Удалил новость", test_set: "Изменил режим тестирования", test_run: "Запустил тестовую отправку",
+  idea_add: "Отправил идею", idea_del: "Удалил идею", idea_set: "Изменил статус идеи",
+  gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
+  jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
+  jr_set: "Журнал: изменил оценку", jr_col_del: "Журнал: удалил колонку", jr_import: "Журнал: импортировал оценки",
+  ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
+};
+const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_)/;
+// из запроса берём только то, что помогает понять, о чём речь
+const logInfo = (b) => [b.title, b.name, b.subject, b.date, b.status, b.action === "upd_send" ? b.text : "", b.action === "idea_add" ? b.text : "", b.wish]
+  .filter((v) => typeof v === "string" && v.trim()).join(" · ");
+
+async function writeLog(ctx, res) {
+  const { st, user, body } = ctx;
+  if (!st || !user) return;
+  const action = String(body.action || "");
+  if (res.statusCode === 403) {
+    // не участник группы открывает кабинет: об этом пишется отдельно
+    if (action !== "info") await audit.add(st, "deny", user, "Отказано в доступе", action);
+    return;
+  }
+  if (res.statusCode >= 500) {
+    let error = "";
+    try { error = JSON.parse(res.body).error; } catch {}
+    return audit.add(st, "error", user, "Ошибка в кабинете", `${action}: ${error}`);
+  }
+  const text = LOG_ACTIONS[action];
+  if (res.statusCode !== 200 || !Object.prototype.hasOwnProperty.call(LOG_ACTIONS, action)) return;
+  await audit.add(st, ADMIN_ACTIONS.test(action) ? "admin" : "act", user, text, logInfo(body));
+}
+
+async function main(event, ctx) {
   if (event.httpMethod !== "POST") return out(405, { error: "Только POST" });
   let body;
   try {
@@ -460,6 +503,7 @@ async function main(event) {
 
   const st = store(event);
   const admin = isAdmin(user.id);
+  Object.assign(ctx, { st, user, body });
   const TM = await applyTestMode(st);
   // кабинет только для участников группы (положительную проверку помним час, чтобы не дёргать Telegram на каждый запрос)
   if (!admin) {
@@ -469,6 +513,7 @@ async function main(event) {
       try { ok = await isMember(user.id); } catch (e) { console.log("member check failed:", e.message); ok = !!pp; }
       if (ok && pp) { try { await st.setJSON(personKey(user.id), { ...pp, mok: Date.now() }); } catch {} }
     }
+    if (!ok && body.action === "info") await audit.add(st, "deny", user, "Чужой пытался открыть кабинет");
     if (!ok) return body.action === "info" ? out(200, { blocked: true }) : out(403, { error: "Кабинет доступен только в специальной группе", blocked: true });
   }
   const owner = adminList()[0] === String(user.id);
@@ -554,6 +599,8 @@ async function main(event) {
     const name = user.first_name || "";
     const username = user.username || "";
     let p = await getPerson(st, user.id);
+    // вход пишем не чаще раза в 10 минут на человека
+    if (!p || Date.now() - (p.seen || 0) > 600000) await audit.add(st, "login", user, "Открыл кабинет", body.session ? "из приложения" : "из Telegram");
     if (!p || p.name !== name || p.username !== username || Date.now() - (p.seen || 0) > 600000) {
       p = { ...(p || { sg: 0 }), id: user.id, name, username, ts: Date.now(), seen: Date.now() };
       try {
@@ -1065,6 +1112,13 @@ async function main(event) {
     const id = require("crypto").randomBytes(8).toString("hex");
     await st.set("newsimg-" + id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
     return out(200, { url: `/.netlify/functions/news-img?id=${id}` });
+  }
+
+  /* ---------- логи: только админ ---------- */
+  if (body.action === "log_list") {
+    if (!admin) return out(403, { error: "Только для админа" });
+    if (!body.before) await audit.cleanup(st);
+    return out(200, await audit.list(st, { day: body.day, kind: String(body.kind || ""), before: String(body.before || "") }));
   }
 
   /* ---------- режим тестирования ---------- */
@@ -1693,10 +1747,14 @@ async function main(event) {
 }
 
 exports.handler = async (event) => {
+  const ctx = {};
+  let res;
   try {
-    return await main(event);
+    res = await main(event, ctx);
   } catch (e) {
     console.log("cabinet error:", e.stack);
-    return out(500, { error: "Ошибка сервера: " + e.message });
+    res = out(500, { error: "Ошибка сервера: " + e.message });
   }
+  await writeLog(ctx, res);
+  return res;
 };

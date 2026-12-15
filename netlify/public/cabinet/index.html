@@ -42,6 +42,12 @@ h1{font-size:26px}
 .spin svg{animation:spin 1s linear infinite}
 .hi{color:var(--muted);margin:4px 0 20px}
 .crumbs{color:var(--muted);font-size:13px;margin:-6px 0 10px}
+.logrow{padding:9px 0 9px 10px;border-left:3px solid rgb(56,168,245);border-bottom:1px solid rgba(128,128,128,.2);overflow-wrap:anywhere}
+.logrow small{display:block;color:var(--muted);font-size:12px}
+.logrow b{font-weight:600;font-size:14px}
+.logrow.login{border-left-color:rgb(46,196,120)}.logrow.admin{border-left-color:rgb(139,123,255)}
+.logrow.deny{border-left-color:rgb(245,176,40)}.logrow.error{border-left-color:rgb(255,100,112)}
+#log-day{margin-bottom:10px}
 
 /* главное меню: квадратные плитки по две в ряд */
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin:0 auto}
@@ -938,6 +944,17 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div id="hw-all"></div>
 </div>
 
+<div id="logs" class="screen" hidden>
+  <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
+  <div class="crumbs">Админ-панель › Участники › Логи</div>
+  <h1>Логи</h1>
+  <div class="hi">Кто что делал и где были ошибки. Хранятся 30 дней.</div>
+  <input type="date" id="log-day">
+  <div class="chips" id="log-chips"></div>
+  <div id="log-list"></div>
+  <button class="link" id="log-more" hidden>Показать ещё</button>
+</div>
+
 <div id="upd" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <div class="crumbs">Админ-панель › Рассылка › Обновление</div>
@@ -1250,7 +1267,7 @@ async function togglePlay(id, btn) {
 
 /* ---------- навигация ---------- */
 // куда ведёт «Назад» с вложенных экранов (по умолчанию на главную)
-const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", requests: "apanel", knights: "apanel", journal: "apanel", jrimp: "journal" };
+const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", knights: "apanel", journal: "apanel", jrimp: "journal" };
 function show(id) {
   stopAudio();
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
@@ -1652,6 +1669,54 @@ function renderUsers() {
     body.append(tr);
   });
 }
+
+/* ---------- логи (только админ) ---------- */
+const LOG_KINDS = { "": "Все", act: "Действия", login: "Входы", admin: "Админ", deny: "Отказы", error: "Ошибки" };
+let LOG = { day: "", kind: "", items: [], next: "", req: 0 };
+function openLogs() {
+  show("logs");
+  LOG.day = ""; // каждый раз начинаем с сегодняшнего дня
+  loadLogs();
+}
+async function loadLogs(more) {
+  const req = ++LOG.req, box = $("#log-list");
+  renderLogChips();
+  if (!more) { LOG.items = []; LOG.next = ""; box.replaceChildren(el("div", "muted", "Загрузка…")); }
+  $("#log-more").hidden = true;
+  try {
+    const r = await api("log_list", { day: LOG.day, kind: LOG.kind, before: more ? LOG.next : "" });
+    if (req !== LOG.req) return; // пока грузилось, выбрали другой день или раздел
+    LOG.day = r.day; LOG.next = r.next; LOG.items = LOG.items.concat(r.items);
+    $("#log-day").value = r.day;
+    $("#log-day").max = r.today;
+    renderLogs();
+  } catch (e) { if (req === LOG.req) { box.replaceChildren(); fail(e); } }
+}
+function renderLogChips() {
+  const chips = $("#log-chips");
+  chips.replaceChildren();
+  Object.entries(LOG_KINDS).forEach(([k, title]) => {
+    const b = el("button", LOG.kind === k ? "on" : "", title);
+    b.onclick = () => { LOG.kind = k; loadLogs(); };
+    chips.append(b);
+  });
+}
+function renderLogs() {
+  const box = $("#log-list");
+  box.replaceChildren();
+  if (!LOG.items.length) box.append(el("div", "muted", "За этот день записей нет"));
+  LOG.items.forEach((x) => {
+    const c = el("div", "logrow " + x.kind);
+    const time = new Date(x.ts + 7 * 3600e3).toISOString().slice(11, 19);
+    const who = (x.name || "Без имени") + (x.username ? " @" + x.username : "") + (x.uid ? " · " + x.uid : "");
+    c.append(el("small", null, time + " · " + who), el("b", null, x.text));
+    if (x.info) c.append(el("div", "muted", x.info));
+    box.append(c);
+  });
+  $("#log-more").hidden = !LOG.next;
+}
+$("#log-day").onchange = () => { LOG.day = $("#log-day").value; loadLogs(); };
+$("#log-more").onclick = () => loadLogs(true);
 
 /* ---------- домашка ---------- */
 const MONTHS_RU = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
@@ -3381,6 +3446,7 @@ const ADMIN_TREE = [
       { icon: "users", title: "Пользователи", desc: "Таблица: подгруппа, ДР, уведомления", open: openUsers },
       { icon: "users", title: "Подгруппы", desc: "Кто в какой подгруппе", open: openPeople },
       { icon: "shield", title: "Реестр", desc: "Рыцари и оруженосцы", open: () => openKnights("apanel") },
+      { icon: "clipboard", title: "Логи", desc: "Кто что делал и ошибки", open: openLogs },
     ],
   },
   {

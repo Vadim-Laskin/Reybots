@@ -1,5 +1,6 @@
 /* Плеер. Стеклянный интерфейс.
-   «Библиотека»: общая, mp3 загружают и слушают все участники, удалять может только админ (lib/music/library.js).
+   Загруженные песни общие (lib/music/library.js): mp3 добавляют все, кому открыт плеер, удалять может только админ.
+   «Главная» показывает все добавленные песни (а у админа ниже ещё чарт и поиск), «Библиотека» — только те, что добавил сам человек.
    Название, исполнитель и обложка берутся из тегов файла (id3.js), перед сохранением человек всё проверяет и правит.
    «Обзор» (только админ): чарт и поиск. Полные песни играет встроенный YouTube (нужен YOUTUBE_API_KEY),
    без ключа или при проблемах — бесплатные 30-секундные фрагменты.
@@ -78,6 +79,8 @@
 .pl-prog{height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:14px}
 .pl-prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
 .pl-empty{text-align:center;color:var(--muted);padding:30px 10px}
+.pl-sec{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:4px 2px 10px}
+.pl-more{display:block;width:100%;margin:10px 0 0;border-radius:16px;padding:12px;color:var(--text);font:inherit;font-weight:600}
 .pl-note{font-size:12px;color:var(--muted);margin:0 2px 12px;line-height:1.4}`;
   document.head.append(el("style", null, css));
 
@@ -110,8 +113,8 @@
   let built = false, LIST = [], CUR = -1, GENRES = [], MODE = "chart", REQ = 0, FULL = false;
   // вкладки и библиотека: MINE — свои треки (массив всегда один и тот же, его меняют на месте),
   // QUEUE — список, по которому идут «Далее/Назад»; LIST — то, что показано во вкладке «Обзор»
-  let TAB = "mine", MINE = [], MINE_LOADED = false, LIM = { tracks: 150, perUser: 15, sizeMb: 15, chunk: 2621440 }, QUEUE = [], PLAYTOK = 0, SH = null;
-  let SHOWN = false, crumbsEl, tabMine, tabBrowse, tabAdd, navBar, HI, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
+  let TAB = "browse", MINE = [], SHARED = [], OWNL = [], homeLimit = 20, MINE_LOADED = false, LIM = { tracks: 150, perUser: 15, sizeMb: 15, chunk: 2621440 }, QUEUE = [], PLAYTOK = 0, SH = null;
+  let SHOWN = false, sharedList, shHead, shMore, ytPart, crumbsEl, tabMine, tabBrowse, tabAdd, navBar, HI, paneMine, paneBrowse, mineList, fileIn, imgIn, sheet = {};
   const CACHE = new Map(), FETCH = new Map(); // id трека -> адрес собранного файла / идущая загрузка
   let audio, root, listBox, chipsBox, qInput, bg, bar, noteBox, vidBox, actBox, ui = {}, STUCK = 0;
   // YouTube: плеер создаётся при первой песне, пока играет другое — на паузе
@@ -177,7 +180,7 @@
     const h = el("h1", null, "Плеер");
     const hi = el("div", "hi", "Популярная русская музыка");
 
-    // нижнее меню: «Обзор» (только админ: чарт и поиск через YouTube), «Моя музыка» и кнопка «Добавить»
+    // нижнее меню: «Главная» (песни участников; у админа ещё чарт и поиск), «Библиотека» (только свои) и кнопка «Добавить»
     const isAdm = typeof INFO !== "undefined" && INFO && INFO.isAdmin;
     HI = hi;
     navBar = el("div", "pl-nav pl-glass");
@@ -189,14 +192,13 @@
       b.onclick = fn;
       return b;
     };
-    tabBrowse = nb("Обзор", "discover", () => setTab("browse"));
+    tabBrowse = nb("Главная", "discover", () => setTab("browse"));
     tabMine = nb("Библиотека", "lib", () => setTab("mine"));
     tabAdd = nb("Добавить", "plus", () => { setTab("mine"); fileIn.click(); });
     tabAdd.classList.add("add");
-    if (isAdm) navBar.append(tabBrowse);
-    navBar.append(tabMine, tabAdd);
+    navBar.append(tabBrowse, tabMine, tabAdd);
 
-    // ---- вкладка «Моя музыка» ----
+    // ---- вкладка «Библиотека»: только песни, которые добавил сам человек ----
     paneMine = el("div");
     fileIn = el("input");
     fileIn.type = "file";
@@ -207,13 +209,12 @@
       fileIn.value = "";
       pickFile(f);
     };
-    const mineNote = el("div", "pl-note", "Общая библиотека: mp3 добавляют все, слушать могут все. Название, исполнитель и обложка берутся из файла, перед сохранением их можно проверить и поправить. Удалять треки может только админ. Загружай только то, на что у тебя есть право.");
+    const mineNote = el("div", "pl-note", "Здесь только песни, которые добавил ты. Все песни участников собраны на главной. Название, исполнитель и обложка берутся из файла, перед сохранением их можно проверить и поправить. Загружай только то, на что у тебя есть право.");
     mineList = el("div", "pl-list");
     paneMine.append(fileIn, mineNote, mineList);
 
-    // ---- вкладка «Обзор» ----
+    // ---- вкладка «Главная» ----
     paneBrowse = el("div");
-    paneBrowse.hidden = true;
     noteBox = el("div", "pl-note", "");
     vidBox = el("div", "pl-vid pl-glass");
     vidBox.hidden = true;
@@ -240,7 +241,19 @@
 
     chipsBox = el("div", "pl-chips");
     listBox = el("div", "pl-list");
-    paneBrowse.append(vidBox, noteBox, actBox, form, chipsBox, listBox);
+    shHead = el("div", "pl-sec", "Добавлено участниками");
+    sharedList = el("div", "pl-list");
+    shMore = el("button", "pl-more pl-glass", "Показать все");
+    shMore.type = "button";
+    shMore.hidden = true;
+    shMore.onclick = () => { homeLimit = Infinity; renderMine(); };
+    // чарт и поиск через YouTube — только для админа
+    ytPart = el("div");
+    ytPart.hidden = !isAdm;
+    const ytHead = el("div", "pl-sec", "Чарт и поиск");
+    ytHead.style.marginTop = "22px";
+    ytPart.append(ytHead, vidBox, noteBox, actBox, form, chipsBox, listBox);
+    paneBrowse.append(shHead, sharedList, shMore, ytPart);
 
     // нижняя стеклянная панель
     bar = el("div", "pl-bar pl-glass");
@@ -311,10 +324,10 @@
     tabBrowse.classList.toggle("on", t === "browse");
     paneMine.hidden = t !== "mine";
     paneBrowse.hidden = t !== "browse";
-    HI.textContent = t === "mine" ? "Общая библиотека группы" : "Популярная русская музыка";
+    const adm = typeof INFO !== "undefined" && INFO && INFO.isAdmin;
+    HI.textContent = t === "mine" ? "Песни, которые добавил ты" : adm ? "Популярная русская музыка" : "Музыка группы";
     syncVid();
-    if (t === "browse" && !LIST.length) load("player_chart", {}, "chart", chipsBox.firstChild);
-    if (t === "mine" && !MINE_LOADED) loadMine();
+    if (t === "browse" && adm && !LIST.length) load("player_chart", {}, "chart", chipsBox.firstChild);
   }
 
   function paint() {
@@ -329,13 +342,13 @@
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
   }
 
-  function renderRows(box, list, own) {
+  function renderRows(box, list, own, limit, empty) {
     box.replaceChildren();
     if (!list.length) {
-      box.append(el("div", "pl-empty", own ? "Здесь пока пусто. Нажми «Добавить» внизу и загрузи первый mp3" : "Ничего не найдено"));
+      box.append(el("div", "pl-empty", empty || "Ничего не найдено"));
       return;
     }
-    list.forEach((t, i) => {
+    list.slice(0, limit || Infinity).forEach((t, i) => {
       const r = el("div", "pl-row pl-glass");
       r.tabIndex = 0;
       r.setAttribute("role", "button");
@@ -369,9 +382,26 @@
     paint();
   }
   const renderList = () => renderRows(listBox, LIST, false);
-  const renderMine = () => renderRows(mineList, MINE, true);
+  // MINE — все загруженные песни по порядку загрузки; на главной они идут от новых к старым, в библиотеке — только свои
+  function renderMine() {
+    SHARED.length = 0;
+    SHARED.push(...MINE.slice().reverse());
+    OWNL.length = 0;
+    OWNL.push(...SHARED.filter((t) => t.mine));
+    // порядок поменялся (например, добавили новую песню): играющая остаётся играющей, сдвигается только номер в очереди
+    if (CURKEY.startsWith("own:")) {
+      const k = QUEUE.findIndex((x) => keyOf(x) === CURKEY);
+      if (k >= 0) CUR = k;
+    }
+    renderRows(sharedList, SHARED, true, homeLimit, "Пока никто ничего не добавил. Нажми «Добавить» внизу и загрузи первый mp3");
+    renderRows(mineList, OWNL, true, 0, "Ты пока ничего не добавил. Нажми «Добавить» внизу и выбери свой mp3");
+    shHead.textContent = SHARED.length ? `Добавлено участниками · ${SHARED.length}` : "Добавлено участниками";
+    shMore.hidden = SHARED.length <= homeLimit;
+    shMore.textContent = `Показать все (${SHARED.length})`;
+  }
 
   async function loadMine() {
+    sharedList.replaceChildren(el("div", "pl-empty", "Загружаю…"));
     mineList.replaceChildren(el("div", "pl-empty", "Загружаю…"));
     try {
       const j = await api("player_lib");
@@ -381,7 +411,9 @@
       MINE_LOADED = true;
       renderMine();
     } catch (e) {
-      mineList.replaceChildren(el("div", "pl-empty", e.message || "Не получилось загрузить"));
+      const m = el("div", "pl-empty", e.message || "Не получилось загрузить");
+      sharedList.replaceChildren(m);
+      mineList.replaceChildren(m.cloneNode(true));
     }
   }
 
@@ -643,7 +675,7 @@
           CUR = -1;
           bar.hidden = true;
           ENGINE = "";
-        } else if (QUEUE === MINE && i >= 0 && i < CUR) CUR--;
+        }
         renderMine();
       } catch (e) { fail(e); }
     });
@@ -876,7 +908,8 @@
     show("player");
     if (!SHOWN) {
       SHOWN = true;
-      setTab(typeof INFO !== "undefined" && INFO && INFO.isAdmin ? "browse" : "mine");
+      setTab("browse");
+      loadMine();
     }
   }
 

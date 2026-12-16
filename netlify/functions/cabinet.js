@@ -728,60 +728,25 @@ async function main(event, ctx) {
     return out(200, { ok: true });
   }
 
-  // плеер: пока только админу. С ключом YOUTUBE_API_KEY играют полные песни (lib/music/youtube.js),
-  // без ключа или при исчерпанной квоте — бесплатные 30-секундные фрагменты (lib/music/free.js)
+  // плеер: общая библиотека mp3 (lib/music/library.js): загружают и слушают все, кому открыт плеер, удаляет только админ.
+  // Сейчас плеер открыт только админу; открыть всем участникам — переменная окружения PLAYER_FOR_ALL=1
   if (/^player_/.test(String(body.action))) {
-    // общая библиотека mp3 (lib/music/library.js): загружают и слушают все, кому открыт плеер, удаляет только админ.
-    // Сейчас плеер открыт только админу; открыть всем участникам — переменная окружения PLAYER_FOR_ALL=1
-    if (/^player_(lib|up_start|up_chunk|up_done|get|edit|del)$/.test(String(body.action))) {
-      if (!admin && process.env.PLAYER_FOR_ALL !== "1") return out(403, { error: "Плеер пока только для админа" });
-      const r = await require("../../lib/music/library").handle(st, { id: user.id, name: user.first_name || user.name || user.username || "", admin }, body);
-      return out(r.status, r.obj);
+    if (!admin && process.env.PLAYER_FOR_ALL !== "1") return out(403, { error: "Плеер пока только для админа" });
+    // подсказка жанра: ИИ ищет песню в интернете (lib/music/genre.js); не чаще 15 раз за 10 минут на человека
+    if (body.action === "player_genre_guess") {
+      const title = typeof body.title === "string" ? body.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+      const artist = typeof body.artist === "string" ? body.artist.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+      if (!title) return out(400, { error: "Укажи название" });
+      const rk = "pgenre-rate-" + user.id;
+      let hits = [];
+      try { hits = ((await st.get(rk, { type: "json" })) || []).filter((t) => Date.now() - t < 10 * 60 * 1000); } catch {}
+      if (hits.length >= 15) return out(429, { error: "Слишком часто. Подожди несколько минут или выбери жанр сам" });
+      hits.push(Date.now());
+      try { await st.setJSON(rk, hits); } catch {}
+      return out(200, await require("../../lib/music/genre").guess(title, artist));
     }
-    if (!admin) return out(403, { error: "Плеер пока только для админа" });
-    const PLAYER_GENRES = { "Поп": "русский поп", "Рэп": "русский рэп", "Рок": "русский рок", "Инди": "русское инди", "Электроника": "русская электроника", "Шансон": "русский шансон", "Классика": "классическая музыка", "Джаз": "джаз" };
-    const action = String(body.action);
-    // 30-секундный фрагмент того же трека: запасной вариант, если встроенный YouTube не запустился
-    if (action === "player_preview") {
-      const q = typeof body.q === "string" ? body.q.trim().slice(0, 100) : "";
-      if (!q) return out(400, { error: "Пустой запрос" });
-      try {
-        const t = (await require("../../lib/music/free").search(q, 5))[0];
-        return out(200, { track: t || null });
-      } catch (e) {
-        console.log("player preview error:", e.message);
-        return out(502, { error: "Не получилось найти фрагмент" });
-      }
-    }
-    let query = "", genre = "";
-    if (action === "player_search") {
-      query = typeof body.q === "string" ? body.q.trim() : "";
-      if (!query || query.length > 100) return out(400, { error: "Пустой или слишком длинный запрос" });
-    } else if (action === "player_genre") {
-      genre = PLAYER_GENRES[body.name];
-      if (!genre) return out(400, { error: "Неизвестный жанр" });
-    } else if (action !== "player_chart") return out(400, { error: "Неизвестное действие плеера" });
-    const run = (src, yt) => action === "player_chart" ? src.chart() : src.search(yt && genre ? genre + " хиты" : query || genre);
-    const meta = action === "player_chart" ? { genres: Object.keys(PLAYER_GENRES) } : {};
-    const yt = require("../../lib/music/youtube");
-    const free = require("../../lib/music/free");
-    let warn = yt.enabled() ? "" : "no_key";
-    if (yt.enabled()) {
-      try {
-        const tracks = await run(yt, true);
-        if (tracks.length) return out(200, { ...meta, tracks, full: true });
-        warn = "empty";
-      } catch (e) {
-        console.log("player youtube error:", e.message);
-        warn = e.quota ? "quota" : e.badKey ? "bad_key" : "error";
-      }
-    }
-    try {
-      return out(200, { ...meta, tracks: await run(free, false), full: false, warn });
-    } catch (e) {
-      console.log("player error:", e.message);
-      return out(502, { error: "Не получилось загрузить музыку. Попробуй позже." });
-    }
+    const r = await require("../../lib/music/library").handle(st, { id: user.id, name: user.first_name || user.name || user.username || "", admin }, body);
+    return out(r.status, r.obj);
   }
 
   if (body.action === "people") {

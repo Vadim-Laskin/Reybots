@@ -663,7 +663,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
     <button class="item" id="go-bd"><div class="ic"><span class="i" data-i="gift"></span></div><b>День рождения</b></button>
     <button class="item" id="go-knights"><div class="ic"><span class="i" data-i="shield"></span></div><b>Реестр</b></button>
     <button class="item" id="go-games"><div class="ic"><span class="i" data-i="play"></span></div><b>Игры</b></button>
-    <button class="item" id="go-player"><div class="ic"><span class="i" data-i="music"></span></div><b>Плеер</b></button>
+    <button class="item" id="go-player" hidden><div class="ic"><span class="i" data-i="music"></span></div><b>Плеер</b></button>
     <button class="item" id="go-lehi" hidden><div class="ic"><span class="i" data-i="users"></span></div><b>Имена Лёхи</b></button>
     <button class="item" id="go-apanel" hidden><div class="ic"><span class="i" data-i="shield"></span></div><b>Админ-панель</b><i class="tbadge" id="ap-badge" hidden></i></button>
   </div>
@@ -4280,6 +4280,7 @@ function layoutMenu() {
 }
 applyVis();
 new MutationObserver(layoutMenu).observe($("#go-apanel"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(layoutMenu).observe($("#go-player"), { attributes: true, attributeFilter: ["hidden"] });
 document.addEventListener("pointerdown", (e) => {
   const tile = e.target.closest(".tiles .item");
   if (!tile) return;
@@ -4392,6 +4393,7 @@ api("info")
     newsDot();
     $("#go-lehi").hidden = false;
     $("#go-apanel").hidden = !j.isAdmin;
+    $("#go-player").hidden = !j.player;
     applyVis();
     $("#gear").hidden = false;
     $("#cat").hidden = !j.ai;

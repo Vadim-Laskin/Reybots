@@ -86,6 +86,8 @@ main{padding:0 16px}
 .s{font-weight:700;font-size:16px}
 .s.red{color:var(--red)}
 .t{font-size:14px;color:var(--muted);margin-top:2px}
+.note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px;font-weight:700;color:var(--accent,#8b7bff)}
+.note svg{width:18px;height:18px;flex:none}
 .r{font-size:14px;margin-top:2px}
 .badge{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:var(--green)}
 .badge.soft{color:var(--accent)}
@@ -324,7 +326,12 @@ if (DATA.stale) {
         b.append(el("div", e.cancelled ? "s red" : "s", e.subject));
         if (e.teacher) b.append(el("div", "t", e.teacher));
         if (e.room) b.append(el("div", "r", e.room));
-        if (e.note) b.append(el("div", "s", "📝 " + e.note));
+        if (e.note) {
+          const n = el("div", "note");
+          n.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>';
+          n.append(el("span", null, e.note));
+          b.append(n);
+        }
         info.append(b);
       });
       info.append(el("div", "st"));

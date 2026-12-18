@@ -1,0 +1,58 @@
+package ru.reu256.schedule.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import ru.reu256.schedule.data.Prefs
+import ru.reu256.schedule.data.ScheduleRepo
+
+/** Пока в приложении только расписание; новые разделы (кабинет и другие) добавляются сюда во вкладки. */
+@Composable
+fun AppRoot(prefs: Prefs) {
+    val pal = LocalPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state = remember { ScheduleState(ScheduleRepo(context.applicationContext), scope) }
+    var tab by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) { state.refresh() }
+
+    Scaffold(
+        containerColor = pal.bg,
+        bottomBar = {
+            NavigationBar(containerColor = pal.card) {
+                val colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = pal.accent,
+                    selectedTextColor = pal.accent,
+                    unselectedIconColor = pal.muted,
+                    unselectedTextColor = pal.muted,
+                    indicatorColor = pal.accent.copy(alpha = .16f),
+                )
+                NavigationBarItem(
+                    selected = tab == 0, onClick = { tab = 0 }, colors = colors,
+                    icon = { Text("📅", fontSize = 20.sp) }, label = { Text("Расписание") },
+                )
+                NavigationBarItem(
+                    selected = tab == 1, onClick = { tab = 1 }, colors = colors,
+                    icon = { Text("⚙️", fontSize = 20.sp) }, label = { Text("Настройки") },
+                )
+            }
+        },
+    ) { inner ->
+        val m = Modifier.padding(inner)
+        if (tab == 0) ScheduleScreen(state, prefs.subgroup, m) else SettingsScreen(prefs, m)
+    }
+}

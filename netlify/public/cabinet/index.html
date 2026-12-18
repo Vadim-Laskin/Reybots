@@ -280,7 +280,7 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 
 /* ---------- ИИ-кот ---------- */
 #cat{position:fixed;right:14px;bottom:calc(16px + var(--bot));z-index:40;width:76px;height:76px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));animation:cat-bob 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
-#cat[hidden],#cat.off{display:none}
+#cat[hidden],#cat.off,body.in-player #cat{display:none}
 #cat:active{transform:scale(.92)}
 #cat img{position:absolute;inset:0;width:100%;height:100%}
 #cat .c-shut{opacity:0;animation:cat-blink 4.5s infinite}
@@ -1275,6 +1275,7 @@ function show(id) {
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
   document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== id));
   if (tg) id === "home" ? tg.BackButton.hide() : tg.BackButton.show();
+  document.body.classList.toggle("in-player", id === "player"); // в плеере Мурзика нет
   window.scrollTo(0, 0);
 }
 function back() {

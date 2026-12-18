@@ -80,6 +80,23 @@ select.pl-in{appearance:auto}
 .pl-dup h2{font-size:19px;margin:0 0 6px}
 .pl-dup p{color:var(--muted);font-size:14px;line-height:1.4;margin:0 0 14px}
 .pl-dup .pl-row{cursor:default;margin-bottom:14px;text-align:left}
+.pl-sheet.reading>:not(.pl-read):not(h2){display:none}
+.pl-read{display:none;flex-direction:column;align-items:center;text-align:center;padding:10px 0 18px}
+.pl-sheet.reading .pl-read{display:flex}
+.pl-disc{position:relative;width:132px;height:132px;border-radius:50%;margin:8px 0 18px;background:repeating-radial-gradient(circle at center,#15161c 0 3px,#23252e 3px 4px);box-shadow:0 10px 40px rgba(139,123,255,.35),inset 0 0 0 2px rgba(255,255,255,.06);animation:pl-spin 2.4s linear infinite}
+.pl-disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 20%,rgba(255,255,255,.16) 28%,transparent 36% 70%,rgba(255,255,255,.12) 78%,transparent 86%)}
+.pl-disc::after{content:"";position:absolute;inset:40px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 6px rgba(0,0,0,.35)}
+.pl-wave{display:flex;gap:4px;align-items:center;height:30px;margin-bottom:12px}
+.pl-wave i{width:4px;border-radius:2px;background:var(--accent);animation:pl-wave 1s ease-in-out infinite}
+.pl-wave i:nth-child(2n){animation-delay:.15s}.pl-wave i:nth-child(3n){animation-delay:.3s}.pl-wave i:nth-child(5n){animation-delay:.45s}
+@keyframes pl-wave{0%,100%{height:5px;opacity:.5}50%{height:28px;opacity:1}}
+@keyframes pl-spin{to{transform:rotate(360deg)}}
+.pl-rstep{font-size:15px;font-weight:600;min-height:22px;transition:opacity .25s}
+.pl-rfile{font-size:12.5px;color:var(--muted);margin-top:4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-rbar{width:70%;height:4px;border-radius:2px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:16px;position:relative}
+.pl-rbar::after{content:"";position:absolute;top:0;bottom:0;width:40%;border-radius:2px;background:var(--accent);animation:pl-slide 1.2s ease-in-out infinite}
+@keyframes pl-slide{0%{left:-40%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.pl-disc,.pl-wave i,.pl-rbar::after{animation:none}}
 .pl-prog{height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:14px}
 .pl-prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}`;
   document.head.append(el("style", null, css));
@@ -504,7 +521,15 @@ select.pl-in{appearance:auto}
     sheet.save.type = "button";
     sheet.save.onclick = () => (SH.mode === "new" ? saveNew() : saveEdit());
     btns.append(sheet.cancel, sheet.save);
-    box.append(sheet.h, head, sheet.fCover, l1, sheet.title, sheet.fTitle, l2, sheet.artist, sheet.fArtist, l3, sheet.genre, sheet.fGenre, sheet.ai, sheet.prog, btns);
+    const rd = el("div", "pl-read");
+    const disc = el("div", "pl-disc");
+    const wave = el("div", "pl-wave");
+    for (let i = 0; i < 9; i++) wave.append(el("i"));
+    sheet.rStep = el("div", "pl-rstep", "");
+    sheet.rFile = el("div", "pl-rfile", "");
+    rd.append(disc, wave, sheet.rStep, sheet.rFile, el("div", "pl-rbar"));
+    sheet.box = box;
+    box.append(sheet.h, rd, head, sheet.fCover, l1, sheet.title, sheet.fTitle, l2, sheet.artist, sheet.fArtist, l3, sheet.genre, sheet.fGenre, sheet.ai, sheet.prog, btns);
     bgd.append(box);
     bgd.onclick = (e) => { if (e.target === bgd && !SH?.busy) closeSheet(); };
     sheet.bg = bgd;
@@ -595,6 +620,7 @@ select.pl-in{appearance:auto}
   }
 
   function showSheet(heading, saveLabel) {
+    sheet.box.classList.remove("reading");
     sheet.h.textContent = heading;
     sheet.save.textContent = saveLabel;
     sheet.title.value = SH.title;
@@ -629,13 +655,23 @@ select.pl-in{appearance:auto}
     sheet.paintCover();
     sheet.h.textContent = "Читаю файл…";
     sheet.save.disabled = true;
+    sheet.rFile.textContent = file.name;
+    sheet.box.classList.add("reading");
     sheet.bg.hidden = false;
+    // подписи меняются по ходу чтения; общее время не меньше ~1,3 с, чтобы анимация не мелькала
+    const t0 = Date.now();
+    const step = (t) => { if (SH && SH.file === file) { sheet.rStep.style.opacity = 0; setTimeout(() => { sheet.rStep.textContent = t; sheet.rStep.style.opacity = 1; }, 120); } };
+    step("Читаю теги…");
     let tags = { title: "", artist: "", cover: null };
     try { tags = await window.ReyId3.read(file); } catch {}
     let cov = "";
+    step("Достаю обложку…");
     if (tags.cover) { try { cov = await coverFrom(new Blob([tags.cover.bytes], { type: tags.cover.mime })); } catch {} }
+    step("Считаю длительность…");
     const dur = await durationOf(file);
+    step("Проверяю, нет ли такой песни…");
     const hash = await sha256(file);
+    if (Date.now() - t0 < 1300) await sleep(1300 - (Date.now() - t0));
     if (!SH || SH.file !== file) return; // пока читали, закрыли окно
     if (hash) {
       try { await api("player_dup", { hash, title: tags.title || "", artist: tags.artist || "" }); }

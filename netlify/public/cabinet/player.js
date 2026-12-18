@@ -218,9 +218,8 @@ select.pl-in{appearance:auto}
     // ---- «Библиотека»: только песни, которые добавил сам человек ----
     paneLib = el("div");
     paneLib.hidden = true;
-    const mineNote = el("div", "pl-note", "Здесь только песни, которые добавил ты. Все песни участников собраны на главной. Название, исполнитель, обложка и жанр подставляются сами, перед сохранением их можно проверить и поправить. Загружай только то, на что у тебя есть право.");
     mineList = el("div", "pl-list");
-    paneLib.append(mineNote, mineList);
+    paneLib.append(mineList);
 
     // нижняя стеклянная панель
     bar = el("div", "pl-bar pl-glass");

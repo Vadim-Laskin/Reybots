@@ -312,7 +312,8 @@ if (DATA.stale) {
       const noPair = my.some(remote) && my.every((e) => e.cancelled || remote(e));
       c.dataset.other = p.entries.length && (!my.length || noPair) ? "1" : "";
       const num = el("div", "num");
-      num.append(el("b", null, p.num), el("span", null, p.start), el("span", null, p.end));
+      if (p.timeShown !== undefined) num.append(el("b", null, p.num), el("span", null, p.timeShown));
+      else num.append(el("b", null, p.num), el("span", null, p.start), el("span", null, p.end));
       const info = el("div", "info");
       p.entries.forEach((e, i) => {
         // в карточке, приглушённой целиком, записи второй раз не приглушаем
@@ -323,6 +324,7 @@ if (DATA.stale) {
         b.append(el("div", e.cancelled ? "s red" : "s", e.subject));
         if (e.teacher) b.append(el("div", "t", e.teacher));
         if (e.room) b.append(el("div", "r", e.room));
+        if (e.note) b.append(el("div", "s", "📝 " + e.note));
         info.append(b);
       });
       info.append(el("div", "st"));

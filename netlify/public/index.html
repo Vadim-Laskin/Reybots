@@ -88,6 +88,12 @@ main{padding:0 16px}
 .t{font-size:14px;color:var(--muted);margin-top:2px}
 .note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px;font-weight:700;color:var(--accent,#8b7bff)}
 .note svg{width:18px;height:18px;flex:none}
+.cd{flex:none;align-self:center;min-width:84px;text-align:center;border-left:1px solid var(--line);padding-left:12px}
+.cd[hidden]{display:none}
+.cd small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.cd b{display:block;font-size:17px;line-height:1.25;margin-top:2px;color:var(--accent)}
+.cd.soon b{color:var(--amber,#f5b942)}
+.cd.today b{color:var(--red)}
 .r{font-size:14px;margin-top:2px}
 .badge{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:var(--green)}
 .badge.soft{color:var(--accent)}
@@ -309,6 +315,9 @@ if (DATA.stale) {
       c.dataset.end = p.end;
       c.dataset.cancel = allCancel ? "1" : "";
       c.dataset.num = p.num;
+      if (p.timeShown === "") c.dataset.notime = "1";
+      const isExam = !allCancel && p.entries.some((e) => /^экзамен/i.test(e.note || ""));
+      if (isExam) c.dataset.exam = p.timeShown || "";
       // пара только для другой подгруппы или дистанционная — показываем как прошедшую
       const my = p.entries.filter((e) => !MYSG || !e.sg || e.sg === MYSG);
       const noPair = my.some(remote) && my.every((e) => e.cancelled || remote(e));
@@ -336,12 +345,36 @@ if (DATA.stale) {
       });
       info.append(el("div", "st"));
       c.append(num, info);
+      if (isExam) {
+        const cd = el("div", "cd");
+        cd.append(el("small", null, "До экзамена"), el("b"));
+        c.append(cd);
+      }
       sec.append(c);
     }
     list.append(sec);
   }
   tick();
   onScroll();
+}
+
+// таймер до экзамена: с временем — дни/часы/минуты, без времени — только дни
+function examTimer(cd, date, at, now) {
+  const days = Math.round((Date.parse(date) - Date.parse(now.date)) / 864e5);
+  const left = days * 1440 + (at ? toMin(at) : 0) - now.min;
+  const b = cd.querySelector("b");
+  cd.classList.remove("soon", "today");
+  cd.hidden = false;
+  const dn = (n) => (n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дня" : "дней");
+  if (days < 0 || (at && left <= 0)) { cd.hidden = true; return; } // экзамен уже начался или прошёл
+  if (!at) {
+    if (days === 0) { b.textContent = "Сегодня"; cd.classList.add("today"); }
+    else { b.textContent = `${days} ${dn(days)}`; if (days === 1) cd.classList.add("soon"); }
+    return;
+  }
+  const d = Math.floor(left / 1440), h = Math.floor((left % 1440) / 60), m = left % 60;
+  if (d > 0) b.textContent = `${d} ${dn(d)} ${h} ч`;
+  else { b.textContent = h ? `${h} ч ${m} мин` : `${m} мин`; cd.classList.add(left <= 180 ? "today" : "soon"); }
 }
 
 const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
@@ -365,8 +398,11 @@ function tick() {
       if (o) notes.push(`${g} подгр.: ${o.t === "cancel" ? "пару отменили" : "отпустили до " + o.end}`);
     });
     const e0 = toMin(c.dataset.end);
+    const noTime = !!c.dataset.notime; // время пары на сайте не указано: «идёт сейчас» и «следующая» не показываем
+    const cd = c.querySelector(".cd");
+    if (cd) examTimer(cd, date, c.dataset.exam, now);
     const state = c.dataset.other ? "past" :
-      date < now.date ? "past" : date > now.date ? "future" :
+      date < now.date ? "past" : date > now.date ? "future" : noTime ? "future" :
       now.min >= e ? "past" : now.min >= s ? "now" : "future";
     if (state === "past") c.classList.add("past");
     else if (state === "now" && !cancel) {
@@ -383,7 +419,7 @@ function tick() {
       i.style.width = Math.round(((now.min - s) / (e - s)) * 100) + "%";
       bar.append(i);
       st.append(bar);
-    } else if (state === "future" && !cancel && date === now.date && !nextMarked) {
+    } else if (state === "future" && !cancel && !noTime && date === now.date && !nextMarked) {
       nextMarked = true;
       c.classList.add("next");
       if (prevEnd >= 0 && prevEnd <= now.min && s - prevEnd <= 40) st.append(el("div", "badge brk", `Перерыв · ещё ${s - now.min} мин, пара в ${hm(s)}`));

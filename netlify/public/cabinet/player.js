@@ -75,6 +75,11 @@ select.pl-in{appearance:auto}
 .pl-sbtns button{flex:1;padding:13px}
 .pl-sbtns .pl-go{background:var(--accent);border-color:transparent;color:#fff;font-weight:700}
 .pl-sbtns button:disabled,.pl-ai:disabled{opacity:.5}
+.pl-dup-bg{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+.pl-dup{width:100%;max-width:360px;border-radius:26px;padding:22px 18px 18px;background:var(--card);color:var(--text);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.pl-dup h2{font-size:19px;margin:0 0 6px}
+.pl-dup p{color:var(--muted);font-size:14px;line-height:1.4;margin:0 0 14px}
+.pl-dup .pl-row{cursor:default;margin-bottom:14px;text-align:left}
 .pl-prog{height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:14px}
 .pl-prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}`;
   document.head.append(el("style", null, css));
@@ -518,7 +523,42 @@ select.pl-in{appearance:auto}
         sheet.paintCover();
       } catch (e) { fail(e); }
     };
+    // окно «такая песня уже есть»
+    const dbg = el("div", "pl-dup-bg");
+    dbg.hidden = true;
+    const dbox = el("div", "pl-dup");
+    sheet.dupRow = el("div", "pl-row pl-glass");
+    sheet.dupText = el("p", null, "");
+    const dok = el("button", "pl-ai", "Понятно");
+    dok.type = "button";
+    dok.style.cssText = "margin:0;background:var(--accent);border-color:transparent;color:#fff";
+    dok.onclick = () => { dbg.hidden = true; };
+    dbox.append(el("h2", null, "Такая песня уже есть"), sheet.dupText, sheet.dupRow, dok);
+    dbg.append(dbox);
+    dbg.onclick = (e) => { if (e.target === dbg) dbg.hidden = true; };
+    sheet.dup = dbg;
+    root.append(dbg);
     fillGenreSelect();
+  }
+
+  // уже есть такая песня: сообщаем красиво, добавлять не даём
+  function showDup(d, closeToo) {
+    const cv = el("div", "pl-cv");
+    cover(cv, d.cover);
+    const tx = el("div", "pl-tx");
+    tx.append(el("b", null, d.title), el("small", null, d.artist || "Неизвестный исполнитель"));
+    sheet.dupRow.replaceChildren(cv, tx);
+    sheet.dupText.textContent = closeToo ? "Повторно её добавлять не нужно: найди её на главной и слушай." : "Повторы не нужны. Поменяй название или исполнителя, если это другая песня.";
+    if (closeToo && SH && !SH.busy) closeSheet();
+    sheet.dup.hidden = false;
+  }
+  const dupOf = (e) => (e && e.status === 409 && e.data && e.data.dup) || null;
+  async function sha256(file) {
+    try {
+      if (!(window.crypto && crypto.subtle)) return "";
+      const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      return [...h].map((b) => b.toString(16).padStart(2, "0")).join("");
+    } catch { return ""; }
   }
 
   const found = (node, ok, yes, no) => {
@@ -595,7 +635,16 @@ select.pl-in{appearance:auto}
     let cov = "";
     if (tags.cover) { try { cov = await coverFrom(new Blob([tags.cover.bytes], { type: tags.cover.mime })); } catch {} }
     const dur = await durationOf(file);
+    const hash = await sha256(file);
     if (!SH || SH.file !== file) return; // пока читали, закрыли окно
+    if (hash) {
+      try { await api("player_dup", { hash, title: tags.title || "", artist: tags.artist || "" }); }
+      catch (e) {
+        const d = dupOf(e);
+        if (d) { if (SH && SH.file === file) { SH.busy = false; showDup(d, true); } return; }
+      }
+      if (!SH || SH.file !== file) return;
+    }
     let title = tags.title, artist = tags.artist, guessed = false;
     const base = file.name.replace(/\.mp3$/i, "").replace(/_/g, " ").trim();
     if (!title) {
@@ -607,7 +656,7 @@ select.pl-in{appearance:auto}
       } else title = base;
       guessed = true;
     }
-    Object.assign(SH, { title, artist, cover: cov, durationMs: dur, busy: false });
+    Object.assign(SH, { title, artist, cover: cov, durationMs: dur, hash, busy: false });
     showSheet("Проверь данные трека", "Добавить в библиотеку");
     sheet.fCover.textContent = "";
     found(sheet.fTitle, !!tags.title, "Название найдено в файле. Проверь, что всё верно.", guessed ? "В файле нет названия: подставил из имени файла. Проверь или впиши своё." : "Название не найдено, впиши сам.");
@@ -644,7 +693,7 @@ select.pl-in{appearance:auto}
     busy(true, "Загружаю… 0%");
     sheet.bar.style.width = "0%";
     try {
-      const st = await api("player_up_start", { title: SH.title, artist: SH.artist, genre: SH.genre, cover: SH.cover || "", size: file.size, chunks, durationMs: SH.durationMs });
+      const st = await api("player_up_start", { hash: SH.hash, title: SH.title, artist: SH.artist, genre: SH.genre, cover: SH.cover || "", size: file.size, chunks, durationMs: SH.durationMs });
       id = st.id;
       for (let n = 0; n < chunks; n++) {
         const data = await toB64(file.slice(n * chunk, (n + 1) * chunk));
@@ -664,6 +713,8 @@ select.pl-in{appearance:auto}
     } catch (e) {
       if (id) api("player_del", { id }).catch(() => {});
       if (SH) { busy(false, "Проверь данные трека"); }
+      const d = dupOf(e);
+      if (d) return showDup(d, false);
       fail(e);
     }
   }
@@ -682,6 +733,8 @@ select.pl-in{appearance:auto}
       closeSheet();
     } catch (e) {
       busy(false);
+      const d = dupOf(e);
+      if (d) return showDup(d, false);
       fail(e);
     }
   }

@@ -1,5 +1,5 @@
 /* Плеер. Стеклянный интерфейс.
-   Песни общие (lib/music/library.js): mp3 загружают и слушают все, кому открыт плеер, удалять может только админ.
+   Песни общие (lib/music/library.js): mp3 загружают и слушают все, кому открыт плеер, править и удалять каждый может только свои.
    «Главная» — все добавленные песни, поиск и фильтр по жанрам. «Библиотека» — только то, что добавил сам человек.
    Название, исполнитель и обложка берутся из тегов файла (id3.js), жанр подсказывает ИИ (ищет песню в интернете),
    перед сохранением человек всё проверяет и правит.
@@ -340,8 +340,10 @@ select.pl-in{appearance:auto}
         b.onclick = (e) => { e.stopPropagation(); fn(); };
         return b;
       };
-      if (adm || t.mine) r.append(mini("pencil", "Изменить", () => openEdit(t)));
-      if (adm) r.append(mini("trash", "Удалить", () => askDel(t)));
+      if (t.mine) {
+        r.append(mini("pencil", "Изменить", () => openEdit(t)));
+        r.append(mini("trash", "Удалить", () => askDel(t)));
+      }
       r.onclick = () => (keyOf(t) === CURKEY ? toggle() : playAt(i, list));
       r.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onclick(); } };
       box.append(r);

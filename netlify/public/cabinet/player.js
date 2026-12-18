@@ -277,6 +277,9 @@ select.pl-in{appearance:auto}
       hs("pause", toggle);
       hs("nexttrack", () => step(1));
       hs("previoustrack", () => step(-1));
+      hs("seekto", (d) => { if (d && isFinite(d.seekTime)) audio.currentTime = d.seekTime; });
+      hs("seekbackward", (d) => { audio.currentTime = Math.max(0, audio.currentTime - ((d && d.seekOffset) || 10)); });
+      hs("seekforward", (d) => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + ((d && d.seekOffset) || 10)); });
     }
   }
 
@@ -284,6 +287,9 @@ select.pl-in{appearance:auto}
     if (!audio || !audio.src) return;
     const d = audio.duration, t = audio.currentTime;
     ui.cur.textContent = fmt(t);
+    if ("mediaSession" in navigator && d && isFinite(d) && navigator.mediaSession.setPositionState) {
+      try { navigator.mediaSession.setPositionState({ duration: d, playbackRate: 1, position: Math.min(t, d) }); } catch {}
+    }
     if (d && isFinite(d)) ui.dur.textContent = fmt(d);
     if (d && isFinite(d) && document.activeElement !== ui.range) ui.range.value = Math.round((t / d) * 1000);
   }
@@ -824,7 +830,7 @@ select.pl-in{appearance:auto}
         CACHE.set(t.id, u);
         const keep = CURKEY.startsWith("own:") ? CURKEY.slice(4) : "";
         for (const [k, v] of CACHE) {
-          if (CACHE.size <= 6) break;
+          if (CACHE.size <= 8) break;
           if (k === keep || k === t.id) continue;
           URL.revokeObjectURL(v);
           CACHE.delete(k);
@@ -846,6 +852,17 @@ select.pl-in{appearance:auto}
     bg.style.backgroundImage = t.cover ? `url("${t.cover.replace(/"/g, "%22")}")` : "";
   }
 
+  // заранее грузим два следующих трека (по кругу), по очереди, чтобы переключение не ждало сеть
+  let PF = 0;
+  async function prefetch(i) {
+    const my = ++PF;
+    for (let k = 1; k <= 2 && QUEUE.length > k; k++) {
+      const nx = QUEUE[(i + k) % QUEUE.length];
+      if (!nx || my !== PF) return;
+      if (!CACHE.has(nx.id)) { try { await ownUrl(nx); } catch { return; } }
+    }
+  }
+
   async function playAt(i, list) {
     if (list) QUEUE = list.slice(); // снимок: поиск и фильтры на главной очередь не меняют
     const t = QUEUE[i];
@@ -853,6 +870,13 @@ select.pl-in{appearance:auto}
     const tok = ++PLAYTOK;
     CUR = i;
     CURKEY = keyOf(t);
+    // трек уже загружен заранее: запускаем сразу, без пауз и ожидания. Так музыка переключается сама и в фоне,
+    // когда приложение свёрнуто или экран выключен (там таймеры и запросы замедляются)
+    const hot = CACHE.get(t.id);
+    if (hot) {
+      audio.src = hot;
+      audio.play().catch(() => {});
+    }
     fillBar(t);
     ui.range.value = 0;
     ui.cur.textContent = "0:00";
@@ -863,6 +887,12 @@ select.pl-in{appearance:auto}
       try {
         navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", artwork: t.cover ? [{ src: t.cover, sizes: "160x160" }] : [] });
       } catch {}
+    }
+    if (hot) {
+      ui.artist.textContent = t.artist || "Неизвестный исполнитель";
+      paint();
+      prefetch(i);
+      return;
     }
     audio.pause();
     paint();
@@ -876,8 +906,7 @@ select.pl-in{appearance:auto}
       audio.src = url;
       audio.play().catch(() => {}); // автозапуск мог быть заблокирован: тогда человек нажмёт ещё раз
       ui.artist.textContent = t.artist || "Неизвестный исполнитель";
-      const nx = QUEUE[i + 1];
-      if (nx && !CACHE.has(nx.id)) ownUrl(nx).catch(() => {}); // следующий догружаем заранее
+      prefetch(i); // следующие треки догружаем заранее
     } catch (e) {
       if (tok === PLAYTOK) ui.artist.textContent = "Не загрузилось, нажми ещё раз";
       fail(e);

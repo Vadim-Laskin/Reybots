@@ -7,12 +7,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ru.reu256.schedule.data.Schedule
 import ru.reu256.schedule.data.ScheduleRepo
+import ru.reu256.schedule.data.UnauthorizedException
 
 /**
  * Что сейчас на экране. При запуске сразу показываем сохранённое расписание (оно работает без сети),
  * а свежее подгружаем в фоне. Если сети нет, остаётся сохранённое, а сверху видна пометка.
+ * Если сервер не принял сессию, вызывается [onUnauthorized] и приложение возвращает на экран входа.
  */
-class ScheduleState(private val repo: ScheduleRepo, private val scope: CoroutineScope) {
+class ScheduleState(
+    private val repo: ScheduleRepo,
+    private val scope: CoroutineScope,
+    private val onUnauthorized: () -> Unit,
+) {
     var schedule by mutableStateOf<Schedule?>(repo.loadCached())
         private set
     var loading by mutableStateOf(false)
@@ -33,8 +39,12 @@ class ScheduleState(private val repo: ScheduleRepo, private val scope: Coroutine
                     error = null
                 }
                 .onFailure {
-                    offline = true
-                    error = it.message
+                    if (it is UnauthorizedException) {
+                        onUnauthorized()
+                    } else {
+                        offline = true
+                        error = it.message
+                    }
                 }
             loading = false
         }

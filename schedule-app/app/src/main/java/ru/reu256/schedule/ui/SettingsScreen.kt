@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import ru.reu256.schedule.data.Prefs
 
 @Composable
-fun SettingsScreen(prefs: Prefs, modifier: Modifier = Modifier) {
+fun SettingsScreen(prefs: Prefs, userName: String, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     val pal = LocalPalette.current
     Column(
         modifier.fillMaxSize().background(pal.bg).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -46,6 +46,26 @@ fun SettingsScreen(prefs: Prefs, modifier: Modifier = Modifier) {
             )
             Text(
                 "Если выбрана подгруппа, в расписании скрываются пары другой подгруппы. «Все» показывает всё как на сайте.",
+                color = pal.muted, fontSize = 12.sp,
+            )
+        }
+
+        Section("Аккаунт") {
+            Text(
+                if (userName.isNotBlank()) "Ты вошёл как $userName" else "Ты вошёл через Telegram-бота",
+                color = pal.text, fontSize = 14.sp,
+            )
+            Text(
+                "Выйти",
+                color = pal.red, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(pal.red.copy(alpha = .14f))
+                    .clickable { onLogout() }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+            Text(
+                "После выхода сохранённое расписание удаляется с телефона, для нового входа понадобится интернет.",
                 color = pal.muted, fontSize = 12.sp,
             )
         }

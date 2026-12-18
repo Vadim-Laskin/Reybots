@@ -19,6 +19,10 @@ data class Lesson(
     val entries: List<Entry>,
     /** null — обычная пара; иначе (экзамен, консультация) как показывать время */
     val timeShown: String?,
+    /** пара идёт по подгруппам (в расписании «1 подгруппа ‖ 2 подгруппа») */
+    val sub: Boolean = false,
+    /** админ отпустил раньше: end уже сдвинут */
+    val early: Boolean = false,
 ) {
     val timeText: String get() = timeShown ?: "$start–$end"
     val allCancelled: Boolean get() = entries.isNotEmpty() && entries.all { it.cancelled }
@@ -34,12 +38,39 @@ data class Day(
     val empty: Boolean,
 )
 
+/** Правка админа к паре: отмена или «отпустили раньше» (только для блока «Сейчас»). */
+data class Over(val cancel: Boolean, val end: String, val sg: Int?)
+
 data class Schedule(
     val updated: String, // «Последнее обновление» на сайте колледжа
     val fetchedAt: Long, // когда сервер забрал расписание
     val days: List<Day>,
+    val stale: Boolean = false, // natk.ru недоступен, показана сохранённая копия сервера
+    val over: Map<String, Map<String, List<Over>>> = emptyMap(), // дата -> номер пары -> правки
 ) {
     companion object {
+        private fun parseOver(j: org.json.JSONObject?): Map<String, Map<String, List<Over>>> {
+            if (j == null) return emptyMap()
+            val out = HashMap<String, Map<String, List<Over>>>()
+            for (date in j.keys()) {
+                val dj = j.optJSONObject(date) ?: continue
+                val byNum = HashMap<String, List<Over>>()
+                for (num in dj.keys()) {
+                    val arr = dj.optJSONArray(num) ?: continue
+                    byNum[num] = (0 until arr.length()).mapNotNull { i ->
+                        val x = arr.optJSONObject(i) ?: return@mapNotNull null
+                        Over(
+                            cancel = x.optString("t") == "cancel",
+                            end = x.optString("end"),
+                            sg = if (x.has("sg") && x.optInt("sg") > 0) x.optInt("sg") else null,
+                        )
+                    }
+                }
+                out[date] = byNum
+            }
+            return out
+        }
+
         fun parse(text: String): Schedule {
             val o = JSONObject(text)
             val daysJson = o.optJSONArray("days") ?: throw IllegalArgumentException("нет days")
@@ -66,6 +97,7 @@ data class Schedule(
                         end = p.optString("end", "23:59"),
                         entries = entries,
                         timeShown = if (p.has("timeShown")) p.optString("timeShown") else null,
+                        sub = p.optBoolean("sub"),
                     )
                 }
                 Day(
@@ -80,6 +112,8 @@ data class Schedule(
                 updated = o.optString("updated"),
                 fetchedAt = o.optLong("fetchedAt"),
                 days = days,
+                stale = o.optBoolean("stale"),
+                over = parseOver(o.optJSONObject("over")),
             )
         }
     }

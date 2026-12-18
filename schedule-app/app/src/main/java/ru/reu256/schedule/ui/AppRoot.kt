@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -18,14 +19,40 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import ru.reu256.schedule.data.Prefs
 import ru.reu256.schedule.data.ScheduleRepo
+import ru.reu256.schedule.data.SessionStore
 
-/** Пока в приложении только расписание; новые разделы (кабинет и другие) добавляются сюда во вкладки. */
+/**
+ * Пока человек не вошёл через бота, показывается только экран входа.
+ * После входа: вкладки «Расписание» и «Настройки». Новые разделы добавляются сюда во вкладки.
+ */
 @Composable
 fun AppRoot(prefs: Prefs) {
+    val context = LocalContext.current.applicationContext
+    val session = remember { SessionStore(context) }
+    val repo = remember { ScheduleRepo(context, session) }
+    var loggedIn by remember { mutableStateOf(session.token != null) }
+
+    if (!loggedIn) {
+        LoginScreen(session) { loggedIn = true }
+    } else {
+        MainTabs(
+            prefs = prefs,
+            session = session,
+            repo = repo,
+            onLogout = {
+                session.clearAll()
+                repo.clear()
+                loggedIn = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun MainTabs(prefs: Prefs, session: SessionStore, repo: ScheduleRepo, onLogout: () -> Unit) {
     val pal = LocalPalette.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state = remember { ScheduleState(ScheduleRepo(context.applicationContext), scope) }
+    val state = remember { ScheduleState(repo, scope, onLogout) }
     var tab by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) { state.refresh() }
@@ -53,6 +80,7 @@ fun AppRoot(prefs: Prefs) {
         },
     ) { inner ->
         val m = Modifier.padding(inner)
-        if (tab == 0) ScheduleScreen(state, prefs.subgroup, m) else SettingsScreen(prefs, m)
+        if (tab == 0) ScheduleScreen(state, prefs.subgroup, m)
+        else SettingsScreen(prefs, session.userName, onLogout, m)
     }
 }

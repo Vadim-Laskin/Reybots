@@ -16,6 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -181,9 +187,71 @@ private fun computeNow(day: Day?, schedule: Schedule, sg: Int, now: LocalDateTim
 
 /* ---------- экран ---------- */
 
-private sealed class Item {
-    class Pair(val lesson: Lesson, val entries: List<Entry>) : Item()
-    class Break(val from: Int, val to: Int) : Item()
+/** Одна строка общего списка: заголовок дня, блок «Сейчас», пара, перерыв. */
+private sealed class Cell(val key: String, val di: Int) {
+    class Head(di: Int, val day: Day, val prefix: String?, val allRemote: Boolean) : Cell("h$di", di)
+    class Now(di: Int, val info: NowInfo, val stale: Boolean) : Cell("n$di", di)
+    class Empty(di: Int, val filtered: Boolean) : Cell("e$di", di)
+    class Les(di: Int, k: Int, val lesson: Lesson, val entries: List<Entry>, val live: Boolean) : Cell("l$di-$k", di)
+    class Brk(di: Int, k: Int, val from: Int, val to: Int, val active: Boolean, val left: Int) : Cell("b$di-$k", di)
+}
+
+/** «Пн», «Сб» и т.д. по дате (на сайте день написан полностью, а обрезка до 2 букв давала «Су», «По»). */
+private fun shortWeekday(d: Day): String =
+    when (runCatching { LocalDate.parse(d.date).dayOfWeek }.getOrNull()) {
+        DayOfWeek.MONDAY -> "Пн"
+        DayOfWeek.TUESDAY -> "Вт"
+        DayOfWeek.WEDNESDAY -> "Ср"
+        DayOfWeek.THURSDAY -> "Чт"
+        DayOfWeek.FRIDAY -> "Пт"
+        DayOfWeek.SATURDAY -> "Сб"
+        DayOfWeek.SUNDAY -> "Вс"
+        else -> d.weekday.take(2)
+    }
+
+/** «18 декабря» -> «18 дек» для компактных кнопок. */
+private fun shortDate(label: String): String {
+    val p = label.trim().split(" ")
+    return if (p.size >= 2) "${p[0]} ${p[1].take(3)}" else label
+}
+
+private fun buildCells(schedule: Schedule, sg: Int, now: LocalDateTime): List<Cell> {
+    val today = now.toLocalDate()
+    val min = now.hour * 60 + now.minute
+    val out = ArrayList<Cell>()
+    schedule.days.forEachIndexed { di, day ->
+        val dayDate = runCatching { LocalDate.parse(day.date) }.getOrNull()
+        val isToday = dayDate == today
+        val prefix = when (dayDate) {
+            today -> "Сегодня"
+            today.plusDays(1) -> "Завтра"
+            else -> null
+        }
+        out += Cell.Head(di, day, prefix, isAllRemote(day))
+        if (isToday) out += Cell.Now(di, computeNow(day, schedule, sg, now), schedule.stale)
+
+        val visible = day.pairs.map { it to visibleEntries(it, sg) }.filter { it.second.isNotEmpty() }
+        if (visible.isEmpty()) out += Cell.Empty(di, filtered = !day.empty)
+
+        var prev: Lesson? = null
+        visible.forEachIndexed { k, (p, entries) ->
+            if (p.timeShown == null) {
+                val pr = prev
+                if (pr != null && p.startMin > pr.endMin) {
+                    out += Cell.Brk(
+                        di, k, pr.endMin, p.startMin,
+                        active = isToday && min >= pr.endMin && min < p.startMin,
+                        left = p.startMin - min,
+                    )
+                }
+                prev = p
+            }
+            val live = isToday && p.timeShown == null && p.startMin <= min && min < p.endMin &&
+                !entries.all { it.cancelled }
+            out += Cell.Les(di, k, p, entries, live)
+        }
+    }
+    return out
 }
 
 @Composable
@@ -214,10 +282,21 @@ fun ScheduleScreen(state: ScheduleState, subgroup: Int, modifier: Modifier = Mod
             return@Column
         }
 
-        var selected by remember { mutableStateOf(defaultDay(schedule.days, now)) }
+        val cells = remember(schedule, subgroup, now) { buildCells(schedule, subgroup, now) }
+        val dayStart = remember(cells) {
+            IntArray(schedule.days.size) { di -> cells.indexOfFirst { it is Cell.Head && it.di == di }.coerceAtLeast(0) }
+        }
+        val scope = rememberCoroutineScope()
+        val listState = rememberLazyListState(
+            initialFirstVisibleItemIndex = dayStart.getOrElse(defaultDay(schedule.days, now)) { 0 },
+        )
         val chipsState = rememberLazyListState()
-        LaunchedEffect(Unit) { chipsState.scrollToItem((selected - 1).coerceAtLeast(0)) }
+        val cellsNow = rememberUpdatedState(cells)
+        // день, который сейчас у верхнего края списка: его кнопка подсвечена
+        val current by remember { derivedStateOf { cellsNow.value.getOrNull(listState.firstVisibleItemIndex)?.di ?: 0 } }
+        LaunchedEffect(current) { chipsState.animateScrollToItem((current - 1).coerceAtLeast(0)) }
 
+        // кнопки дней: быстрый переход к дню в общем списке
         LazyRow(
             state = chipsState,
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -226,23 +305,23 @@ fun ScheduleScreen(state: ScheduleState, subgroup: Int, modifier: Modifier = Mod
         ) {
             items(schedule.days.indices.toList()) { i ->
                 val d = schedule.days[i]
-                val on = i == selected
+                val on = i == current
                 val isToday = d.date == now.toLocalDate().toString()
                 Column(
                     Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (on) pal.accent else pal.card)
-                        .clickable { selected = i }
+                        .clickable { scope.launch { listState.animateScrollToItem(dayStart[i]) } }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        d.weekday.take(2),
-                        color = if (on) Color.White else pal.text,
+                        shortWeekday(d),
+                        color = if (on) Color.White else if (d.empty) pal.muted else pal.text,
                         fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     )
                     Text(
-                        d.label,
+                        shortDate(d.label),
                         color = if (on) Color.White.copy(alpha = .85f) else if (isToday) pal.accent else pal.muted,
                         fontSize = 11.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -250,74 +329,48 @@ fun ScheduleScreen(state: ScheduleState, subgroup: Int, modifier: Modifier = Mod
             }
         }
 
-        val day = schedule.days[selected.coerceIn(0, schedule.days.lastIndex)]
-        val today = now.toLocalDate()
-        val dayDate = runCatching { LocalDate.parse(day.date) }.getOrNull()
-        val isToday = dayDate == today
-        val prefix = when (dayDate) {
-            today -> "Сегодня"
-            today.plusDays(1) -> "Завтра"
-            else -> null
-        }
-        val min = now.hour * 60 + now.minute
-
-        val visible = day.pairs.map { it to visibleEntries(it, subgroup) }.filter { it.second.isNotEmpty() }
-        // лента дня: пары и перерывы между ними
-        val timeline = buildList<Item> {
-            var prev: Lesson? = null
-            visible.forEach { (p, entries) ->
-                if (p.timeShown == null) {
-                    val pr = prev
-                    if (pr != null && p.startMin > pr.endMin) add(Item.Break(pr.endMin, p.startMin))
-                    prev = p
-                }
-                add(Item.Pair(p, entries))
-            }
-        }
-        val nowInfo = if (isToday) computeNow(day, schedule, subgroup, now) else null
-
+        // всё расписание одним списком, дни идут друг за другом
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            items(cells, key = { it.key }) { c ->
+                when (c) {
+                    is Cell.Head -> DayHead(c)
+                    is Cell.Now -> NowCard(c.info, c.stale)
+                    is Cell.Empty -> EmptyDay(c.filtered)
+                    is Cell.Les -> PairCard(c.lesson, c.entries, c.live, null)
+                    is Cell.Brk -> BreakRow(c.from, c.to, c.active, c.left)
+                }
+            }
             item {
-                Column {
-                    if (prefix != null) Text(prefix, color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text(
-                        "${day.weekday}, ${day.label}",
-                        color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                        "natk.ru" + if (schedule.updated.isNotBlank()) " · на сайте обновлено ${schedule.updated}" else "",
+                        color = pal.muted, fontSize = 11.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    if (isAllRemote(day)) {
-                        Text("Выходной 🎉 (все пары дистанционно)", color = pal.green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    // запас внизу, чтобы кнопка последнего дня могла поднять его к верхнему краю
+                    Spacer(Modifier.height(280.dp))
                 }
             }
-            if (nowInfo != null) item { NowCard(nowInfo, schedule.stale) }
+        }
+    }
+}
 
-            if (visible.isEmpty()) {
-                item { EmptyDay(filtered = !day.empty) }
-            }
-            timeline.forEachIndexed { idx, entry ->
-                when (entry) {
-                    is Item.Pair -> item(key = "p$idx") {
-                        val liveNow = isToday && entry.lesson.timeShown == null &&
-                            entry.lesson.startMin <= min && min < entry.lesson.endMin &&
-                            !entry.entries.all { e -> e.cancelled }
-                        PairCard(entry.lesson, entry.entries, liveNow, if (liveNow) min else null)
-                    }
-                    is Item.Break -> item(key = "b$idx") {
-                        BreakRow(entry.from, entry.to, active = isToday && min >= entry.from && min < entry.to, left = entry.to - min)
-                    }
-                }
-            }
-            item {
-                Text(
-                    "natk.ru" + if (schedule.updated.isNotBlank()) " · на сайте обновлено ${schedule.updated}" else "",
-                    color = pal.muted, fontSize = 11.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-            }
+@Composable
+private fun DayHead(c: Cell.Head) {
+    val pal = LocalPalette.current
+    Column(Modifier.padding(top = if (c.di > 0) 14.dp else 0.dp)) {
+        if (c.prefix != null) Text(c.prefix, color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "${c.day.weekday}, ${c.day.label}",
+            color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+        )
+        if (c.allRemote) {
+            Text("Выходной 🎉 (все пары дистанционно)", color = pal.green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

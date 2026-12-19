@@ -3,6 +3,7 @@ package ru.reu256.schedule.data
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ru.reu256.schedule.ui.ThemeMode
@@ -19,6 +20,16 @@ class Prefs(context: Context) {
     /** 0 — показывать все подгруппы, 1 или 2 — только свою */
     var subgroup by mutableIntStateOf(sp.getInt("sg", 0))
         private set
+
+    /** Время самой свежей новости, которую человек уже видел (для метки «НОВОЕ»). */
+    var newsSeen by mutableLongStateOf(sp.getLong("news_seen", 0L))
+        private set
+
+    fun markNewsSeen(ts: Long) {
+        if (ts <= newsSeen) return
+        newsSeen = ts
+        sp.edit().putLong("news_seen", ts).apply()
+    }
 
     fun updateTheme(v: ThemeMode) {
         themeMode = v

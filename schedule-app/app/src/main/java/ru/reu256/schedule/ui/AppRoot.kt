@@ -1,5 +1,6 @@
 package ru.reu256.schedule.ui
 
+import ru.reu256.schedule.ui.cabinet.LocalNavInset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
@@ -82,10 +83,10 @@ private fun MainTabs(prefs: Prefs, session: SessionStore, repo: ScheduleRepo, ca
             if (tab == 0) {
                 ScheduleScreen(state, prefs.subgroup, Modifier.padding(top = inner.calculateTopPadding()))
             } else {
-                CompositionLocalProvider(LocalCabinet provides cabinet) {
+                CompositionLocalProvider(LocalCabinet provides cabinet, LocalNavInset provides 92.dp) {
                     CabinetTab(
                         prefs, state.schedule, session.userName, onLogout,
-                        Modifier.padding(top = inner.calculateTopPadding(), bottom = 92.dp),
+                        Modifier.padding(top = inner.calculateTopPadding()),
                     )
                 }
             }

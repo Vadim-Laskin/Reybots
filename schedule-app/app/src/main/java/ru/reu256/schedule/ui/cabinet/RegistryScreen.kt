@@ -48,7 +48,7 @@ fun RegistryScreen(onBack: () -> Unit) {
     ScreenFrame("Реестр", "Рыцари и оруженосцы", onBack) {
         StatusLine(r)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).padding(bottom = LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (pairs != null) {

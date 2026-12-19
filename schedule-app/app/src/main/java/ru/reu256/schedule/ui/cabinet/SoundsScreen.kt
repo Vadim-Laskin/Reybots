@@ -132,7 +132,7 @@ private fun SoundList(onBack: () -> Unit, onAdd: () -> Unit) {
         LazyVerticalGrid(
             GridCells.Fixed(3),
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -253,7 +253,7 @@ private fun SoundAdd(onClose: () -> Unit) {
     ScreenFrame("Новый звук", "Выбери стикер и аудиофайл к нему", onClose) {
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

@@ -94,7 +94,7 @@ private fun HwList(onBack: () -> Unit, onAdd: () -> Unit, onEdit: (JSONObject) -
         ChipRow(listOf("Ждут отправки", "Отправлено"), tab) { tab = it }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -275,7 +275,7 @@ private fun HwForm(schedule: Schedule?, edit: JSONObject?, onClose: () -> Unit) 
 
     ScreenFrame(if (edit == null) "Новая домашка" else "Изменить домашку", null, onClose) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CabCard {

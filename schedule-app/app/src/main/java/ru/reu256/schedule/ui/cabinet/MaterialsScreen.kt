@@ -42,7 +42,7 @@ fun MaterialsScreen(onBack: () -> Unit) {
         msg?.let { Text(it, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (shown.isEmpty() && r.data != null) item { Text("Материалов пока нет", color = pal.muted, fontSize = 14.sp) }

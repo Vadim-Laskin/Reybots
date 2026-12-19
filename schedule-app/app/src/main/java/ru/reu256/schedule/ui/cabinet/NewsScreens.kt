@@ -62,7 +62,7 @@ private fun NewsList(prefs: Prefs, onBack: () -> Unit, open: (String) -> Unit) {
         StatusLine(r)
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (list.isEmpty() && r.data != null) {
@@ -142,7 +142,7 @@ private fun NewsDetail(id: String, onBack: () -> Unit) {
         val blocks = remember(d) { d?.let { parseBlocks(it.optString("body")) }.orEmpty() }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(blocks.size) { i ->

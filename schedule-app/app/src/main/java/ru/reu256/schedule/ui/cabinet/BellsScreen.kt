@@ -42,7 +42,7 @@ fun BellsScreen(schedule: Schedule?, onBack: () -> Unit) {
         }
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(bells.size) { i ->

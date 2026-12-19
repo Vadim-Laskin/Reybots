@@ -93,7 +93,7 @@ private fun CabinetHome(prefs: Prefs, open: (CabScreen) -> Unit) {
     val d = info.data
 
     Column(
-        Modifier.fillMaxSize().background(pal.bg).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(pal.bg).verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = LocalNavInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column {

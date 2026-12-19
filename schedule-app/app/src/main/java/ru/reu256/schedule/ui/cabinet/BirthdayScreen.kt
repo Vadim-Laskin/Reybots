@@ -67,7 +67,7 @@ fun BirthdayScreen(onBack: () -> Unit) {
         StatusLine(list)
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {

@@ -1,5 +1,6 @@
 package ru.reu256.schedule.ui
 
+import ru.reu256.schedule.ui.cabinet.LocalNavInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,7 @@ import ru.reu256.schedule.data.Prefs
 fun SettingsScreen(prefs: Prefs, userName: String, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     val pal = LocalPalette.current
     Column(
-        modifier.background(pal.bg).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+        modifier.background(pal.bg).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).padding(bottom = LocalNavInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Section("Тема") {

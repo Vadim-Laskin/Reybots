@@ -251,3 +251,6 @@ fun CabTextField(
         ),
     )
 }
+
+/** Высота плавающей навигации: нижний отступ для прокручиваемых списков, чтобы контент уходил под стекло, а не обрезался. */
+val LocalNavInset = androidx.compose.runtime.compositionLocalOf { androidx.compose.ui.unit.Dp(0f) }

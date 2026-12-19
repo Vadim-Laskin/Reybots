@@ -52,7 +52,7 @@ fun IdeasScreen(onBack: () -> Unit) {
         StatusLine(r)
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = 24.dp + LocalNavInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

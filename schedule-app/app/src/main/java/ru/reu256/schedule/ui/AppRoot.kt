@@ -29,7 +29,7 @@ import ru.reu256.schedule.ui.cabinet.LocalCabinet
 
 /**
  * Пока человек не вошёл через бота, показывается только экран входа.
- * После входа: вкладки «Расписание» и «Настройки». Новые разделы добавляются сюда во вкладки.
+ * После входа: вкладки «Расписание» и «Кабинет» (настройки внутри кабинета). Новые разделы добавляются сюда во вкладки.
  */
 @Composable
 fun AppRoot(prefs: Prefs) {
@@ -89,18 +89,16 @@ private fun MainTabs(prefs: Prefs, session: SessionStore, repo: ScheduleRepo, ca
                     selected = tab == 1, onClick = { tab = 1 }, colors = colors,
                     icon = { Text("👤", fontSize = 20.sp) }, label = { Text("Кабинет") },
                 )
-                NavigationBarItem(
-                    selected = tab == 2, onClick = { tab = 2 }, colors = colors,
-                    icon = { Text("⚙️", fontSize = 20.sp) }, label = { Text("Настройки") },
-                )
             }
         },
     ) { inner ->
         val m = Modifier.padding(inner)
-        when (tab) {
-            0 -> ScheduleScreen(state, prefs.subgroup, m)
-            1 -> CompositionLocalProvider(LocalCabinet provides cabinet) { CabinetTab(prefs, state.schedule, m) }
-            else -> SettingsScreen(prefs, session.userName, onLogout, m)
+        if (tab == 0) {
+            ScheduleScreen(state, prefs.subgroup, m)
+        } else {
+            CompositionLocalProvider(LocalCabinet provides cabinet) {
+                CabinetTab(prefs, state.schedule, session.userName, onLogout, m)
+            }
         }
     }
 }

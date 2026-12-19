@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import ru.reu256.schedule.data.Prefs
 import ru.reu256.schedule.data.Schedule
 import ru.reu256.schedule.ui.LocalPalette
+import ru.reu256.schedule.ui.SettingsScreen
 
 enum class CabScreen(val icon: String, val title: String) {
     NEWS("📰", "Новости"),
@@ -42,11 +43,12 @@ enum class CabScreen(val icon: String, val title: String) {
     MATERIALS("📁", "Информатика"),
     BIRTHDAY("🎁", "День рождения"),
     REGISTRY("🛡️", "Реестр"),
+    SETTINGS("⚙️", "Настройки"),
 }
 
-/** Вкладка «Кабинет»: плитки разделов, как в личном кабинете в Telegram (без Мурзика, плеера и админки). */
+/** Вкладка «Кабинет»: плитки разделов, как в личном кабинете в Telegram (без Мурзика, плеера и админки), плюс настройки. */
 @Composable
-fun CabinetTab(prefs: Prefs, schedule: Schedule?, modifier: Modifier = Modifier) {
+fun CabinetTab(prefs: Prefs, schedule: Schedule?, userName: String, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     var screen by remember { mutableStateOf<CabScreen?>(null) }
     BackHandler(enabled = screen != null) { screen = null }
     val back = { screen = null }
@@ -62,6 +64,9 @@ fun CabinetTab(prefs: Prefs, schedule: Schedule?, modifier: Modifier = Modifier)
             CabScreen.MATERIALS -> MaterialsScreen(back)
             CabScreen.BIRTHDAY -> BirthdayScreen(back)
             CabScreen.REGISTRY -> RegistryScreen(back)
+            CabScreen.SETTINGS -> ScreenFrame("Настройки", null, back) {
+                SettingsScreen(prefs, userName, onLogout, Modifier.weight(1f))
+            }
         }
     }
 }

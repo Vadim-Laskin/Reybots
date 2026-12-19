@@ -25,11 +25,9 @@ import ru.reu256.schedule.data.Prefs
 fun SettingsScreen(prefs: Prefs, userName: String, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     val pal = LocalPalette.current
     Column(
-        modifier.fillMaxSize().background(pal.bg).verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.background(pal.bg).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Настройки", color = pal.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-
         Section("Тема") {
             Choices(
                 items = ThemeMode.entries.map { it.title },

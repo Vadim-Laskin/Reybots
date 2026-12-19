@@ -370,7 +370,7 @@ private fun DayHead(c: Cell.Head) {
             color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
         )
         if (c.allRemote) {
-            Text("Выходной 🎉 (все пары дистанционно)", color = pal.green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Выходной (все пары дистанционно)", color = pal.green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

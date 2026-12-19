@@ -1,5 +1,18 @@
 package ru.reu256.schedule.ui.cabinet
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,16 +47,16 @@ import ru.reu256.schedule.data.Schedule
 import ru.reu256.schedule.ui.LocalPalette
 import ru.reu256.schedule.ui.SettingsScreen
 
-enum class CabScreen(val icon: String, val title: String) {
-    NEWS("📰", "Новости"),
-    BELLS("🔔", "Расписание звонков"),
-    SOUNDS("🎧", "Мои звуки"),
-    IDEAS("💡", "Улучшения"),
-    HOMEWORK("📝", "Домашка"),
-    MATERIALS("📁", "Информатика"),
-    BIRTHDAY("🎁", "День рождения"),
-    REGISTRY("🛡️", "Реестр"),
-    SETTINGS("⚙️", "Настройки"),
+enum class CabScreen(val icon: ImageVector, val title: String) {
+    NEWS(Icons.Outlined.Newspaper, "Новости"),
+    BELLS(Icons.Outlined.Notifications, "Расписание звонков"),
+    SOUNDS(Icons.Outlined.Headphones, "Мои звуки"),
+    IDEAS(Icons.Outlined.Lightbulb, "Улучшения"),
+    HOMEWORK(Icons.Outlined.EditNote, "Домашка"),
+    MATERIALS(Icons.Outlined.Folder, "Информатика"),
+    BIRTHDAY(Icons.Outlined.CardGiftcard, "День рождения"),
+    REGISTRY(Icons.Outlined.Shield, "Реестр"),
+    SETTINGS(Icons.Outlined.Settings, "Настройки"),
 }
 
 /** Вкладка «Кабинет»: плитки разделов, как в личном кабинете в Telegram (без Мурзика, плеера и админки), плюс настройки. */
@@ -133,7 +146,10 @@ private fun CabinetHome(prefs: Prefs, open: (CabScreen) -> Unit) {
         // нет даты рождения: подсказка, как в кабинете
         if (d != null && d.optString("bd").isBlank()) {
             CabCard(onClick = { open(CabScreen.BIRTHDAY) }) {
-                Text("🎁 Не указана дата рождения", color = pal.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.CardGiftcard, null, tint = pal.accent, modifier = Modifier.size(20.dp))
+                    Text("Не указана дата рождения", color = pal.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
                 Text("Добавь её, чтобы группа могла тебя поздравить", color = pal.muted, fontSize = 13.sp)
             }
         }
@@ -165,7 +181,7 @@ private fun Tile(s: CabScreen, modifier: Modifier, badge: Boolean, onClick: () -
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(s.icon, fontSize = 30.sp)
+        Icon(s.icon, contentDescription = null, tint = pal.accent, modifier = Modifier.size(30.dp))
         Text(s.title, color = pal.text, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center)
         if (badge) {
             Text(

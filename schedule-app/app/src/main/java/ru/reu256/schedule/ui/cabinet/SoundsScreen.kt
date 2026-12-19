@@ -1,5 +1,8 @@
 package ru.reu256.schedule.ui.cabinet
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.MusicNote
 import android.content.ContentResolver
 import android.media.MediaPlayer
 import android.net.Uri
@@ -147,7 +150,7 @@ private fun SoundList(onBack: () -> Unit, onAdd: () -> Unit) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                         val thumb = s.optString("thumb")
                         if (thumb.isNotBlank()) RemoteImage(STICKER + thumb, Modifier.fillMaxWidth(), ContentScale.Fit)
-                        else Text(s.optString("emoji").ifBlank { "🔊" }, fontSize = 36.sp)
+                        else Icon(Icons.Outlined.MusicNote, null, tint = pal.accent, modifier = Modifier.size(36.dp))
                         if (busyId == id) Text("…", color = pal.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(s.optString("ownerName"), color = pal.muted, fontSize = 11.sp, maxLines = 1)

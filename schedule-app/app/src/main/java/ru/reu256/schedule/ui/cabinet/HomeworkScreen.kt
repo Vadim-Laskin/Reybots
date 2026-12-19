@@ -1,5 +1,10 @@
 package ru.reu256.schedule.ui.cabinet
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Upload
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.net.Uri
@@ -114,7 +119,10 @@ private fun HwList(onBack: () -> Unit, onAdd: () -> Unit, onEdit: (JSONObject) -
                     files.forEach { f ->
                         val fid = f.optString("file_id")
                         if (f.optString("kind") == "photo" && fid.isNotBlank()) HwPhoto(fid)
-                        else Text("📎 ${f.optString("name").ifBlank { f.optString("kind") }}", color = pal.muted, fontSize = 12.sp)
+                        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Outlined.AttachFile, null, tint = pal.muted, modifier = Modifier.size(14.dp))
+                            Text(f.optString("name").ifBlank { f.optString("kind") }, color = pal.muted, fontSize = 12.sp)
+                        }
                     }
                     val status = when {
                         h.optBoolean("posted") -> "Отправлено в группу" + h.optString("date").takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
@@ -311,13 +319,19 @@ private fun HwForm(schedule: Schedule?, edit: JSONObject?, onClose: () -> Unit) 
                 Text("Файлы (до $MAX_FILES, каждый до 14 МБ)", color = pal.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 kept.toList().forEach { f ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("📎 ${f.name.ifBlank { f.kind }}", color = pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Outlined.AttachFile, null, tint = pal.muted, modifier = Modifier.size(16.dp))
+                            Text(f.name.ifBlank { f.kind }, color = pal.text, fontSize = 13.sp)
+                        }
                         Pill("Убрать", pal.red) { kept.remove(f) }
                     }
                 }
                 pending.toList().forEach { f ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("⬆️ ${f.name}" + if (f.size > 0) " · ${fmtSize(f.size)}" else "", color = pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Outlined.Upload, null, tint = pal.accent, modifier = Modifier.size(16.dp))
+                            Text(f.name + if (f.size > 0) " · ${fmtSize(f.size)}" else "", color = pal.text, fontSize = 13.sp)
+                        }
                         Pill("Убрать", pal.red) { pending.remove(f) }
                     }
                 }

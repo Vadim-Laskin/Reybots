@@ -57,7 +57,7 @@ fun RegistryScreen(onBack: () -> Unit) {
                     pairs.keys().asSequence().toList().forEach { knight ->
                         val squire = pairs.optString(knight)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("🛡️ $knight  →  $squire", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text("$knight  →  $squire", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Text("${uname(knight)} · ${uname(squire)}", color = pal.muted, fontSize = 12.sp)
                     }

@@ -1,5 +1,9 @@
 package ru.reu256.schedule.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.CalendarMonth
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -142,7 +146,7 @@ fun LoginScreen(session: SessionStore, onLoggedIn: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("📅", fontSize = 56.sp)
+            Icon(Icons.Outlined.CalendarMonth, null, tint = pal.accent, modifier = Modifier.size(56.dp))
             Text("Расписание РЭУ", color = pal.text, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Text(
                 "Чтобы открыть расписание, войди через Telegram-бота. Бот проверит, что ты в группе, и пришлёт кнопку подтверждения.",

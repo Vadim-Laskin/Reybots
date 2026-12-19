@@ -49,3 +49,6 @@
 ## Как добавлять разделы
 Вкладки собираются в `ui/AppRoot.kt`. Новый раздел: экран в `ui/`, пункт в `NavigationBar`.
 Цвета лежат в `ui/Theme.kt` и совпадают с `:root` в `netlify/public/cabinet/index.html`.
+
+## Оформление
+Навигация внизу — «жидкое стекло» (`ui/GlassBar.kt`, без внешних библиотек), вместо эмодзи — иконки Material (`material-icons-extended`).

@@ -1,9 +1,13 @@
 package ru.reu256.schedule.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import android.os.Handler
@@ -72,33 +76,28 @@ private fun MainTabs(prefs: Prefs, session: SessionStore, repo: ScheduleRepo, ca
 
     Scaffold(
         containerColor = pal.bg,
-        bottomBar = {
-            NavigationBar(containerColor = pal.card) {
-                val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = pal.accent,
-                    selectedTextColor = pal.accent,
-                    unselectedIconColor = pal.muted,
-                    unselectedTextColor = pal.muted,
-                    indicatorColor = pal.accent.copy(alpha = .16f),
-                )
-                NavigationBarItem(
-                    selected = tab == 0, onClick = { tab = 0 }, colors = colors,
-                    icon = { Text("📅", fontSize = 20.sp) }, label = { Text("Расписание") },
-                )
-                NavigationBarItem(
-                    selected = tab == 1, onClick = { tab = 1 }, colors = colors,
-                    icon = { Text("👤", fontSize = 20.sp) }, label = { Text("Кабинет") },
-                )
-            }
-        },
     ) { inner ->
-        val m = Modifier.padding(inner)
-        if (tab == 0) {
-            ScheduleScreen(state, prefs.subgroup, m)
-        } else {
-            CompositionLocalProvider(LocalCabinet provides cabinet) {
-                CabinetTab(prefs, state.schedule, session.userName, onLogout, m)
+        Box(Modifier.fillMaxSize()) {
+            // расписание уходит под стеклянную панель, кабинет получает отступ снизу
+            if (tab == 0) {
+                ScheduleScreen(state, prefs.subgroup, Modifier.padding(top = inner.calculateTopPadding()))
+            } else {
+                CompositionLocalProvider(LocalCabinet provides cabinet) {
+                    CabinetTab(
+                        prefs, state.schedule, session.userName, onLogout,
+                        Modifier.padding(top = inner.calculateTopPadding(), bottom = 92.dp),
+                    )
+                }
             }
+            GlassNavBar(
+                tabs = listOf(
+                    GlassTab(Icons.Outlined.CalendarMonth, "Расписание"),
+                    GlassTab(Icons.Outlined.Person, "Кабинет"),
+                ),
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }

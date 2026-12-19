@@ -107,7 +107,7 @@ fun BirthdayScreen(onBack: () -> Unit) {
                     }
                     Text(
                         when (days) {
-                            0 -> "Сегодня 🎉"
+                            0 -> "Сегодня!"
                             1 -> "Завтра"
                             else -> "Через $days дн."
                         },

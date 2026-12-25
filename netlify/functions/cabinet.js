@@ -454,6 +454,7 @@ const LOG_ACTIONS = {
   sg_self: "Выбрал подгруппу", setsg: "Изменил подгруппу участнику", notif_set: "Изменил уведомления",
   sch_set: "Изменил расписание", upd_send: "Отправил обновление в группу", dm_send: "Сделал личную рассылку",
   news_save: "Сохранил новость", news_del: "Удалил новость", test_set: "Изменил режим тестирования", test_run: "Запустил тестовую отправку",
+  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу",
   idea_add: "Отправил идею", idea_del: "Удалил идею", idea_set: "Изменил статус идеи",
   gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
   jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
@@ -461,7 +462,7 @@ const LOG_ACTIONS = {
   player_up_done: "Плеер: добавил трек", player_del: "Плеер: удалил трек",
   ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
 };
-const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_)/;
+const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle))/;
 // из запроса берём только то, что помогает понять, о чём речь
 const logInfo = (b) => [b.title, b.name, b.subject, b.date, b.status, b.action === "upd_send" ? b.text : "", b.action === "idea_add" ? b.text : "", b.wish]
   .filter((v) => typeof v === "string" && v.trim()).join(" · ");
@@ -1139,6 +1140,53 @@ async function main(event, ctx) {
     const id = require("crypto").randomBytes(8).toString("hex");
     await st.set("newsimg-" + id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
     return out(200, { url: `/.netlify/functions/news-img?id=${id}` });
+  }
+
+  /* ---------- мини-реклама ---------- */
+  if (/^ad_(get|off|list|save|del|toggle)$/.test(String(body.action))) {
+    const ads = (await st.get("ads", { type: "json" })) || []; // свежие сверху
+    const offKey = "adoff-" + user.id; // что человек попросил больше не показывать
+    if (body.action === "ad_get") {
+      const off = (await st.get(offKey, { type: "json" })) || [];
+      const skip = Array.isArray(body.skip) ? body.skip : [];
+      return out(200, { ad: ads.find((a) => a.on && !off.includes(a.id) && !skip.includes(a.id)) || null });
+    }
+    if (body.action === "ad_off") {
+      const id = String(body.id || "");
+      const off = (await st.get(offKey, { type: "json" })) || [];
+      // храним только существующие, чтобы список не рос бесконечно
+      if (ads.some((a) => a.id === id)) await st.setJSON(offKey, [...off.filter((x) => x !== id && ads.some((a) => a.id === x)), id]);
+      return out(200, { ok: true });
+    }
+    if (!admin) return out(403, { error: "Только для админа" });
+    if (body.action === "ad_list") return out(200, { items: ads });
+    let next = ads;
+    if (body.action === "ad_save") {
+      const img = String(body.img || "");
+      if (!/^[a-f0-9]{16}$/.test(img)) return out(400, { error: "Выбери картинку" });
+      const button = String(body.button || "").replace(/\s+/g, " ").trim().slice(0, 30);
+      let url = "", section = "";
+      if (button) {
+        const SECTIONS = ["schedule", "news", "bells", "mine", "ideas", "hw", "mat", "bd", "knights", "games", "tree"];
+        if (SECTIONS.includes(body.section)) section = body.section;
+        else {
+          url = String(body.url || "").trim();
+          if (!/^https:\/\/[^\s]{3,290}$/i.test(url)) return out(400, { error: "Ссылка должна начинаться с https://" });
+        }
+      }
+      if (ads.length >= 30) return out(400, { error: "Слишком много реклам, удали старые" });
+      next = [{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), img, button, url, section, on: true, ts: Date.now() }, ...ads];
+    } else {
+      const ad = ads.find((a) => a.id === body.id);
+      if (!ad) return out(404, { error: "Реклама не найдена" });
+      if (body.action === "ad_toggle") next = ads.map((a) => (a === ad ? { ...a, on: !a.on } : a));
+      else {
+        next = ads.filter((a) => a !== ad);
+        await st.delete("newsimg-" + ad.img).catch(() => {});
+      }
+    }
+    await st.setJSON("ads", next);
+    return out(200, { items: next }); // не перечитываем: хранилище может отдать старое
   }
 
   /* ---------- логи: только админ ---------- */

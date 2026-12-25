@@ -565,13 +565,23 @@
       err.textContent = "";
       call("toy_gen", { wish: desc.value, style: STYLES[draft.style][0] })
         .then(function (j) { return cutout(j.image); })
-        .then(function (img) { draft.img = img; draft.keep = false; showPreview(); })
+        .then(function (img) { draft.img = img; draft.keep = false; data.aiError = ""; showPreview(); })
         .catch(function (e) { err.textContent = e.message; })
-        .then(function () { busy = false; gen.disabled = false; gen.textContent = draft.img ? "Нарисовать заново" : "Нарисовать"; });
+        .then(function () {
+          busy = false; gen.disabled = false; gen.textContent = draft.img ? "Нарисовать заново" : "Нарисовать";
+          // узнаём, не сломалась ли нейросеть (или не починилась), и перерисовываем мастерскую
+          var was = [data.ai, data.aiError || ""].join();
+          return call("toys").then(function (j) {
+            var msg = err.textContent;
+            data = j;
+            if (modal && draft && !editor.hidden && [j.ai, j.aiError || ""].join() !== was) { buildEditor(); err.textContent = msg; }
+          }).catch(function () {});
+        });
     };
     var aiBox = el("div");
+    if (data.ai && data.aiError) aiBox.append(el("p", "toy-err", "Что-то не работает, у пользователей раздел закрыт. Ошибка: " + data.aiError));
     if (data.ai) aiBox.append(desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen);
-    else aiBox.append(el("p", "toy-off", "Функция временно не работает. Пока игрушку можно собрать самому."));
+    else aiBox.append(el("p", "toy-off", "Нейросеть временно не работает. Пока игрушку можно собрать самому."));
 
     var own = el("div");
     own.append(

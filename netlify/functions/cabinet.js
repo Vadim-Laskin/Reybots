@@ -524,10 +524,16 @@ async function main(event, ctx) {
   // ёлка открыта всем участникам группы; закрыть (оставить только админу) — переменная окружения TOYS_FOR_ALL=0
   if (/^toy(s$|_)/.test(String(body.action)) && !admin && process.env.TOYS_FOR_ALL === "0") return out(403, { error: "Ёлка пока закрыта" });
 
-  // картинки нейросетью пока только админу; открыть всем — переменная окружения TOY_AI_FOR_ALL=1
-  const toyAi = admin || process.env.TOY_AI_FOR_ALL === "1";
+  // картинки нейросетью открыты всем; оставить только админу — переменная окружения TOY_AI_FOR_ALL=0
+  // если нейросеть сломалась, на 15 минут закрываем её всем, кроме админа (потом пробуем снова)
+  const AI_DOWN = "toy-ai-down", AI_DOWN_MS = 15 * 60 * 1000, AI_OFF = "Нейросеть временно не работает. Пока игрушку можно собрать самому.";
+  const aiDown = async () => {
+    const d = await st.get(AI_DOWN, { type: "json" }).catch(() => null);
+    return d && d.error && Date.now() - d.ts < AI_DOWN_MS ? d : null;
+  };
+  const toyAiOpen = admin || process.env.TOY_AI_FOR_ALL !== "0";
   if (body.action === "toy_gen") {
-    if (!toyAi) return out(503, { error: "Функция временно не работает" });
+    if (!toyAiOpen || (!admin && (await aiDown()))) return out(503, { error: AI_OFF });
     const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 100);
     if (wish.length < 2) return out(400, { error: "Напиши, какую игрушку нарисовать" });
     const rk = "toy-rate-" + user.id; // не начинается с toy-<цифры>, в список игрушек не попадает
@@ -537,9 +543,16 @@ async function main(event, ctx) {
     hits.push(Date.now());
     try { await st.setJSON(rk, hits); } catch {}
     try {
-      return out(200, { image: await toyart.draw(wish, String(body.style || "")) });
+      const image = await toyart.draw(wish, String(body.style || ""));
+      await st.delete(AI_DOWN).catch(() => {}); // заработала: открываем всем
+      return out(200, { image });
     } catch (e) {
-      return out(e.status || 502, { error: e.message });
+      // 400 и 504 — дело в описании или разовая задержка, из-за них раздел не закрываем
+      if (![429, 502, 503].includes(e.status)) return out(e.status || 502, { error: e.message });
+      await st.setJSON(AI_DOWN, { error: e.message, ts: Date.now() }).catch(() => {});
+      if (admin) return out(e.status, { error: e.message });
+      await audit.add(st, "error", user, "Нейросеть для игрушек не работает", e.message);
+      return out(503, { error: AI_OFF });
     }
   }
 
@@ -597,7 +610,9 @@ async function main(event, ctx) {
       const mine = t.uid === String(user.id);
       return { slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine, key: mine ? t.n : undefined, id: admin ? t.id : undefined };
     });
-    return out(200, { toys, admin, ai: toyAi });
+    const down = await aiDown();
+    // ошибку нейросети видит только админ
+    return out(200, { toys, admin, ai: toyAiOpen && (admin || !down), aiError: admin && down ? down.error : undefined });
   }
 
   /* ---------- профиль и подгруппы ---------- */

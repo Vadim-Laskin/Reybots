@@ -51,6 +51,8 @@
       ".rad{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,7,16,.78);animation:rad-in .3s ease both}" +
       ".rad-box{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:340px;max-height:100%}" +
       ".rad-pic{position:relative;display:flex;justify-content:center;min-height:0}" +
+      // картинку нельзя сохранить: долгое нажатие и перетаскивание до неё не доходят
+      ".rad,.rad *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.rad-pic img{pointer-events:none;-webkit-user-drag:none}" +
       ".rad-pic img{display:block;max-width:100%;max-height:62vh;border-radius:22px;box-shadow:0 16px 40px rgba(0,0,0,.5)}" +
       ".rad-x{position:absolute;top:8px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:15px;cursor:pointer}" +
       ".rad-go{width:100%;padding:13px;border:0;border-radius:16px;background:#8b7bff;color:#fff;font:700 16px/1.2 system-ui,sans-serif;cursor:pointer}" +
@@ -62,6 +64,8 @@
     var close = function () { hide(ad.id); wrap.remove(); };
     var img = el("img");
     img.alt = "Реклама";
+    img.draggable = false;
+    wrap.oncontextmenu = function (e) { e.preventDefault(); };
     var x = el("button", "rad-x", "✕");
     x.type = "button";
     x.setAttribute("aria-label", "Скрыть");

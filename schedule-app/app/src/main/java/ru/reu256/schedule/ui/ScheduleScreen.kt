@@ -1,6 +1,13 @@
 package ru.reu256.schedule.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -171,7 +178,7 @@ private fun computeNow(day: Day?, schedule: Schedule, sg: Int, now: LocalDateTim
         }
         pair = next
     } else {
-        title = if (list.isNotEmpty()) "На сегодня всё" else "Сегодня занятий нет"
+        title = if (list.isNotEmpty()) "На сегодня всё" else if (day?.holiday == true) "Сегодня каникулы" else "Сегодня занятий нет"
     }
     val shown = pair
     return NowInfo(
@@ -191,7 +198,7 @@ private fun computeNow(day: Day?, schedule: Schedule, sg: Int, now: LocalDateTim
 private sealed class Cell(val key: String, val di: Int) {
     class Head(di: Int, val day: Day, val prefix: String?, val allRemote: Boolean) : Cell("h$di", di)
     class Now(di: Int, val info: NowInfo, val stale: Boolean) : Cell("n$di", di)
-    class Empty(di: Int, val filtered: Boolean) : Cell("e$di", di)
+    class Empty(di: Int, val day: Day, val filtered: Boolean) : Cell("e$di", di)
     class Les(di: Int, k: Int, val lesson: Lesson, val entries: List<Entry>, val live: Boolean) : Cell("l$di-$k", di)
     class Brk(di: Int, k: Int, val from: Int, val to: Int, val active: Boolean, val left: Int) : Cell("b$di-$k", di)
 }
@@ -231,7 +238,7 @@ private fun buildCells(schedule: Schedule, sg: Int, now: LocalDateTime): List<Ce
         if (isToday) out += Cell.Now(di, computeNow(day, schedule, sg, now), schedule.stale)
 
         val visible = day.pairs.map { it to visibleEntries(it, sg) }.filter { it.second.isNotEmpty() }
-        if (visible.isEmpty()) out += Cell.Empty(di, filtered = !day.empty)
+        if (visible.isEmpty()) out += Cell.Empty(di, day, filtered = !day.empty)
 
         var prev: Lesson? = null
         visible.forEachIndexed { k, (p, entries) ->
@@ -340,7 +347,7 @@ fun ScheduleScreen(state: ScheduleState, subgroup: Int, modifier: Modifier = Mod
                 when (c) {
                     is Cell.Head -> DayHead(c)
                     is Cell.Now -> NowCard(c.info, c.stale)
-                    is Cell.Empty -> EmptyDay(c.filtered)
+                    is Cell.Empty -> if (c.day.holiday) HolidayCard(c.day.date) else EmptyDay(c.filtered)
                     is Cell.Les -> PairCard(c.lesson, c.entries, c.live, null)
                     is Cell.Brk -> BreakRow(c.from, c.to, c.active, c.left)
                 }
@@ -461,6 +468,59 @@ private fun EmptyDay(filtered: Boolean) {
             color = pal.green, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
         )
         Text("Можно отдыхать", color = pal.muted, fontSize = 15.sp)
+    }
+}
+
+/** Каникулы. С 20 декабря по 15 января — новогодняя карточка с ёлкой и падающим снегом. */
+@Composable
+private fun HolidayCard(date: String) {
+    val pal = LocalPalette.current
+    val md = date.drop(5)
+    val newYear = md >= "12-20" || md <= "01-15"
+    val shape = RoundedCornerShape(24.dp)
+
+    if (!newYear) {
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(pal.card).padding(vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("Каникулы", color = pal.green, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Можно отдыхать", color = pal.muted, fontSize = 15.sp)
+        }
+        return
+    }
+
+    val fall by rememberInfiniteTransition(label = "snow").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
+        label = "fall",
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF14532D), Color(0xFF14233A), Color(0xFF7F1D2D)))),
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            for (i in 0 until 40) {
+                val x = (i * 137 % 101) / 101f * size.width
+                val y = ((i * 89 % 97) / 97f + fall * (1 + i % 2)) % 1f * size.height
+                drawCircle(Color.White.copy(alpha = .55f), radius = (1 + i % 3).dp.toPx(), center = Offset(x, y))
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("\uD83C\uDF84", fontSize = 56.sp)
+            Text(
+                if (md >= "12-20") "С наступающим!" else "С Новым годом!",
+                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
+            )
+            Text("Новогодние каникулы", color = Color.White.copy(alpha = .85f), fontSize = 15.sp)
+        }
     }
 }
 

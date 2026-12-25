@@ -36,6 +36,8 @@ data class Day(
     val weekday: String, // Пятница
     val pairs: List<Lesson>,
     val empty: Boolean,
+    /** на сайте «Каникулярное время» */
+    val holiday: Boolean = false,
 )
 
 /** Правка админа к паре: отмена или «отпустили раньше» (только для блока «Сейчас»). */
@@ -106,6 +108,7 @@ data class Schedule(
                     weekday = d.optString("weekday"),
                     pairs = pairs,
                     empty = d.optBoolean("empty") || pairs.isEmpty(),
+                    holiday = d.optBoolean("holiday"),
                 )
             }
             return Schedule(

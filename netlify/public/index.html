@@ -48,6 +48,8 @@ h1{font-size:24px}
 main{padding:0 16px}
 .day h2{font-size:18px;margin:18px 0 10px;color:var(--accent)}
 .empty{background:var(--card);border-radius:18px;padding:18px;color:var(--green);font-weight:700}
+.empty.ny{background:linear-gradient(135deg,#14532d,#14233a 55%,#7f1d2d);color:#fff;font-size:20px;text-align:center}
+.empty.ny small{display:block;margin-top:4px;font-size:13px;font-weight:400;opacity:.85}
 .pair{display:flex;gap:14px;background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px}
 .pair.cancel{background:var(--redbg)}
 .pair.past{opacity:.4}
@@ -305,7 +307,12 @@ if (DATA.stale) {
     const title = el("h2", null, `${d.label}, ${d.weekday.toLowerCase()}`);
     title.dataset.date = d.date;
     sec.append(title);
-    if (d.empty) sec.append(el("div", "empty", "Занятий нет"));
+    const md = d.date.slice(5);
+    if (d.holiday && (md >= "12-20" || md <= "01-15")) {
+      const ny = el("div", "empty ny", md >= "12-20" ? "🎄 С наступающим!" : "🎄 С Новым годом!");
+      ny.append(el("small", null, "Новогодние каникулы"));
+      sec.append(ny);
+    } else if (d.empty) sec.append(el("div", "empty", d.holiday ? "Каникулы" : "Занятий нет"));
 
     for (const p of d.pairs) {
       const allCancel = p.entries.every((e) => e.cancelled);

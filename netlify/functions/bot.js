@@ -291,7 +291,11 @@ exports.handler = async (event) => {
   }
 
   try {
-    if (msg.chat.type === "private") await privateChat(st, msg);
+    const left = msg.left_chat_member;
+    // человек вышел или его удалили из группы: сразу чистим базу и ёлку
+    if (left && !left.is_bot && String(msg.chat.id) === String(realChat())) {
+      if (await require("../../lib/members").purge(st, left.id)) await audit.add(st, "system", left, "Вышел из группы: удалил из базы");
+    } else if (msg.chat.type === "private") await privateChat(st, msg);
     else if (msg.sticker) await groupSticker(st, msg);
     else if (msg.text && msg.text.startsWith("/")) {
       // команды подгружаем только здесь, чтобы их сбой не ломал остальную работу бота

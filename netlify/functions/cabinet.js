@@ -584,11 +584,15 @@ async function main(event, ctx) {
       await st.setJSON(keyOf(n), { slot, shape: pick(body.shape, 7), color: pick(body.color, 8), deco: pick(body.deco, 5), img, wish, name: user.first_name || "?", ts: prev ? prev.ts : Date.now() });
     }
     // свои снимает каждый, чужие — только админ (на случай неподходящей игрушки)
+    let removed = "";
     if (body.action === "toy_del") {
-      if (admin && /^\d+(-[2-4])?$/.test(String(body.id || ""))) await st.delete("toy-" + body.id);
-      else if ([1, 2, 3, 4].includes(body.key)) await st.delete(keyOf(body.key));
+      if (admin && /^\d+(-[2-4])?$/.test(String(body.id || ""))) removed = String(body.id);
+      else if ([1, 2, 3, 4].includes(body.key)) removed = keyOf(body.key).slice(4);
+      else return out(403, { error: "Эту игрушку снять нельзя" });
+      await st.delete("toy-" + removed);
     }
-    const toys = (await load()).map((t) => {
+    // хранилище может ещё с минуту отдавать удалённое, поэтому убираем снятую из ответа сами
+    const toys = (await load()).filter((t) => t.id !== removed).map((t) => {
       const mine = t.uid === String(user.id);
       return { slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine, key: mine ? t.n : undefined, id: admin ? t.id : undefined };
     });

@@ -24,3 +24,7 @@
 
 [functions."newyear"]
   schedule = "0 17 31 12 *"
+
+# кто вышел из группы: удаляем из базы и снимаем игрушки
+[functions."members"]
+  schedule = "7 * * * *"

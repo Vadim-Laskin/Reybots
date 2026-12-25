@@ -532,14 +532,17 @@ async function main(event, ctx) {
     return d && d.error && Date.now() - d.ts < AI_DOWN_MS ? d : null;
   };
   const toyAiOpen = admin || process.env.TOY_AI_FOR_ALL !== "0";
+  // не больше пяти картинок за 10 минут на человека; ключ не начинается с toy-<цифры>, в список игрушек не попадает
+  const AI_MAX = 5, AI_WINDOW = 10 * 60 * 1000, rk = "toy-rate-" + user.id;
+  const aiHits = async () => {
+    try { return ((await st.get(rk, { type: "json" })) || []).filter((t) => Date.now() - t < AI_WINDOW); } catch { return []; }
+  };
   if (body.action === "toy_gen") {
     if (!toyAiOpen || (!admin && (await aiDown()))) return out(503, { error: AI_OFF });
     const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 100);
     if (wish.length < 2) return out(400, { error: "Напиши, какую игрушку нарисовать" });
-    const rk = "toy-rate-" + user.id; // не начинается с toy-<цифры>, в список игрушек не попадает
-    let hits = [];
-    try { hits = ((await st.get(rk, { type: "json" })) || []).filter((t) => Date.now() - t < 10 * 60 * 1000); } catch {}
-    if (hits.length >= 5) return out(429, { error: "Пять картинок за 10 минут — подожди немного" });
+    const hits = await aiHits();
+    if (hits.length >= AI_MAX) return out(429, { error: "Пять картинок за 10 минут — подожди немного" });
     hits.push(Date.now());
     try { await st.setJSON(rk, hits); } catch {}
     try {
@@ -611,8 +614,12 @@ async function main(event, ctx) {
       return { slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine, key: mine ? t.n : undefined, id: admin ? t.id : undefined };
     });
     const down = await aiDown();
+    const hits = await aiHits();
+    // сколько попыток осталось и через сколько секунд освободится следующая
+    const aiLeft = Math.max(0, AI_MAX - hits.length);
+    const aiWait = aiLeft ? 0 : Math.ceil((Math.min(...hits) + AI_WINDOW - Date.now()) / 1000);
     // ошибку нейросети видит только админ
-    return out(200, { toys, admin, ai: toyAiOpen && (admin || !down), aiError: admin && down ? down.error : undefined });
+    return out(200, { toys, admin, ai: toyAiOpen && (admin || !down), aiError: admin && down ? down.error : undefined, aiLeft, aiWait });
   }
 
   /* ---------- профиль и подгруппы ---------- */

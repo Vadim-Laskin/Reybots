@@ -54,6 +54,7 @@
       .then(function (r) {
         return r.json().then(function (j) {
           if (!r.ok || !(j.toys || j.image)) throw new Error(j.error || "Не получилось");
+          if (j.aiWait) j.aiUntil = Date.now() + j.aiWait * 1000; // когда можно будет рисовать снова
           return j;
         });
       });
@@ -574,13 +575,27 @@
           return call("toys").then(function (j) {
             var msg = err.textContent;
             data = j;
+            tick();
             if (modal && draft && !editor.hidden && [j.ai, j.aiError || ""].join() !== was) { buildEditor(); err.textContent = msg; }
           }).catch(function () {});
         });
     };
+    // сколько картинок осталось, а когда закончились — обратный отсчёт
+    var limit = el("p", "toy-off");
+    var tick = function () {
+      var sec = Math.ceil(((data.aiUntil || 0) - Date.now()) / 1000);
+      if (data.aiUntil && sec <= 0) { data.aiUntil = 0; data.aiLeft = 1; }
+      var wait = sec > 0;
+      limit.textContent = wait ? "Новая генерация через " + Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2)
+        : data.aiLeft === undefined ? "" : "Осталось генераций: " + data.aiLeft + " из 5";
+      gen.disabled = busy || wait;
+    };
+    tick();
+    var timer = setInterval(function () { if (!limit.isConnected) return clearInterval(timer); tick(); }, 1000);
+
     var aiBox = el("div");
     if (data.ai && data.aiError) aiBox.append(el("p", "toy-err", "Что-то не работает, у пользователей раздел закрыт. Ошибка: " + data.aiError));
-    if (data.ai) aiBox.append(desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen);
+    if (data.ai) aiBox.append(desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen, limit);
     else aiBox.append(el("p", "toy-off", "Нейросеть временно не работает. Пока игрушку можно собрать самому."));
 
     var own = el("div");

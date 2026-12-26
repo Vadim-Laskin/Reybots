@@ -595,7 +595,7 @@
 
     var aiBox = el("div");
     if (data.ai && data.aiError) aiBox.append(el("p", "toy-err", "Что-то не работает, у пользователей раздел закрыт. Ошибка: " + data.aiError));
-    if (data.ai) aiBox.append(desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen, limit);
+    if (data.ai) aiBox.append(el("p", "toy-off", "Нейросеть может рисовать неточно. Если вышло не то, уточни описание и нарисуй заново."), desc, chips("Стиль", STYLES, "style", function (b, s) { b.textContent = s[1]; }), gen, limit);
     else aiBox.append(el("p", "toy-off", "Нейросеть временно не работает. Пока игрушку можно собрать самому."));
 
     var own = el("div");

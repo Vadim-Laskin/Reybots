@@ -4,6 +4,7 @@ import { getStore } from "bunker-blobs";
 import { handle } from "../../lib/bunker/api.mjs";
 import { moderate } from "../../lib/bunker/moderate.mjs";
 import audit from "../../lib/audit.js";
+import blocks from "../../lib/blocks.js";
 
 const tg = async (method, payload = {}) =>
   (await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/${method}`, {
@@ -42,7 +43,7 @@ export default async (req) => {
   try { body = await req.json(); } catch { return json(400, { error: "Плохой запрос" }); }
   try {
     const st = getStore({ name: "bunker", consistency: "strong" });
-    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate, log, isAdmin: (uid) => admins().includes(String(uid)) })));
+    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, canCreate, botName, moderate, log, isBlocked: (uid) => blocks.isBlocked(logStore(), uid, "games"), isAdmin: (uid) => admins().includes(String(uid)) })));
   } catch (e) {
     console.log("bunker error:", e.stack);
     await log("error", null, "Ошибка в «Бункере»", e.message);

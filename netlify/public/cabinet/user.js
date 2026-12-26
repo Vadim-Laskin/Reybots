@@ -1,0 +1,93 @@
+/* Админка: профиль участника. Использует $, el, api, fail, note, ask, show, openUsers из index.html */
+(function () {
+  "use strict";
+  const NAMES = {
+    schedule: "Расписание", news: "Новости", bells: "Расписание звонков", mine: "Мои звуки", ideas: "Улучшения", hw: "Домашка",
+    mat: "Информатика", bd: "День рождения", knights: "Реестр", games: "Игры", tree: "Ёлка", cat: "Мурзик (ИИ)", player: "Плеер", lehi: "Имена Лёхи",
+  };
+  let cur = 0;
+
+  const card = (title) => {
+    const c = el("div", "card");
+    c.append(el("div", "h3", title));
+    c.firstChild.style.marginTop = "0";
+    return c;
+  };
+  function toggle(text, checked, change) {
+    const l = el("label"), i = el("input");
+    l.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;cursor:pointer";
+    i.type = "checkbox";
+    i.checked = checked;
+    i.style.cssText = "width:22px;height:22px;flex:none";
+    i.onchange = () => change(i);
+    l.append(el("span", null, text), i);
+    return l;
+  }
+
+  function render(d) {
+    const u = d.user, box = $("#uprof-body");
+    box.replaceChildren();
+    box.append(el("h1", null, u.name || "Без имени"));
+    const bd = /^\d{2}-\d{2}$/.test(u.bd) ? u.bd.slice(3) + "." + u.bd.slice(0, 2) : "не указан";
+    const nt = u.notif === 1 ? (u.dmOff ? "включены, но не доходят" : "включены") : u.notif === -1 ? "выключены" : "не отвечал";
+    const info = el("div", "hi", [u.username ? "@" + u.username : "без username", "ID " + u.id, "День рождения: " + bd, "Уведомления: " + nt,
+      "Был: " + (u.ts ? new Date(u.ts).toLocaleString("ru-RU", { timeZone: "Asia/Novosibirsk", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—")].join("\n"));
+    info.style.whiteSpace = "pre-line";
+    box.append(info);
+
+    const sg = card("Подгруппа"), row = el("div", "row");
+    [[1, "1"], [2, "2"], [0, "Нет"]].forEach(([v, t]) => {
+      const b = el("button", "btn", t);
+      b.style.opacity = u.sg === v ? "1" : ".4";
+      b.onclick = async () => {
+        try { await api("setsg", { id: String(u.id), sg: v }); u.sg = v; render(d); note("#ok", "Подгруппа изменена", 1500); } catch (e) { fail(e); }
+      };
+      row.append(b);
+    });
+    sg.append(row);
+    box.append(sg);
+
+    const toys = card("Ёлка");
+    toys.append(el("div", "muted", "Игрушек на ёлке: " + d.toys));
+    if (d.toys) {
+      const del = el("button", "btn", "Снять все игрушки");
+      del.onclick = () => ask("Снять все его игрушки?", async () => {
+        try { await api("user_toys_clear", { id: String(u.id), name: u.name }); d.toys = 0; render(d); } catch (e) { fail(e); }
+      });
+      toys.append(del);
+    }
+    box.append(toys);
+
+    const bl = card("Блокировка");
+    if (u.admin) bl.append(el("div", "muted", "Это админ, его заблокировать нельзя."));
+    else {
+      const save = async (input, all, sections) => {
+        input.disabled = true;
+        try {
+          d.block = (await api("user_block", { id: String(u.id), name: u.name, all, sections })).block;
+          note("#ok", "Сохранено", 1500);
+        } catch (e) { fail(e); }
+        if (cur === u.id) render(d);
+      };
+      bl.append(toggle("🔒 Весь сервис", d.block.all, (i) => save(i, i.checked, d.block.sections)));
+      bl.append(el("div", "muted", d.block.all ? "Закрыто всё: кабинет, расписание, бот и приложения." : "Или только отдельные разделы (галочка — закрыт):"));
+      if (!d.block.all) Object.entries(NAMES).forEach(([k, name]) => {
+        bl.append(toggle(name, d.block.sections.includes(k), (i) =>
+          save(i, false, i.checked ? [...d.block.sections, k] : d.block.sections.filter((x) => x !== k))));
+      });
+    }
+    box.append(bl);
+  }
+
+  window.ReyUser = {
+    async open(id) {
+      cur = id;
+      $("#uprof-body").replaceChildren(el("div", "muted", "Загрузка…"));
+      show("uprof");
+      try {
+        const d = await api("user_get", { id: String(id) });
+        if (cur === id) render(d);
+      } catch (e) { fail(e); }
+    },
+  };
+})();

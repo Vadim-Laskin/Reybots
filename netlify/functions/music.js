@@ -25,6 +25,7 @@ exports.handler = async (event) => {
     const user = session.verify(h.replace(/^Bearer\s+/i, ""));
     if (!user) return out(401, { error: "Нужно войти заново" });
     who = { id: user.id, first_name: user.name, username: user.username };
+    if ((await require("../../lib/blocks").getBlock(store(event), user.id)).all) return out(401, { error: "Доступ заблокирован админом" });
 
     let body;
     try {

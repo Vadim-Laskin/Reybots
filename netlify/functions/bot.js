@@ -274,6 +274,7 @@ async function groupSticker(st, msg) {
   });
 }
 
+const { getBlock } = require("../../lib/blocks");
 const { applyTestMode, realChat } = require("../../lib/testmode");
 exports.handler = async (event) => {
   if (event.headers["x-telegram-bot-api-secret-token"] !== process.env.SECRET) {
@@ -284,6 +285,10 @@ exports.handler = async (event) => {
   const st = store(event);
   if (upd.callback_query) {
     try {
+      if ((await getBlock(st, upd.callback_query.from.id)).all) {
+        await tg("answerCallbackQuery", { callback_query_id: upd.callback_query.id, text: "Доступ заблокирован админом", show_alert: true });
+        return ok;
+      }
       if (upd.callback_query.data === "music:code") await musicCode(st, upd.callback_query);
       else await appCallback(st, upd.callback_query);
     } catch (e) {
@@ -303,9 +308,12 @@ exports.handler = async (event) => {
 
   try {
     const left = msg.left_chat_member;
+    const block = msg.from ? await getBlock(st, msg.from.id) : null;
     // человек вышел или его удалили из группы: сразу чистим базу и ёлку
     if (left && !left.is_bot && String(msg.chat.id) === String(realChat())) {
       if (await require("../../lib/members").purge(st, left.id)) await audit.add(st, "system", left, "Вышел из группы: удалил из базы");
+    } else if (block?.all) {
+      if (msg.chat.type === "private") await say(msg.chat.id, "🔒 Доступ заблокирован админом.");
     } else if (msg.chat.type === "private") await privateChat(st, msg);
     else if (msg.sticker) await groupSticker(st, msg);
     else if (msg.text && msg.text.startsWith("/")) {

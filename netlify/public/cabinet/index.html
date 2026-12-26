@@ -1045,8 +1045,15 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div class="crumbs">Админ-панель › Участники › Таблица</div>
   <h1>Пользователи</h1>
   <div class="hi" id="users-sum"></div>
+  <div class="muted">Нажми на человека, чтобы открыть профиль.</div>
   <div class="utbl-w"><table class="utbl"><thead><tr><th>Имя</th><th>Подгр.</th><th>ДР</th><th>Уведомл.</th><th>Был</th></tr></thead><tbody id="users-body"></tbody></table></div>
   <div class="muted">Здесь только те, кто хотя бы раз открывал кабинет. «Уведомл.»: да — подписан на сообщения об изменениях пар, нет — отключил, «—» — ещё не отвечал.</div>
+</div>
+
+<div id="uprof" class="screen" hidden>
+  <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
+  <div class="crumbs">Админ-панель › Участники › Профиль</div>
+  <div id="uprof-body"></div>
 </div>
 
 <div id="people" class="screen" hidden>
@@ -1219,7 +1226,7 @@ async function apiRaw(action, extra = {}) {
   });
   const j = await r.json().catch(() => ({}));
   if (j.relogin) { try { window.ReyApp?.logout?.(); } catch {} }
-  if (j.blocked) showLock();
+  if (j.blocked) showLock(j.banned);
   if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; e.retry = j.retry; e.data = j; throw e; }
   return j;
 }
@@ -1286,7 +1293,7 @@ async function togglePlay(id, btn) {
 
 /* ---------- навигация ---------- */
 // куда ведёт «Назад» с вложенных экранов (по умолчанию на главную)
-const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", player: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", ads: "apanel", knights: "apanel", journal: "apanel", jrimp: "journal" };
+const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", player: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", ads: "apanel", uprof: "users", knights: "apanel", journal: "apanel", jrimp: "journal" };
 function show(id) {
   stopAudio();
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
@@ -1682,7 +1689,10 @@ function renderUsers() {
     const name = document.createElement("td");
     name.append(p.name || "Без имени");
     const sm = el("small", null, (p.username ? "@" + p.username : "без username") + (INFO && p.id === INFO.id ? " · это ты" : ""));
+    if (p.blocked) name.append(el("small", null, p.blocked === "all" ? "🔒 заблокирован" : "🔒 часть разделов"));
     name.append(sm);
+    tr.style.cursor = "pointer";
+    tr.onclick = () => window.ReyUser.open(p.id);
     const bd = /^\d{2}-\d{2}$/.test(p.bd || "") ? p.bd.slice(3) + "." + p.bd.slice(0, 2) : "—";
     const nt = p.notif === 1 ? (p.dmOff ? el("td", "n", "⚠ не доходят") : el("td", "y", "да")) : p.notif === -1 ? el("td", "n", "нет") : el("td", "n", "—");
     tr.append(name, el("td", null, p.sg ? String(p.sg) : "—"), el("td", null, bd), nt, el("td", "n", ago(p.ts)));
@@ -4385,14 +4395,22 @@ $("#nt-no").onclick = () => { $("#nt-main").hidden = true; $("#nt-more").hidden 
 $("#nt-never").onclick = () => ntSet(-1);
 $("#nt-hide").onclick = () => { try { sessionStorage.setItem("nt-hide", "1"); } catch {} renderNt(); };
 
-function showLock() {
+function showLock(banned) {
   const l = $("#lock");
+  if (l && banned) l.querySelector(".t").textContent = "Тебя заблокировал админ. Если это ошибка, напиши ему.";
   if (!l || !l.hidden) return;
   const ic = l.querySelector(".lock-i .i");
   if (ic && !ic.firstChild) setIcon(ic, "lock");
   l.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => l.classList.add("on")));
   hideBoot();
+}
+// разделы, закрытые админом, прячем (сервер их и так не отдаёт)
+function applyBlocks(list) {
+  const SEL = { schedule: "#go-schedule,#now", tree: ".toy-ban", cat: "#cat,#ai-voice" };
+  let css = $("#block-css");
+  if (!css) { css = el("style"); css.id = "block-css"; document.head.append(css); }
+  css.textContent = list.length ? list.map((s) => SEL[s] || "#go-" + s).join(",") + "{display:none!important}" : "";
 }
 function hideBoot() {
   const bt = $("#boot");
@@ -4405,6 +4423,7 @@ api("info")
   .then(async (j) => {
     if (j.blocked) return;
     INFO = j;
+    applyBlocks(j.blocks || []);
     updateHi();
     HIDDEN = j.hidden || [];
     visSaved = [...HIDDEN];
@@ -4432,7 +4451,7 @@ api("info")
       let tries = 20;
       const open = () => {
         const b = /^[a-z]+$/.test(go) && $(go === "tree" ? ".toy-ban" : "#go-" + go);
-        if (b) b.click(); else if (go === "tree" && tries--) setTimeout(open, 300);
+        if (b) { if (!(INFO.blocks || []).includes(go)) b.click(); } else if (go === "tree" && tries--) setTimeout(open, 300);
       };
       open();
     }
@@ -4453,7 +4472,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { lo
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;
 // не трогаем экран, пока человек что-то вводит или смотрит диалог
-const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "ads", "journal", "jrimp"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
+const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "ads", "uprof", "journal", "jrimp"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
 let liveAt = 0, liveBusy = false;
 async function liveRefresh(force) {
   if (document.hidden || liveBusy || !INFO) return;
@@ -4510,5 +4529,6 @@ try { tg?.onEvent("activated", onResume); } catch {}
 <script src="/cabinet/id3.js"></script>
 <script src="/cabinet/player.js"></script>
 <script src="/cabinet/ads.js"></script>
+<script src="/cabinet/user.js"></script>
 </body>
 </html>

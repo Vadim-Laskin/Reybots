@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { verifySession } = require("../../lib/appauth");
 const audit = require("../../lib/audit");
+const blocks = require("../../lib/blocks");
 const { store, nskInfo, getSchedule } = require("../../lib/natk");
 const { loadHw, saveHw, postHomework, latestPosted, norm, subjectsOf, subgroupSubjects, nextLesson, postIfLessonTomorrow } = require("../../lib/homework");
 const nextBd = (bd, today) => {
@@ -454,7 +455,7 @@ const LOG_ACTIONS = {
   sg_self: "Выбрал подгруппу", setsg: "Изменил подгруппу участнику", notif_set: "Изменил уведомления",
   sch_set: "Изменил расписание", upd_send: "Отправил обновление в группу", dm_send: "Сделал личную рассылку",
   news_save: "Сохранил новость", news_del: "Удалил новость", test_set: "Изменил режим тестирования", test_run: "Запустил тестовую отправку",
-  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы",
+  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы", user_block: "Изменил блокировку участника", user_toys_clear: "Снял все игрушки участника",
   idea_add: "Отправил идею", idea_del: "Удалил идею", idea_set: "Изменил статус идеи",
   gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
   jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
@@ -462,7 +463,7 @@ const LOG_ACTIONS = {
   player_up_done: "Плеер: добавил трек", player_del: "Плеер: удалил трек",
   ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
 };
-const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move))/;
+const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move)|user_(block|toys_clear))/;
 // из запроса берём только то, что помогает понять, о чём речь
 const logInfo = (b) => [b.title, b.name, b.subject, b.date, b.status, b.action === "upd_send" ? b.text : "", b.action === "idea_add" ? b.text : "", b.wish]
   .filter((v) => typeof v === "string" && v.trim()).join(" · ");
@@ -519,6 +520,13 @@ async function main(event, ctx) {
     if (!ok) return body.action === "info" ? out(200, { blocked: true }) : out(403, { error: "Кабинет доступен только в специальной группе", blocked: true });
   }
   const owner = adminList()[0] === String(user.id);
+
+  // блокировки от админа
+  const block = await blocks.getBlock(st, user.id);
+  if (block.all) {
+    return body.action === "info" ? out(200, { blocked: true, banned: true }) : out(403, { error: "Доступ заблокирован админом", blocked: true, banned: true });
+  }
+  if (block.sections.includes(blocks.sectionOf(String(body.action || "")))) return out(403, { error: "Этот раздел тебе закрыл админ" });
 
   /* ---------- ёлочные игрушки: у каждого участника одна, отдельным ключом, чтобы никто не перетёр чужую ---------- */
   // ёлка открыта всем участникам группы; закрыть (оставить только админу) — переменная окружения TOYS_FOR_ALL=0
@@ -642,7 +650,7 @@ async function main(event, ctx) {
     }
     // подписан на уведомления: проверяем, дойдут ли они
     const dmOff = p.notif === 1 ? await checkDm(st, user.id) : false;
-    return out(200, {
+    return out(200, { blocks: block.sections,
       id: user.id,
       dmOff,
       botLink: botLink(),
@@ -792,7 +800,30 @@ async function main(event, ctx) {
     }
     list.sort((a, b) => String(a.name).localeCompare(String(b.name), "ru"));
     return out(200, {
-      people: list.map((p) => ({ id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
+      people: (await Promise.all(list.map(async (p) => ({ ...p, block: await blocks.getBlock(st, p.id) })))).map((p) => ({ blocked: p.block.all ? "all" : p.block.sections.length ? "part" : "", id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
+    });
+  }
+
+  /* ---------- профиль участника: только админ ---------- */
+  if (/^user_(get|block|toys_clear)$/.test(String(body.action))) {
+    if (!admin) return out(403, { error: "Только для админа" });
+    const id = String(body.id || "");
+    if (!/^\d{1,20}$/.test(id)) return out(400, { error: "Плохой id" });
+    const toyKeys = async () => (await st.list({ prefix: "toy-" + id })).blobs.map((b) => b.key).filter((k) => k === "toy-" + id || new RegExp("^toy-" + id + "-[2-4]$").test(k));
+    if (body.action === "user_block") {
+      if (isAdmin(id)) return out(400, { error: "Админа заблокировать нельзя" });
+      return out(200, { block: await blocks.setBlock(st, id, body.all, body.sections) });
+    }
+    if (body.action === "user_toys_clear") {
+      await Promise.all((await toyKeys()).map((k) => st.delete(k)));
+      return out(200, { toys: 0 });
+    }
+    const p = await getPerson(st, id);
+    if (!p) return out(404, { error: "Человек не найден" });
+    return out(200, {
+      user: { id: p.id, name: p.name || "", username: p.username || "", sg: p.sg || 0, bd: p.bd || "", notif: p.notif || 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0, admin: isAdmin(id) },
+      block: await blocks.getBlock(st, id),
+      toys: (await toyKeys()).length,
     });
   }
 

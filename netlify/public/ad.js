@@ -35,7 +35,7 @@
     }
     if (!cab) return location.replace("/cabinet/?go=" + encodeURIComponent(to));
     var b = document.querySelector(to === "tree" ? ".toy-ban" : "#go-" + to);
-    if (b) b.click();
+    if (b && getComputedStyle(b).display !== "none") b.click();
   }
   function goLink(url) {
     var tg = window.Telegram && Telegram.WebApp;
@@ -105,7 +105,7 @@
   var tg = window.Telegram && Telegram.WebApp;
   if ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param === "tree") || /[?&](tree=1|go=)/.test(location.search)) return;
   call("ad_get", { skip: hidden() }).then(function (j) {
-    var list = j.ads || [];
+    var list = j.ads || []; // заблокированным сервер ничего не отдаёт
     (function next() {
       var ad = list.shift();
       if (ad) show(ad, next);

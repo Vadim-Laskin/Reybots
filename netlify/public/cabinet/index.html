@@ -617,6 +617,18 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
 .toss-bin.open .toss-lid{transform:rotate(62deg)}
 @keyframes lh-flow{from{background-position:100% 0}to{background-position:-50% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#blk{position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,7,16,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:blk-fade .22s ease both}
+.blk-box{width:100%;max-width:320px;box-sizing:border-box;padding:28px 22px 20px;border-radius:28px;text-align:center;background:linear-gradient(165deg,rgba(255,93,108,.2),transparent 55%),var(--card);border:1px solid rgba(255,93,108,.35);box-shadow:0 24px 60px rgba(0,0,0,.5);color:var(--text);animation:blk-pop .35s cubic-bezier(.2,1.4,.4,1) both}
+.blk-ic{width:78px;height:78px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;background:linear-gradient(140deg,#ff7a85,#e0334c);box-shadow:0 0 0 10px rgba(255,93,108,.14),0 10px 26px rgba(224,51,76,.45);animation:blk-shake .5s .25s ease both}
+.blk-box b{display:block;font-size:21px}
+.blk-tag{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700;color:#ff5d6c;background:rgba(255,93,108,.14)}
+.blk-box p{margin:12px 0 18px;font-size:14px;line-height:1.45;color:var(--muted)}
+.blk-ok{width:100%;padding:13px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#blk.out{animation:blk-fade .2s ease reverse both}
+@keyframes blk-fade{from{opacity:0}}
+@keyframes blk-pop{from{opacity:0;transform:translateY(24px) scale(.9)}}
+@keyframes blk-shake{20%{transform:rotate(-12deg)}40%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){#blk,#blk *{animation:none!important}}
 </style>
 </head>
 <body>
@@ -4438,9 +4450,29 @@ window.addEventListener("click", (e) => {
   if (!BLOCKED || !e.target.closest?.(BLOCKED)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (tg?.showAlert && tg.initData) tg.showAlert("🔒 Этот раздел тебе заблокировал админ.");
-  else alert("🔒 Этот раздел тебе заблокировал админ.");
+  const t = e.target.closest(".tiles .item b");
+  const tile = e.target.closest(".item, .toy-ban, #cat, #ai-voice, #now");
+  const name = tile?.id === "cat" || tile?.id === "ai-voice" ? "Мурзик" : tile?.id === "now" ? "Расписание"
+    : tile?.classList.contains("toy-ban") ? "Наша ёлка" : (t || tile?.querySelector("b"))?.textContent || "Раздел";
+  showBlocked(name);
 }, true);
+
+// своё окно вместо системного
+function showBlocked(name) {
+  if ($("#blk")) return;
+  const w = el("div"), box = el("div", "blk-box"), ic = el("div", "blk-ic"), ok = el("button", "blk-ok", "Понятно");
+  w.id = "blk";
+  w.setAttribute("role", "alertdialog");
+  w.setAttribute("aria-modal", "true");
+  ic.innerHTML = '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path class="blk-arc" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg>';
+  box.append(ic, el("b", null, name), el("div", "blk-tag", "Раздел заблокирован"), el("p", null, "Админ закрыл тебе доступ. Если это ошибка, напиши ему."), ok);
+  w.append(box);
+  const close = () => { w.classList.add("out"); setTimeout(() => w.remove(), 220); };
+  ok.onclick = close;
+  w.onclick = (e) => { if (e.target === w) close(); };
+  document.body.append(w);
+  try { tg?.HapticFeedback?.notificationOccurred("error"); } catch {}
+}
 function hideBoot() {
   const bt = $("#boot");
   if (!bt || bt.classList.contains("off")) return;

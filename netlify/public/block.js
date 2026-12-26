@@ -13,6 +13,10 @@
       var w = document.createElement("div");
       w.setAttribute("role", "alertdialog");
       w.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1014;color:#eceef5;font:16px/1.4 system-ui,sans-serif";
+      var ic = document.createElement("div");
+      ic.style.cssText = "width:84px;height:84px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;background:linear-gradient(140deg,#ff7a85,#e0334c);box-shadow:0 0 0 12px rgba(255,93,108,.14),0 12px 30px rgba(224,51,76,.45)";
+      ic.innerHTML = '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg>';
+      w.append(ic);
       var b = document.createElement("b"), s = document.createElement("span");
       b.style.fontSize = "22px";
       b.textContent = j.banned ? "Доступ заблокирован" : "Раздел закрыт";

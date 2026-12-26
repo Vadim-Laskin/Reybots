@@ -454,7 +454,7 @@ const LOG_ACTIONS = {
   sg_self: "Выбрал подгруппу", setsg: "Изменил подгруппу участнику", notif_set: "Изменил уведомления",
   sch_set: "Изменил расписание", upd_send: "Отправил обновление в группу", dm_send: "Сделал личную рассылку",
   news_save: "Сохранил новость", news_del: "Удалил новость", test_set: "Изменил режим тестирования", test_run: "Запустил тестовую отправку",
-  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу",
+  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы",
   idea_add: "Отправил идею", idea_del: "Удалил идею", idea_set: "Изменил статус идеи",
   gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
   jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
@@ -462,7 +462,7 @@ const LOG_ACTIONS = {
   player_up_done: "Плеер: добавил трек", player_del: "Плеер: удалил трек",
   ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
 };
-const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle))/;
+const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move))/;
 // из запроса берём только то, что помогает понять, о чём речь
 const logInfo = (b) => [b.title, b.name, b.subject, b.date, b.status, b.action === "upd_send" ? b.text : "", b.action === "idea_add" ? b.text : "", b.wish]
   .filter((v) => typeof v === "string" && v.trim()).join(" · ");
@@ -1168,8 +1168,8 @@ async function main(event, ctx) {
   }
 
   /* ---------- мини-реклама ---------- */
-  if (/^ad_(get|off|list|save|del|toggle)$/.test(String(body.action))) {
-    const ads = (await st.get("ads", { type: "json" })) || []; // свежие сверху
+  if (/^ad_(get|off|list|save|del|toggle|move)$/.test(String(body.action))) {
+    const ads = (await st.get("ads", { type: "json" })) || []; // порядок = приоритет: верхняя показывается первой, новая встаёт наверх
     const offKey = "adoff-" + user.id; // что человек попросил больше не показывать
     if (body.action === "ad_get") {
       const off = (await st.get(offKey, { type: "json" })) || [];
@@ -1205,7 +1205,11 @@ async function main(event, ctx) {
     } else {
       const ad = ads.find((a) => a.id === body.id);
       if (!ad) return out(404, { error: "Реклама не найдена" });
-      if (body.action === "ad_toggle") next = ads.map((a) => (a === ad ? { ...a, on: !a.on } : a));
+      if (body.action === "ad_move") {
+        const i = ads.indexOf(ad), k = i + (body.up ? -1 : 1);
+        next = [...ads];
+        if (k >= 0 && k < ads.length) [next[i], next[k]] = [next[k], next[i]];
+      } else if (body.action === "ad_toggle") next = ads.map((a) => (a === ad ? { ...a, on: !a.on } : a));
       else {
         next = ads.filter((a) => a !== ad);
         await st.delete("newsimg-" + ad.img).catch(() => {});

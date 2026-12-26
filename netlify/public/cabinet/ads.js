@@ -45,23 +45,30 @@
     const box = $("#ad-list");
     box.replaceChildren();
     if (!items.length) box.append(el("div", "muted", "Реклам пока нет."));
-    items.forEach((a) => {
+    items.forEach((a, i) => {
       const c = el("div", "card"), row = el("div", "row"), left = el("div");
       const pic = el("img");
       pic.src = src(a.img); pic.alt = ""; pic.loading = "lazy";
       pic.style.cssText = "width:56px;height:80px;object-fit:cover;border-radius:10px;flex:none";
       const where = !a.button ? "Без кнопки" : `«${a.button}» → ${a.url || (TO.find((t) => t[0] === a.section) || [])[1]}`;
       left.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere";
-      left.append(el("b", null, a.on ? "Показывается" : "Выключена"), el("div", "muted", where));
-      const act = (action) => async () => {
-        try { render((await api(action, { id: a.id })).items); } catch (err) { fail(err); }
+      left.append(el("b", null, `${i + 1}. ${a.on ? "Показывается" : "Выключена"}`), el("div", "muted", where));
+      const act = (action, extra) => async () => {
+        try { render((await api(action, { id: a.id, ...extra })).items); } catch (err) { fail(err); }
       };
       const btns = el("div", "btns");
       const tog = el("button", "link", a.on ? "Выключить" : "Включить");
       tog.onclick = act("ad_toggle");
       const del = el("button", "link", "Удалить");
       del.onclick = () => ask("Удалить эту рекламу?", act("ad_del"));
-      btns.append(tog, del);
+      const up = el("button", "link", "↑ Выше"), down = el("button", "link", "↓ Ниже");
+      up.disabled = i === 0;
+      down.disabled = i === items.length - 1;
+      up.onclick = act("ad_move", { up: true });
+      down.onclick = act("ad_move", { up: false });
+      [up, down].forEach((b) => (b.style.opacity = b.disabled ? ".35" : ""));
+      btns.style.flexWrap = "wrap";
+      btns.append(up, down, tog, del);
       btns.style.cssText = "justify-content:flex-end;margin-top:8px";
       row.append(pic, left);
       c.append(row, btns);

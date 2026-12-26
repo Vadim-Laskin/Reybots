@@ -1064,6 +1064,14 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <div class="muted">Здесь только те, кто хотя бы раз открывал кабинет. «Уведомл.»: да — подписан на сообщения об изменениях пар, нет — отключил, «—» — ещё не отвечал.</div>
 </div>
 
+<div id="closed" class="screen" hidden>
+  <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
+  <div class="crumbs">Админ-панель › Контент › Закрытие разделов</div>
+  <h1>Закрыть разделы</h1>
+  <div class="hi">Закрываются сразу для всех. Админы продолжают пользоваться.</div>
+  <div id="closed-body"></div>
+</div>
+
 <div id="uprof" class="screen" hidden>
   <button class="link" data-back><span class="i" data-i="back"></span>Назад</button>
   <div class="crumbs">Админ-панель › Участники › Профиль</div>
@@ -1307,7 +1315,7 @@ async function togglePlay(id, btn) {
 
 /* ---------- навигация ---------- */
 // куда ведёт «Назад» с вложенных экранов (по умолчанию на главную)
-const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", player: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", ads: "apanel", uprof: "users", knights: "apanel", journal: "apanel", jrimp: "journal" };
+const PARENT = { newsv: "news", ned: "news", news: "home", hw: "hwlist", add: "mine", admin: "apanel", player: "apanel", upd: "apanel", ovr: "apanel", hwadmin: "apanel", people: "apanel", users: "apanel", logs: "apanel", requests: "apanel", ads: "apanel", closed: "apanel", uprof: "users", knights: "apanel", journal: "apanel", jrimp: "journal" };
 function show(id) {
   stopAudio();
   if (id !== "apanel") $("#ap-tree").classList.remove("calm"); // при возвращении плитки снова выпрыгивают
@@ -3475,6 +3483,7 @@ const ADMIN_TREE = [
   {
     title: "Контент",
     rows: [
+      { icon: "lock", title: "Закрыть разделы", desc: "Для всех, с причиной", open: () => window.ReyClosed.open() },
       { icon: "headphones", title: "Звуки", desc: "Все звуки на стикеры", count: () => ITEMS.length, open: () => show("admin") },
       { icon: "homework", title: "Домашка", desc: "Кто и что загрузил", count: () => HW.filter((h) => !h.posted).length, hot: true, open: () => { renderHwAdmin(); show("hwadmin"); } },
       { icon: "music", title: "Плеер", desc: "Популярная русская музыка", open: () => window.ReyPlayer.open("apanel") },
@@ -4422,8 +4431,11 @@ function showLock(banned) {
 }
 // разделы, закрытые админом: кнопки остаются (с замком), а нажатие говорит, что раздел заблокирован
 const BLOCK_SEL = { schedule: "#go-schedule,#now", tree: ".toy-ban", cat: "#cat,#ai-voice,#bdn-ai", bd: "#go-bd,#bdn-add" };
-let BLOCKED = "";
-function applyBlocks(list) {
+let BLOCKED = "", MINE = [], CLOSED = {};
+function applyBlocks(mine, closed = {}) {
+  MINE = mine;
+  CLOSED = closed;
+  const list = [...new Set([...mine, ...Object.keys(closed)])];
   BLOCKED = list.map((s) => BLOCK_SEL[s] || "#go-" + s).join(",");
   // замок отдельным элементом: у плиток ::before и ::after заняты эффектами
   document.querySelectorAll(".lockb").forEach((x) => x.remove());
@@ -4454,18 +4466,21 @@ window.addEventListener("click", (e) => {
   const tile = e.target.closest(".item, .toy-ban, #cat, #ai-voice, #now");
   const name = tile?.id === "cat" || tile?.id === "ai-voice" ? "Мурзик" : tile?.id === "now" ? "Расписание"
     : tile?.classList.contains("toy-ban") ? "Наша ёлка" : (t || tile?.querySelector("b"))?.textContent || "Раздел";
-  showBlocked(name);
+  const sec = [...MINE, ...Object.keys(CLOSED)].find((s) => e.target.closest(BLOCK_SEL[s] || "#go-" + s));
+  showBlocked(name, MINE.includes(sec) ? undefined : CLOSED[sec]);
 }, true);
 
 // своё окно вместо системного
-function showBlocked(name) {
+// reason не задан — личная блокировка, строка (можно пустая) — раздел закрыт для всех
+function showBlocked(name, reason) {
   if ($("#blk")) return;
   const w = el("div"), box = el("div", "blk-box"), ic = el("div", "blk-ic"), ok = el("button", "blk-ok", "Понятно");
   w.id = "blk";
   w.setAttribute("role", "alertdialog");
   w.setAttribute("aria-modal", "true");
   ic.innerHTML = '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path class="blk-arc" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg>';
-  box.append(ic, el("b", null, name), el("div", "blk-tag", "Раздел заблокирован"), el("p", null, "Админ закрыл тебе доступ. Если это ошибка, напиши ему."), ok);
+  box.append(ic, el("b", null, name), el("div", "blk-tag", reason === undefined ? "Раздел заблокирован" : "Временно закрыт"),
+    el("p", null, reason === undefined ? "Админ закрыл тебе доступ. Если это ошибка, напиши ему." : reason ? "Причина: " + reason : "Скоро откроем."), ok);
   w.append(box);
   const close = () => { w.classList.add("out"); setTimeout(() => w.remove(), 220); };
   ok.onclick = close;
@@ -4484,7 +4499,7 @@ api("info")
   .then(async (j) => {
     if (j.blocked) return;
     INFO = j;
-    applyBlocks(j.blocks || []);
+    applyBlocks(j.blocks || [], j.closed || {});
     updateHi();
     HIDDEN = j.hidden || [];
     visSaved = [...HIDDEN];
@@ -4519,7 +4534,7 @@ api("info")
     const ad = document.createElement("script");
     ad.src = "/ad.js";
     document.body.append(ad);
-    if (!(j.blocks || []).includes("mine")) await refresh();
+    if (!(j.blocks || []).includes("mine") && !("mine" in (j.closed || {}))) await refresh();
     renderApanel();
   })
   .catch((e) => { $("#hi").textContent = ""; fail(e); })
@@ -4528,12 +4543,12 @@ api("info")
 loadSchedule();
 setInterval(renderNow, 30000);
 setInterval(loadSchedule, 5 * 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadSchedule(); api("info").then((j) => { if (j.blocked) return showLock(j.banned); if (INFO) { INFO.testing = j.testing; INFO.blocks = j.blocks || []; applyBlocks(INFO.blocks); } $("#tstb").hidden = !j.testing; }).catch(() => {}); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadSchedule(); api("info").then((j) => { if (j.blocked) return showLock(j.banned); if (INFO) { INFO.testing = j.testing; INFO.blocks = j.blocks || []; INFO.closed = j.closed || {}; applyBlocks(INFO.blocks, INFO.closed); } $("#tstb").hidden = !j.testing; }).catch(() => {}); } });
 
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;
 // не трогаем экран, пока человек что-то вводит или смотрит диалог
-const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "ads", "uprof", "journal", "jrimp"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
+const userBusy = () => !$("#bdq").hidden || !$("#vis").hidden || !$("#aichat").hidden || !$("#imgv").hidden || !$("#modal").hidden || ["add", "hw", "upd", "ned", "ads", "uprof", "closed", "journal", "jrimp"].includes(curScreen()) || !!window.ReyEgg?.isOpen();
 let liveAt = 0, liveBusy = false;
 async function liveRefresh(force) {
   if (document.hidden || liveBusy || !INFO) return;
@@ -4547,7 +4562,7 @@ async function liveRefresh(force) {
     else if (s === "hwlist" || s === "hwadmin") await refreshHw();
     else if (s === "mat") { MAT = (await api("mat_list")).items; renderMat(); }
     else if (s === "bd") await loadBdList();
-    else if (s === "mine" && !(INFO.blocks || []).includes("mine")) await refresh();
+    else if (s === "mine" && !(INFO.blocks || []).includes("mine") && !("mine" in (INFO.closed || {}))) await refresh();
     else if (s === "bells") await loadSchedule();
   } catch (e) { console.log("live refresh:", e.message); }
   liveBusy = false;

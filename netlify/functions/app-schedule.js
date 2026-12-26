@@ -3,7 +3,8 @@
 const { verifySession } = require("../../lib/appauth");
 const base = require("./schedule-data");
 const { store } = require("../../lib/natk");
-const { getBlock } = require("../../lib/blocks");
+const { isAdmin } = require("../../lib/sounds");
+const { getBlock, getClosed, closedText } = require("../../lib/blocks");
 
 exports.handler = async (event) => {
   const h = event.headers || {};
@@ -19,6 +20,12 @@ exports.handler = async (event) => {
   const block = user ? await getBlock(store(event), user.id) : null;
   if (block && !block.all && block.sections.includes("schedule")) {
     return { statusCode: 403, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: "Расписание тебе закрыл админ" }) };
+  }
+  if (user && !block.all && !isAdmin(user.id)) {
+    const closed = await getClosed(store(event));
+    if ("schedule" in closed) {
+      return { statusCode: 403, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ error: closedText(closed.schedule) }) };
+    }
   }
   if (!user || block.all) {
     return {

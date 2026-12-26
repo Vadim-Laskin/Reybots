@@ -7,6 +7,58 @@
   };
   let cur = 0;
 
+  function renderClosed(closed) {
+    const box = $("#closed-body");
+    box.replaceChildren();
+    const keys = Object.keys(closed);
+    if (keys.length) {
+      const c = card("Сейчас закрыты");
+      keys.forEach((k) => {
+        const row = el("div", "row"), left = el("div"), open = el("button", "link", "Открыть");
+        row.style.cssText = "align-items:center;padding:8px 0";
+        left.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere";
+        left.append(el("b", null, "🔒 " + NAMES[k]), el("div", "muted", closed[k] || "без причины"));
+        open.onclick = async () => {
+          try { renderClosed((await api("closed_open", { section: k, name: NAMES[k] })).closed); note("#ok", "Открыт", 1500); } catch (e) { fail(e); }
+        };
+        row.append(left, open);
+        c.append(row);
+      });
+      box.append(c);
+    }
+    const c = card("Закрыть"), picked = new Set();
+    const btn = el("button", "btn", "Закрыть выбранные");
+    btn.disabled = true;
+    Object.entries(NAMES).filter(([k]) => !(k in closed)).forEach(([k, name]) => {
+      c.append(toggle(name, false, (i) => {
+        if (i.checked) picked.add(k); else picked.delete(k);
+        btn.disabled = !picked.size;
+      }));
+    });
+    const reason = el("input");
+    reason.type = "text";
+    reason.maxLength = 200;
+    reason.placeholder = "Причина (необязательно)";
+    reason.style.marginTop = "8px";
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const names = [...picked].map((k) => NAMES[k]).join(", ");
+        renderClosed((await api("closed_set", { sections: [...picked], reason: reason.value, name: names })).closed);
+        note("#ok", "Закрыто", 1500);
+      } catch (e) { fail(e); btn.disabled = false; }
+    };
+    c.append(reason, btn);
+    box.append(c);
+  }
+  window.ReyClosed = {
+    async open() {
+      $("#closed-body").replaceChildren(el("div", "muted", "Загрузка…"));
+      show("closed");
+      try { renderClosed((await api("closed_list")).closed); } catch (e) { fail(e); }
+    },
+  };
+
   const card = (title) => {
     const c = el("div", "card");
     c.append(el("div", "h3", title));

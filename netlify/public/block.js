@@ -9,7 +9,8 @@
   fetch("/.netlify/functions/cabinet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "info", initData: initData, session: session }) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
-      if (!j.banned && (j.blocks || []).indexOf(section) < 0) return;
+      var mine = (j.blocks || []).indexOf(section) >= 0, reason = (j.closed || {})[section];
+      if (!j.banned && !mine && reason === undefined) return;
       var w = document.createElement("div");
       w.setAttribute("role", "alertdialog");
       w.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1014;color:#eceef5;font:16px/1.4 system-ui,sans-serif";
@@ -19,8 +20,8 @@
       w.append(ic);
       var b = document.createElement("b"), s = document.createElement("span");
       b.style.fontSize = "22px";
-      b.textContent = j.banned ? "Доступ заблокирован" : "Раздел закрыт";
-      s.textContent = "Так решил админ. Если это ошибка, напиши ему.";
+      b.textContent = j.banned ? "Доступ заблокирован" : mine ? "Раздел заблокирован" : "Раздел временно закрыт";
+      s.textContent = j.banned || mine ? "Так решил админ. Если это ошибка, напиши ему." : reason ? "Причина: " + reason : "Скоро откроем.";
       w.append(b, s);
       if (!j.banned && section !== "cabinet") {
         var back = document.createElement("button");

@@ -457,7 +457,7 @@ const LOG_ACTIONS = {
   sg_self: "Выбрал подгруппу", setsg: "Изменил подгруппу участнику", notif_set: "Изменил уведомления",
   sch_set: "Изменил расписание", upd_send: "Отправил обновление в группу", dm_send: "Сделал личную рассылку",
   news_save: "Сохранил новость", news_del: "Удалил новость", test_set: "Изменил режим тестирования", test_run: "Запустил тестовую отправку",
-  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы", user_block: "Изменил блокировку участника", tester_link: "Сделал ссылку для тестового аккаунта", tester_remove: "Удалил тестовый аккаунт", user_toys_clear: "Снял все игрушки участника",
+  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы", user_block: "Изменил блокировку участника", closed_set: "Закрыл разделы", closed_open: "Открыл раздел", tester_link: "Сделал ссылку для тестового аккаунта", tester_remove: "Удалил тестовый аккаунт", user_toys_clear: "Снял все игрушки участника",
   idea_add: "Отправил идею", idea_del: "Удалил идею", idea_set: "Изменил статус идеи",
   gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
   jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
@@ -465,7 +465,7 @@ const LOG_ACTIONS = {
   player_up_done: "Плеер: добавил трек", player_del: "Плеер: удалил трек",
   ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
 };
-const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move)|user_(block|toys_clear)|tester_)/;
+const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move)|user_(block|toys_clear)|tester_|closed_(set|open))/;
 // из запроса берём только то, что помогает понять, о чём речь
 const logInfo = (b) => [b.title, b.name, b.subject, b.date, b.status, b.action === "upd_send" ? b.text : "", b.action === "idea_add" ? b.text : "", b.wish]
   .filter((v) => typeof v === "string" && v.trim()).join(" · ");
@@ -528,7 +528,10 @@ async function main(event, ctx) {
   if (block.all) {
     return body.action === "info" ? out(200, { blocked: true, banned: true }) : out(403, { error: "Доступ заблокирован админом", blocked: true, banned: true });
   }
-  if (block.sections.includes(blocks.sectionOf(String(body.action || "")))) return out(403, { error: "Этот раздел тебе закрыл админ" });
+  const section = blocks.sectionOf(String(body.action || ""));
+  if (block.sections.includes(section)) return out(403, { error: "Этот раздел тебе закрыл админ" });
+  const closed = admin ? {} : await blocks.getClosed(st);
+  if (section in closed) return out(403, { error: blocks.closedText(closed[section]) });
 
   /* ---------- ёлочные игрушки: у каждого участника одна, отдельным ключом, чтобы никто не перетёр чужую ---------- */
   // ёлка открыта всем участникам группы; закрыть (оставить только админу) — переменная окружения TOYS_FOR_ALL=0
@@ -654,7 +657,7 @@ async function main(event, ctx) {
     }
     // подписан на уведомления: проверяем, дойдут ли они
     const dmOff = p.notif === 1 ? await checkDm(st, user.id) : false;
-    return out(200, { blocks: block.sections,
+    return out(200, { blocks: block.sections, closed,
       id: user.id,
       dmOff,
       botLink: botLink(),
@@ -809,6 +812,23 @@ async function main(event, ctx) {
     return out(200, {
       people: (await Promise.all(list.map(async (p) => ({ ...p, block: await blocks.getBlock(st, p.id) })))).map((p) => ({ tester: tset.has(String(p.id)), blocked: p.block.all ? "all" : p.block.sections.length ? "part" : "", id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
     });
+  }
+
+  /* ---------- закрытие разделов для всех: только админ ---------- */
+  if (/^closed_(list|set|open)$/.test(String(body.action))) {
+    if (!admin) return out(403, { error: "Только для админа" });
+    const next = await blocks.getClosed(st);
+    if (body.action === "closed_set") {
+      const list = blocks.SECTIONS.filter((s) => Array.isArray(body.sections) && body.sections.includes(s));
+      if (!list.length) return out(400, { error: "Отметь хотя бы один раздел" });
+      const reason = String(body.reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      list.forEach((s) => (next[s] = reason));
+      await st.setJSON("closed", next);
+    } else if (body.action === "closed_open") {
+      delete next[String(body.section)];
+      await st.setJSON("closed", next);
+    }
+    return out(200, { closed: next }); // не перечитываем: хранилище может отдать старое
   }
 
   /* ---------- тестовые аккаунты: только админ ---------- */

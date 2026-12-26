@@ -32,6 +32,7 @@
     ".ny-w .ny-t{font-size:20px;margin-bottom:18px}.ny-w .ny-n{font-size:40px;padding:14px 0}" +
     ".ny-w .ny-c{animation:ny-drop .42s cubic-bezier(.18,1.9,.35,1) both}" +
     ".ny-w .ny-c:nth-child(1){animation-delay:.18s}.ny-w .ny-c:nth-child(2){animation-delay:.26s}.ny-w .ny-c:nth-child(3){animation-delay:.34s}.ny-w .ny-c:nth-child(4){animation-delay:.42s}" +
+    ".ny-last .ny-c:first-child{display:none}.ny-last .ny-c{max-width:104px}.ny .ny-n{transition:font-size .2s}.ny.ny-last .ny-n{font-size:40px}.ny-w .ny.ny-last .ny-n{font-size:52px}" +
     ".ny-x{margin-top:22px;border:0;border-radius:14px;padding:13px 34px;font:inherit;font-weight:800;background:#ffe08a;color:#4a0d1c}" +
     "@media (prefers-reduced-motion:reduce){.ny-n.hit,.ny-w,.ny-w .ny,.ny-w .ny-c,.ny-hello{animation:none}}";
   document.head.appendChild(css);
@@ -72,6 +73,7 @@
         return;
       }
       t.title.textContent = "До Нового года";
+      t.box.classList.toggle("ny-last", !v[0]); // последние сутки: без дней, цифры крупнее
       t.cells.forEach(function (c, i) {
         var s = String(v[i]).padStart(2, "0");
         c.l.textContent = w[i];

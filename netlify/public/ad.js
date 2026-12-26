@@ -45,7 +45,9 @@
     } else location.href = url;
   }
 
-  function show(ad) {
+  var never_ = []; // «больше не показывать», отмеченные за этот заход
+
+  function show(ad, next) {
     var css = el("style");
     css.textContent =
       ".rad{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,7,16,.78);animation:rad-in .3s ease both}" +
@@ -61,7 +63,8 @@
     var wrap = el("div", "rad"), box = el("div", "rad-box"), pic = el("div", "rad-pic");
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-label", "Реклама");
-    var close = function () { hide(ad.id); wrap.remove(); };
+    var close = function () { hide(ad.id); wrap.remove(); css.remove(); };
+    var skip = function () { close(); next(); }; // закрыли — показываем следующую
     var img = el("img");
     img.alt = "Реклама";
     img.draggable = false;
@@ -69,7 +72,7 @@
     var x = el("button", "rad-x", "✕");
     x.type = "button";
     x.setAttribute("aria-label", "Скрыть");
-    x.onclick = close;
+    x.onclick = skip;
     pic.append(img, x);
     box.append(pic);
     if (ad.button) {
@@ -85,19 +88,27 @@
     var never = el("button", "rad-never", "Больше не показывать");
     never.type = "button";
     never.onclick = function () {
-      close();
-      call("ad_off", { id: ad.id }).catch(function () {});
+      never_.push(ad.id);
+      call("ad_off", { ids: never_ }).catch(function () {});
+      skip();
     };
     box.append(never);
     wrap.append(box);
-    wrap.onclick = function (e) { if (e.target === wrap) close(); };
+    wrap.onclick = function (e) { if (e.target === wrap) skip(); };
     // показываем, только когда картинка загрузилась: без неё пустое затемнение не нужно
     img.onload = function () { document.head.append(css); document.body.append(wrap); };
+    img.onerror = next;
     img.src = "/.netlify/functions/news-img?id=" + encodeURIComponent(ad.img);
   }
 
   // пришли по ссылке прямо на ёлку — не перекрываем её
   var tg = window.Telegram && Telegram.WebApp;
   if ((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param === "tree") || /[?&](tree=1|go=)/.test(location.search)) return;
-  call("ad_get", { skip: hidden() }).then(function (j) { if (j.ad) show(j.ad); }).catch(function () {});
+  call("ad_get", { skip: hidden() }).then(function (j) {
+    var list = j.ads || [];
+    (function next() {
+      var ad = list.shift();
+      if (ad) show(ad, next);
+    })();
+  }).catch(function () {});
 })();

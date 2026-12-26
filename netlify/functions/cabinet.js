@@ -1174,13 +1174,14 @@ async function main(event, ctx) {
     if (body.action === "ad_get") {
       const off = (await st.get(offKey, { type: "json" })) || [];
       const skip = Array.isArray(body.skip) ? body.skip : [];
-      return out(200, { ad: ads.find((a) => a.on && !off.includes(a.id) && !skip.includes(a.id)) || null });
+      return out(200, { ads: ads.filter((a) => a.on && !off.includes(a.id) && !skip.includes(a.id)) });
     }
     if (body.action === "ad_off") {
-      const id = String(body.id || "");
+      // приходят все отмеченные за заход: если прошлая запись ещё не видна, она не потеряется
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
       const off = (await st.get(offKey, { type: "json" })) || [];
       // храним только существующие, чтобы список не рос бесконечно
-      if (ads.some((a) => a.id === id)) await st.setJSON(offKey, [...off.filter((x) => x !== id && ads.some((a) => a.id === x)), id]);
+      await st.setJSON(offKey, [...new Set([...off, ...ids])].filter((x) => ads.some((a) => a.id === x)));
       return out(200, { ok: true });
     }
     if (!admin) return out(403, { error: "Только для админа" });

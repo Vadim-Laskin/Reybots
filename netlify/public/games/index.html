@@ -292,6 +292,7 @@ const GAMES = [
   { title: "Бегом до пары!", desc: "Раннер по маршруту · свайпы", id: "runner", unit: "очков", what: "Считаются лучшие очки за забег", scoreOf: () => { const s = JSON.parse(get("rey-runner") || "{}"); return Math.max(s.bestScore || 0, s.best || 0); }, src: "/games/runner.js", api: () => window.ReyRunner, root: "#runner", art: runnerArt },
   { title: "Неон-трасса", desc: "3D-гонка · играется горизонтально", id: "racer", unit: "м", scoreOf: () => JSON.parse(get("rey-racer") || "{}").best || 0, src: "/games/racer.js", api: () => window.ReyRacer, root: "#racer", intro: () => racerIntro(), art: racerArt },
   { title: "Бункер", desc: "Выживание с друзьями · 4–16 игроков", id: "bunker", href: "/bunker/", intro: (go) => bunkerIntro(go), art: bunkerArt },
+  { title: "Морской бой", desc: "Тетрадь в клетку · с группой или ИИ", id: "sea", href: "/sea/", art: seaArt },
 ];
 
 function view(id) {
@@ -629,6 +630,12 @@ function bunkerArt() {
   door.innerHTML = VAULT; art.append(door);
   return art;
 }
+// обложка «Морского боя»: тетрадный лист с кораблями
+function seaArt() {
+  const art = document.createElement("div"); art.style.cssText = "position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 21px,#b9d3e6 21px 22px),repeating-linear-gradient(90deg,transparent 0 21px,#b9d3e6 21px 22px),#f6f1e1";
+  art.innerHTML = '<svg viewBox="0 0 200 200" width="100%" height="75%" fill="none" stroke="#23419c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M30 110h140l-18 30H52zM62 110V88h70v22M82 88V68h28v20M96 68V44M96 46l22 8-22 8"/><path d="M14 150q14-10 28 0t28 0 28 0 28 0 28 0 28 0"/><path stroke="#c62b2b" stroke-width="6" d="M140 40l26 26M166 40l-26 26"/></svg>';
+  return art;
+}
 function card(game, i) {
   const b = document.createElement("button");
   b.className = "game"; b.type = "button";
@@ -657,14 +664,14 @@ function library() {
 const scripts = {};
 // «Бункер» живёт на своей странице и работает только внутри Telegram (вход по его подписи): после заставки переходим туда
 function openExternal(game) {
-  if (!tg?.initData) return toast("«Бункер» играется только в Telegram: откройте игры через бота");
+  if (!tg?.initData) return toast(`«${game.title}» играется только в Telegram: откройте игры через бота`);
   if (!$("#intro").hidden) return;
   const go = () => {
     // заставка остаётся на экране, пока грузится страница; если переход не случился, снимаем её
     setTimeout(() => { if (!document.hidden) endIntro(); }, 6000);
     location.href = `${game.href}?from=games${location.hash}`;
   };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
+  if (!game.intro || matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
   game.intro(go);
 }
 // назад из «Бункера» кнопкой «назад» страница может вернуться из кэша с заставкой поверх

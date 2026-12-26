@@ -140,6 +140,17 @@ async function privateChat(st, msg) {
     });
   }
 
+  // «Морской бой»: только для группы, по приглашению тоже
+  const sea = /^\/(?:sea|start\s+(?:sea(?:_([A-Za-z0-9]{6}))?))(?:\s|$)/.exec(msg.text || "");
+  if (sea) {
+    if (!(await isMember(uid))) return say(chat, "🔒 Играть в «Морской бой» могут только участники группы.");
+    const url = new URL("/sea/", cabinetUrl);
+    if (sea[1]) url.searchParams.set("code", sea[1].toUpperCase());
+    return say(chat, sea[1] ? "⚓ Вас вызывают на морской бой!" : "⚓ «Морской бой»: с одногруппником или с ИИ.", {
+      reply_markup: { inline_keyboard: [[{ text: sea[1] ? "Принять бой" : "Играть", web_app: { url: url.href } }]] },
+    });
+  }
+
   if (msg.text && msg.text.startsWith("/start")) {
     const param = msg.text.split(/\s+/)[1] || "";
     if (param.startsWith("app_")) return appLogin(st, msg, param.slice(4));

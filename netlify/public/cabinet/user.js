@@ -35,6 +35,17 @@
     info.style.whiteSpace = "pre-line";
     box.append(info);
 
+    if (d.tester) {
+      const t = card("🧪 Тестовый аккаунт");
+      t.append(el("div", "muted", "Не виден другим в днях рождения, на ёлке и в «Морском бою»."));
+      const rm = el("button", "btn", "Удалить тестовый аккаунт");
+      rm.onclick = () => ask("Удалить тестовый аккаунт и все его данные?", async () => {
+        try { await api("tester_remove", { id: String(u.id), name: u.name }); note("#ok", "Удалён", 1500); openUsers(); } catch (e) { fail(e); }
+      });
+      t.append(rm);
+      box.append(t);
+    }
+
     const sg = card("Подгруппа"), row = el("div", "row");
     [[1, "1"], [2, "2"], [0, "Нет"]].forEach(([v, t]) => {
       const b = el("button", "btn", t);
@@ -78,6 +89,20 @@
     }
     box.append(bl);
   }
+
+  $("#tester-add").onclick = async () => {
+    try {
+      const { link } = await api("tester_link");
+      const box = $("#tester-box"), a = el("a", null, link), copy = el("button", "btn", "Скопировать ссылку");
+      a.href = link;
+      a.style.cssText = "display:block;overflow-wrap:anywhere;margin:8px 0;color:var(--accent)";
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(link); note("#ok", "Скопировано", 1500); } catch (e) { fail(new Error("Не получилось, скопируй ссылку вручную")); }
+      };
+      box.replaceChildren(el("div", "muted", "Открой эту ссылку со второго аккаунта и нажми «Старт». Действует 15 минут, срабатывает один раз."), a, copy);
+      box.hidden = false;
+    } catch (e) { fail(e); }
+  };
 
   window.ReyUser = {
     async open(id) {

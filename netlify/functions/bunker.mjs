@@ -5,6 +5,7 @@ import { handle } from "../../lib/bunker/api.mjs";
 import { moderate } from "../../lib/bunker/moderate.mjs";
 import audit from "../../lib/audit.js";
 import blocks from "../../lib/blocks.js";
+import testers from "../../lib/testers.js";
 
 const tg = async (method, payload = {}) =>
   (await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/${method}`, {
@@ -17,6 +18,7 @@ const admins = () => (process.env.ADMIN_IDS || "").split(",").map((s) => s.trim(
 
 async function canCreate(uid) {
   if (process.env.BUNKER_OPEN === "1" || admins().includes(String(uid))) return true;
+  if (await testers.isTester(uid, logStore())) return true;
   const r = (await tg("getChatMember", { chat_id: process.env.CHAT_ID, user_id: uid })).result;
   return ["creator", "administrator", "member"].includes(r?.status) || (r?.status === "restricted" && r.is_member === true);
 }

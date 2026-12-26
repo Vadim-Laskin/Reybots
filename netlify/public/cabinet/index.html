@@ -1046,6 +1046,8 @@ select{width:100%;background:var(--line);color:var(--text);border:0;border-radiu
   <h1>Пользователи</h1>
   <div class="hi" id="users-sum"></div>
   <div class="muted">Нажми на человека, чтобы открыть профиль.</div>
+  <button class="btn" id="tester-add">Добавить тестовый аккаунт</button>
+  <div class="card" id="tester-box" hidden></div>
   <div class="utbl-w"><table class="utbl"><thead><tr><th>Имя</th><th>Подгр.</th><th>ДР</th><th>Уведомл.</th><th>Был</th></tr></thead><tbody id="users-body"></tbody></table></div>
   <div class="muted">Здесь только те, кто хотя бы раз открывал кабинет. «Уведомл.»: да — подписан на сообщения об изменениях пар, нет — отключил, «—» — ещё не отвечал.</div>
 </div>
@@ -1689,6 +1691,7 @@ function renderUsers() {
     const name = document.createElement("td");
     name.append(p.name || "Без имени");
     const sm = el("small", null, (p.username ? "@" + p.username : "без username") + (INFO && p.id === INFO.id ? " · это ты" : ""));
+    if (p.tester) name.append(el("small", null, "🧪 тестовый"));
     if (p.blocked) name.append(el("small", null, p.blocked === "all" ? "🔒 заблокирован" : "🔒 часть разделов"));
     name.append(sm);
     tr.style.cursor = "pointer";

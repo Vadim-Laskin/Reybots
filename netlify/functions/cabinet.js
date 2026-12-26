@@ -2,6 +2,8 @@ const crypto = require("crypto");
 const { verifySession } = require("../../lib/appauth");
 const audit = require("../../lib/audit");
 const blocks = require("../../lib/blocks");
+const testers = require("../../lib/testers");
+const { purge } = require("../../lib/members");
 const { store, nskInfo, getSchedule } = require("../../lib/natk");
 const { loadHw, saveHw, postHomework, latestPosted, norm, subjectsOf, subgroupSubjects, nextLesson, postIfLessonTomorrow } = require("../../lib/homework");
 const nextBd = (bd, today) => {
@@ -455,7 +457,7 @@ const LOG_ACTIONS = {
   sg_self: "Выбрал подгруппу", setsg: "Изменил подгруппу участнику", notif_set: "Изменил уведомления",
   sch_set: "Изменил расписание", upd_send: "Отправил обновление в группу", dm_send: "Сделал личную рассылку",
   news_save: "Сохранил новость", news_del: "Удалил новость", test_set: "Изменил режим тестирования", test_run: "Запустил тестовую отправку",
-  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы", user_block: "Изменил блокировку участника", user_toys_clear: "Снял все игрушки участника",
+  ad_save: "Добавил рекламу", ad_del: "Удалил рекламу", ad_toggle: "Включил/выключил рекламу", ad_move: "Изменил приоритет рекламы", user_block: "Изменил блокировку участника", tester_link: "Сделал ссылку для тестового аккаунта", tester_remove: "Удалил тестовый аккаунт", user_toys_clear: "Снял все игрушки участника",
   idea_add: "Отправил идею", idea_del: "Удалил идею", idea_set: "Изменил статус идеи",
   gidea_add: "Предложил игру", gidea_del: "Удалил предложение игры", gidea_set: "Изменил статус игры",
   jr_subject_add: "Журнал: добавил предмет", jr_students_add: "Журнал: добавил студентов", jr_student_del: "Журнал: удалил студента",
@@ -463,7 +465,7 @@ const LOG_ACTIONS = {
   player_up_done: "Плеер: добавил трек", player_del: "Плеер: удалил трек",
   ai_chat: "Написал ИИ", ai_skin: "Сделал скин нейросетью", ai_mem_del: "Очистил память ИИ",
 };
-const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move)|user_(block|toys_clear))/;
+const ADMIN_ACTIONS = /^(setsg|sch_set|upd_send|dm_send|news_|test_|mat_|idea_set|gidea_set|hw_now|jr_|ad_(save|del|toggle|move)|user_(block|toys_clear)|tester_)/;
 // из запроса берём только то, что помогает понять, о чём речь
 const logInfo = (b) => [b.title, b.name, b.subject, b.date, b.status, b.action === "upd_send" ? b.text : "", b.action === "idea_add" ? b.text : "", b.wish]
   .filter((v) => typeof v === "string" && v.trim()).join(" · ");
@@ -604,7 +606,8 @@ async function main(event, ctx) {
       if (!n) for (let k = 1; k <= MAX_TOYS && !n; k++) if (!own.some((t) => t.n === k)) n = k;
       if (!n) return out(400, { error: "Больше четырёх игрушек повесить нельзя" });
       const slot = pick(body.slot, SLOTS);
-      if (list.some((t) => t.slot === slot && !(t.uid === String(user.id) && t.n === n))) return out(409, { error: "Это место уже заняли, выбери другое" });
+      const hide = await testers.testerIds(st);
+      if (list.some((t) => t.slot === slot && !hide.has(t.uid) && !(t.uid === String(user.id) && t.n === n))) return out(409, { error: "Это место уже заняли, выбери другое" });
       const wish = String(body.wish || "").replace(/\s+/g, " ").trim().slice(0, 60);
       // картинка нейросети приходит уже уменьшенной и без фона
       const sent = String(body.img || "");
@@ -620,7 +623,8 @@ async function main(event, ctx) {
       await st.delete("toy-" + removed);
     }
     // хранилище может ещё с минуту отдавать удалённое, поэтому убираем снятую из ответа сами
-    const toys = (await load()).filter((t) => t.id !== removed).map((t) => {
+    const hide = admin ? new Set() : await testers.testerIds(st);
+    const toys = (await load()).filter((t) => t.id !== removed && (t.uid === String(user.id) || !hide.has(t.uid))).map((t) => {
       const mine = t.uid === String(user.id);
       return { slot: t.slot, shape: t.shape, color: t.color, deco: t.deco, img: t.img, wish: t.wish, name: t.name, mine, key: mine ? t.n : undefined, id: admin ? t.id : undefined };
     });
@@ -750,7 +754,9 @@ async function main(event, ctx) {
       console.log("bd list failed:", e.message);
     }
     const today = nskInfo().date;
+    const hide = admin ? new Set() : await testers.testerIds(st);
     const items = list
+      .filter((p) => p.id === user.id || !hide.has(String(p.id)))
       .map((p) => ({ name: p.name || "?", bd: p.bd, days: nextBd(p.bd, today), mine: p.id === user.id }))
       .sort((a, b) => a.days - b.days || a.name.localeCompare(b.name, "ru"));
     return out(200, { items });
@@ -799,9 +805,28 @@ async function main(event, ctx) {
       console.log("people list failed:", e.message);
     }
     list.sort((a, b) => String(a.name).localeCompare(String(b.name), "ru"));
+    const tset = await testers.testerIds(st);
     return out(200, {
-      people: (await Promise.all(list.map(async (p) => ({ ...p, block: await blocks.getBlock(st, p.id) })))).map((p) => ({ blocked: p.block.all ? "all" : p.block.sections.length ? "part" : "", id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
+      people: (await Promise.all(list.map(async (p) => ({ ...p, block: await blocks.getBlock(st, p.id) })))).map((p) => ({ tester: tset.has(String(p.id)), blocked: p.block.all ? "all" : p.block.sections.length ? "part" : "", id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
     });
+  }
+
+  /* ---------- тестовые аккаунты: только админ ---------- */
+  if (body.action === "tester_link") {
+    if (!admin) return out(403, { error: "Только для админа" });
+    const code = require("crypto").randomBytes(12).toString("hex");
+    await st.setJSON("testcode-" + code, { exp: Date.now() + 15 * 60 * 1000 });
+    return out(200, { link: botLink().replace(/start=.*$/, "start=test_" + code) });
+  }
+  if (body.action === "tester_remove") {
+    if (!admin) return out(403, { error: "Только для админа" });
+    const id = String(body.id || "");
+    // удаляем данные только у тестового: обычного участника так стереть нельзя
+    if (!/^\d{1,20}$/.test(id) || !(await testers.isTester(id, st))) return out(404, { error: "Это не тестовый аккаунт" });
+    await purge(st, id);
+    await st.delete("block-" + id);
+    await testers.removeTester(st, id);
+    return out(200, { ok: true });
   }
 
   /* ---------- профиль участника: только админ ---------- */
@@ -823,6 +848,7 @@ async function main(event, ctx) {
     return out(200, {
       user: { id: p.id, name: p.name || "", username: p.username || "", sg: p.sg || 0, bd: p.bd || "", notif: p.notif || 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0, admin: isAdmin(id) },
       block: await blocks.getBlock(st, id),
+      tester: await testers.isTester(id, st),
       toys: (await toyKeys()).length,
     });
   }

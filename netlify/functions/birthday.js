@@ -63,8 +63,9 @@ exports.handler = async (event) => {
     return { statusCode: 200 };
   }
 
+  const testers = await require("../../lib/testers").testerIds(st);
   const due = people.filter(
-    (p) => p.bd && (p.bd === md || (feb29 && p.bd === "02-29")) && p.bdDone !== year
+    (p) => !testers.has(String(p.id)) && p.bd && (p.bd === md || (feb29 && p.bd === "02-29")) && p.bdDone !== year
   );
   if (!due.length) return { statusCode: 200 };
 

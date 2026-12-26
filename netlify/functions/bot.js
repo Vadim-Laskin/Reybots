@@ -21,7 +21,7 @@ async function tg(method, payload) {
 const say = (chat_id, text, extra = {}) => tg("sendMessage", { chat_id, text, ...extra });
 
 async function isMember(uid) {
-  if (isAdmin(uid)) return true;
+  if (isAdmin(uid) || (await require("../../lib/testers").isTester(uid))) return true;
   const j = await tg("getChatMember", { chat_id: realChat(), user_id: uid });
   const s = j.result?.status;
   return ["creator", "administrator", "member"].includes(s) || (s === "restricted" && j.result.is_member);
@@ -129,6 +129,21 @@ async function musicCode(st, cq) {
 async function privateChat(st, msg) {
   const uid = msg.from.id;
   const chat = msg.chat.id;
+
+  // одноразовая ссылка из админки: этот аккаунт становится тестовым
+  const test = /^\/start\s+test_([a-f0-9]{24})$/.exec(msg.text || "");
+  if (test) {
+    const key = "testcode-" + test[1];
+    const rec = await st.get(key, { type: "json" }).catch(() => null);
+    if (!rec || Date.now() > rec.exp) return say(chat, "⌛ Ссылка устарела. Сделай новую в админ-панели.");
+    if (isAdmin(uid)) return say(chat, "Это аккаунт админа. Открой ссылку с другого, тестового.");
+    await st.delete(key);
+    await require("../../lib/testers").addTester(st, uid);
+    const p = (await st.get("person-" + uid, { type: "json" }).catch(() => null)) || { sg: 0 };
+    await st.setJSON("person-" + uid, { ...p, id: uid, name: msg.from.first_name || "", username: msg.from.username || "", ts: Date.now() });
+    await audit.add(st, "admin", msg.from, "Подключил тестовый аккаунт");
+    return say(chat, "✅ Готово, это тестовый аккаунт. Открой кабинет.", { reply_markup: { inline_keyboard: [[{ text: "Открыть кабинет", web_app: { url: cabinetUrl } }]] } });
+  }
 
   // игра «Бункер»: по ссылке-приглашению войти может любой, поэтому проверки группы здесь нет
   const bk = /^\/(?:bunker|start\s+(?:bunker|bk_([A-Za-z0-9]{6})))(?:\s|$)/.exec(msg.text || "");

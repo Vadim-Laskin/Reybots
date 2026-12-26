@@ -3,6 +3,8 @@ import { getStore } from "bunker-blobs";
 import { handle } from "../../lib/sea/api.mjs";
 import audit from "../../lib/audit.js";
 import members from "../../lib/members.js";
+import blocks from "../../lib/blocks.js";
+import testers from "../../lib/testers.js";
 
 const admins = () => (process.env.ADMIN_IDS || "").split(",").map((s) => s.trim());
 
@@ -37,7 +39,7 @@ export default async (req) => {
   try { body = await req.json(); } catch { return json(400, { error: "Плохой запрос" }); }
   try {
     const st = getStore({ name: "sea", consistency: "strong" });
-    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, isMember, botName, log })));
+    return json(...(await handle(body, { st, token: process.env.BOT_TOKEN, isMember, botName, log, isBlocked: (uid) => blocks.isBlocked(logStore(), uid, "games"), hidden: () => testers.testerIds(logStore()) })));
   } catch (e) {
     console.log("sea error:", e.stack);
     return json(500, { error: "Ошибка сервера, попробуйте ещё раз" });

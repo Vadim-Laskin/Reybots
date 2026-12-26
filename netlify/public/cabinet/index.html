@@ -2226,7 +2226,7 @@ function applyOv(list, date) {
 
 function renderNow() {
   const box = $("#now");
-  if (!SCH?.days?.length) { box.hidden = true; return; }
+  if (window.ReyNY || !SCH?.days?.length) { box.hidden = true; return; } // в декабре вместо пары таймер до НГ
   const n = nsk();
   const today = SCH.days.find((d) => d.date === n.date);
   const list = today ? applyOv(activePairs(today), n.date) : [];
@@ -4610,5 +4610,6 @@ try { tg?.onEvent("activated", onResume); } catch {}
 <script src="/cabinet/player.js"></script>
 <script src="/cabinet/ads.js"></script>
 <script src="/cabinet/user.js"></script>
+<script src="/ny.js" data-where="cabinet"></script>
 </body>
 </html>

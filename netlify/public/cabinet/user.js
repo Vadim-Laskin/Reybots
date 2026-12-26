@@ -81,7 +81,7 @@
         if (cur === u.id) render(d);
       };
       bl.append(toggle("🔒 Весь сервис", d.block.all, (i) => save(i, i.checked, d.block.sections)));
-      bl.append(el("div", "muted", d.block.all ? "Закрыто всё: кабинет, расписание, бот и приложения." : "Или только отдельные разделы (галочка — закрыт):"));
+      bl.append(el("div", "muted", d.block.all ? "Закрыто всё: кабинет, расписание, бот и приложения." : "Или только отдельные разделы (галочка — закрыт). Кнопка у него останется, но при нажатии скажет, что раздел заблокирован."));
       if (!d.block.all) Object.entries(NAMES).forEach(([k, name]) => {
         bl.append(toggle(name, d.block.sections.includes(k), (i) =>
           save(i, false, i.checked ? [...d.block.sections, k] : d.block.sections.filter((x) => x !== k))));

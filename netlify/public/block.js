@@ -18,6 +18,13 @@
       b.textContent = j.banned ? "Доступ заблокирован" : "Раздел закрыт";
       s.textContent = "Так решил админ. Если это ошибка, напиши ему.";
       w.append(b, s);
+      if (!j.banned && section !== "cabinet") {
+        var back = document.createElement("button");
+        back.textContent = "В кабинет";
+        back.style.cssText = "margin-top:10px;padding:12px 22px;border:0;border-radius:14px;background:#8b7bff;color:#fff;font:700 16px system-ui,sans-serif";
+        back.onclick = function () { location.replace("/cabinet/"); };
+        w.append(back);
+      }
       document.body.append(w);
     })
     .catch(function () {});

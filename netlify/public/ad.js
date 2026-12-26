@@ -35,7 +35,7 @@
     }
     if (!cab) return location.replace("/cabinet/?go=" + encodeURIComponent(to));
     var b = document.querySelector(to === "tree" ? ".toy-ban" : "#go-" + to);
-    if (b && getComputedStyle(b).display !== "none") b.click();
+    if (b) b.click();
   }
   function goLink(url) {
     var tg = window.Telegram && Telegram.WebApp;

@@ -4408,13 +4408,39 @@ function showLock(banned) {
   requestAnimationFrame(() => requestAnimationFrame(() => l.classList.add("on")));
   hideBoot();
 }
-// разделы, закрытые админом, прячем (сервер их и так не отдаёт)
+// разделы, закрытые админом: кнопки остаются (с замком), а нажатие говорит, что раздел заблокирован
+const BLOCK_SEL = { schedule: "#go-schedule,#now", tree: ".toy-ban", cat: "#cat,#ai-voice,#bdn-ai", bd: "#go-bd,#bdn-add" };
+let BLOCKED = "";
 function applyBlocks(list) {
-  const SEL = { schedule: "#go-schedule,#now", tree: ".toy-ban", cat: "#cat,#ai-voice" };
-  let css = $("#block-css");
-  if (!css) { css = el("style"); css.id = "block-css"; document.head.append(css); }
-  css.textContent = list.length ? list.map((s) => SEL[s] || "#go-" + s).join(",") + "{display:none!important}" : "";
+  BLOCKED = list.map((s) => BLOCK_SEL[s] || "#go-" + s).join(",");
+  // замок отдельным элементом: у плиток ::before и ::after заняты эффектами
+  document.querySelectorAll(".lockb").forEach((x) => x.remove());
+  // заблокированному сервер не отдаёт игрушки, и строчка ёлки не появляется: рисуем свою
+  $("#tree-locked")?.remove();
+  if (list.includes("tree") && document.documentElement.dataset.fir && !$(".toy-ban")) {
+    const b = el("button", "toy-ban");
+    b.id = "tree-locked";
+    b.style.cssText = "min-height:56px;margin:0 0 14px;padding-left:48px;font-size:17px";
+    b.append(el("b", null, "Наша ёлка"));
+    $("#home .menu").before(b);
+  }
+  list.forEach((name) => {
+    const tile = $(name === "tree" ? ".toy-ban" : "#go-" + name);
+    if (!tile) return;
+    const badge = el("span", "lockb", "🔒");
+    badge.style.cssText = "position:absolute;top:8px;left:10px;font-size:20px;z-index:3;pointer-events:none";
+    tile.style.position = "relative";
+    tile.append(badge);
+  });
 }
+// перехватываем раньше всех обработчиков кнопки
+window.addEventListener("click", (e) => {
+  if (!BLOCKED || !e.target.closest?.(BLOCKED)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (tg?.showAlert && tg.initData) tg.showAlert("🔒 Этот раздел тебе заблокировал админ.");
+  else alert("🔒 Этот раздел тебе заблокировал админ.");
+}, true);
 function hideBoot() {
   const bt = $("#boot");
   if (!bt || bt.classList.contains("off")) return;
@@ -4454,14 +4480,14 @@ api("info")
       let tries = 20;
       const open = () => {
         const b = /^[a-z]+$/.test(go) && $(go === "tree" ? ".toy-ban" : "#go-" + go);
-        if (b) { if (!(INFO.blocks || []).includes(go)) b.click(); } else if (go === "tree" && tries--) setTimeout(open, 300);
+        if (b) b.click(); else if (go === "tree" && tries--) setTimeout(open, 300);
       };
       open();
     }
     const ad = document.createElement("script");
     ad.src = "/ad.js";
     document.body.append(ad);
-    await refresh();
+    if (!(j.blocks || []).includes("mine")) await refresh();
     renderApanel();
   })
   .catch((e) => { $("#hi").textContent = ""; fail(e); })
@@ -4470,7 +4496,7 @@ api("info")
 loadSchedule();
 setInterval(renderNow, 30000);
 setInterval(loadSchedule, 5 * 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadSchedule(); api("info").then((j) => { if (INFO) INFO.testing = j.testing; $("#tstb").hidden = !j.testing; }).catch(() => {}); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadSchedule(); api("info").then((j) => { if (j.blocked) return showLock(j.banned); if (INFO) { INFO.testing = j.testing; INFO.blocks = j.blocks || []; applyBlocks(INFO.blocks); } $("#tstb").hidden = !j.testing; }).catch(() => {}); } });
 
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;
@@ -4489,7 +4515,7 @@ async function liveRefresh(force) {
     else if (s === "hwlist" || s === "hwadmin") await refreshHw();
     else if (s === "mat") { MAT = (await api("mat_list")).items; renderMat(); }
     else if (s === "bd") await loadBdList();
-    else if (s === "mine") await refresh();
+    else if (s === "mine" && !(INFO.blocks || []).includes("mine")) await refresh();
     else if (s === "bells") await loadSchedule();
   } catch (e) { console.log("live refresh:", e.message); }
   liveBusy = false;

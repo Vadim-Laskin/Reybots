@@ -550,6 +550,9 @@ async function main(event, ctx) {
       await st.delete(AI_DOWN).catch(() => {}); // заработала: открываем всем
       return out(200, { image });
     } catch (e) {
+      // картинки нет (отказ или сбой) — попытку возвращаем
+      hits.pop();
+      await st.setJSON(rk, hits).catch(() => {});
       // 400 и 504 — дело в описании или разовая задержка, из-за них раздел не закрываем
       if (![429, 502, 503].includes(e.status)) return out(e.status || 502, { error: e.message });
       await st.setJSON(AI_DOWN, { error: e.message, ts: Date.now() }).catch(() => {});

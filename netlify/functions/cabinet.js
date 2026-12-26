@@ -526,7 +526,7 @@ async function main(event, ctx) {
   // блокировки от админа
   const block = await blocks.getBlock(st, user.id);
   if (block.all) {
-    return body.action === "info" ? out(200, { blocked: true, banned: true }) : out(403, { error: "Доступ заблокирован админом", blocked: true, banned: true });
+    return body.action === "info" ? out(200, { blocked: true, banned: true, blockTo: block.to }) : out(403, { error: "Доступ заблокирован админом", blocked: true, banned: true });
   }
   const section = blocks.sectionOf(String(body.action || ""));
   if (block.sections.includes(section)) return out(403, { error: "Этот раздел тебе закрыл админ" });
@@ -657,7 +657,7 @@ async function main(event, ctx) {
     }
     // подписан на уведомления: проверяем, дойдут ли они
     const dmOff = p.notif === 1 ? await checkDm(st, user.id) : false;
-    return out(200, { blocks: block.sections, closed,
+    return out(200, { blocks: block.sections, blockTo: block.to, closed,
       id: user.id,
       dmOff,
       botLink: botLink(),
@@ -810,19 +810,21 @@ async function main(event, ctx) {
     list.sort((a, b) => String(a.name).localeCompare(String(b.name), "ru"));
     const tset = await testers.testerIds(st);
     return out(200, {
-      people: (await Promise.all(list.map(async (p) => ({ ...p, block: await blocks.getBlock(st, p.id) })))).map((p) => ({ tester: tset.has(String(p.id)), blocked: p.block.all ? "all" : p.block.sections.length ? "part" : "", id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
+      people: (await Promise.all(list.map(async (p) => ({ ...p, block: await blocks.getBlockRaw(st, p.id) })))).map((p) => ({ tester: tset.has(String(p.id)), blocked: p.block.all ? "all" : p.block.sections.length ? "part" : "", id: p.id, name: p.name, username: p.username, sg: p.sg || 0, bd: p.bd || "", notif: p.notif === 1 || p.notif === -1 ? p.notif : 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0 })),
     });
   }
 
   /* ---------- закрытие разделов для всех: только админ ---------- */
   if (/^closed_(list|set|open)$/.test(String(body.action))) {
     if (!admin) return out(403, { error: "Только для админа" });
-    const next = await blocks.getClosed(st);
+    const next = await blocks.getPlanned(st);
     if (body.action === "closed_set") {
       const list = blocks.SECTIONS.filter((s) => Array.isArray(body.sections) && body.sections.includes(s));
       if (!list.length) return out(400, { error: "Отметь хотя бы один раздел" });
       const reason = String(body.reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
-      list.forEach((s) => (next[s] = reason));
+      const bad = blocks.periodError(body.from, body.to);
+      if (bad) return out(400, { error: bad });
+      list.forEach((s) => (next[s] = { reason, from: Number(body.from) || undefined, to: Number(body.to) || undefined }));
       await st.setJSON("closed", next);
     } else if (body.action === "closed_open") {
       delete next[String(body.section)];
@@ -857,7 +859,10 @@ async function main(event, ctx) {
     const toyKeys = async () => (await st.list({ prefix: "toy-" + id })).blobs.map((b) => b.key).filter((k) => k === "toy-" + id || new RegExp("^toy-" + id + "-[2-4]$").test(k));
     if (body.action === "user_block") {
       if (isAdmin(id)) return out(400, { error: "Админа заблокировать нельзя" });
-      return out(200, { block: await blocks.setBlock(st, id, body.all, body.sections) });
+      const some = body.all || (Array.isArray(body.sections) && body.sections.length);
+      const bad = some ? blocks.periodError(body.from, body.to) : "";
+      if (bad) return out(400, { error: bad });
+      return out(200, { block: await blocks.setBlock(st, id, body.all, body.sections, body.from, body.to) });
     }
     if (body.action === "user_toys_clear") {
       await Promise.all((await toyKeys()).map((k) => st.delete(k)));
@@ -867,7 +872,7 @@ async function main(event, ctx) {
     if (!p) return out(404, { error: "Человек не найден" });
     return out(200, {
       user: { id: p.id, name: p.name || "", username: p.username || "", sg: p.sg || 0, bd: p.bd || "", notif: p.notif || 0, dmOff: !!p.dmOff, ts: p.seen || p.ts || 0, admin: isAdmin(id) },
-      block: await blocks.getBlock(st, id),
+      block: await blocks.getBlockRaw(st, id),
       tester: await testers.isTester(id, st),
       toys: (await toyKeys()).length,
     });

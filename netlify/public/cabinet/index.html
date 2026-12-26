@@ -163,6 +163,7 @@ h1{font-size:26px}
 .st img{width:100%;height:100%;object-fit:contain}
 input[type=text]{width:100%;background:var(--card);border:0;border-radius:12px;padding:12px;color:var(--text);font:inherit;margin-bottom:8px}
 input[type=text].fld{background:var(--line);margin-bottom:0}
+input[type=datetime-local]{width:100%;box-sizing:border-box;min-width:0;background:var(--line);border:0;border-radius:12px;padding:12px;color:var(--text);font:inherit;color-scheme:dark light;margin:4px 0 8px}
 input[type=date]{width:100%;background:var(--line);border:0;border-radius:12px;padding:12px;color:var(--text);font:inherit}
 input[type=file]{display:none}
 .file{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:16px;color:var(--text)}
@@ -1248,7 +1249,7 @@ async function apiRaw(action, extra = {}) {
   });
   const j = await r.json().catch(() => ({}));
   if (j.relogin) { try { window.ReyApp?.logout?.(); } catch {} }
-  if (j.blocked) showLock(j.banned);
+  if (j.blocked) showLock(j.banned, j.blockTo);
   if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; e.retry = j.retry; e.data = j; throw e; }
   return j;
 }
@@ -4419,9 +4420,10 @@ $("#nt-no").onclick = () => { $("#nt-main").hidden = true; $("#nt-more").hidden 
 $("#nt-never").onclick = () => ntSet(-1);
 $("#nt-hide").onclick = () => { try { sessionStorage.setItem("nt-hide", "1"); } catch {} renderNt(); };
 
-function showLock(banned) {
+const fmtWhen = (ms) => new Date(ms).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+function showLock(banned, to) {
   const l = $("#lock");
-  if (l && banned) l.querySelector(".t").textContent = "Тебя заблокировал админ. Если это ошибка, напиши ему.";
+  if (l && banned) l.querySelector(".t").textContent = "Тебя заблокировал админ. Если это ошибка, напиши ему." + (to ? " Доступ откроется " + fmtWhen(to) + "." : "");
   if (!l || !l.hidden) return;
   const ic = l.querySelector(".lock-i .i");
   if (ic && !ic.firstChild) setIcon(ic, "lock");
@@ -4431,7 +4433,7 @@ function showLock(banned) {
 }
 // разделы, закрытые админом: кнопки остаются (с замком), а нажатие говорит, что раздел заблокирован
 const BLOCK_SEL = { schedule: "#go-schedule,#now", tree: ".toy-ban", cat: "#cat,#ai-voice,#bdn-ai", bd: "#go-bd,#bdn-add" };
-let BLOCKED = "", MINE = [], CLOSED = {};
+let BLOCKED = "", MINE = [], CLOSED = {}, BLOCK_TO;
 function applyBlocks(mine, closed = {}) {
   MINE = mine;
   CLOSED = closed;
@@ -4471,16 +4473,17 @@ window.addEventListener("click", (e) => {
 }, true);
 
 // своё окно вместо системного
-// reason не задан — личная блокировка, строка (можно пустая) — раздел закрыт для всех
-function showBlocked(name, reason) {
+// closed не задан — личная блокировка, {reason, to} — раздел закрыт для всех
+function showBlocked(name, closed) {
   if ($("#blk")) return;
   const w = el("div"), box = el("div", "blk-box"), ic = el("div", "blk-ic"), ok = el("button", "blk-ok", "Понятно");
   w.id = "blk";
   w.setAttribute("role", "alertdialog");
   w.setAttribute("aria-modal", "true");
   ic.innerHTML = '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path class="blk-arc" d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg>';
-  box.append(ic, el("b", null, name), el("div", "blk-tag", reason === undefined ? "Раздел заблокирован" : "Временно закрыт"),
-    el("p", null, reason === undefined ? "Админ закрыл тебе доступ. Если это ошибка, напиши ему." : reason ? "Причина: " + reason : "Скоро откроем."), ok);
+  box.append(ic, el("b", null, name), el("div", "blk-tag", !closed ? "Раздел заблокирован" : "Временно закрыт"),
+    Object.assign(el("p", null, !closed ? "Админ закрыл тебе доступ. Если это ошибка, напиши ему." + (BLOCK_TO ? "\nОткроется " + fmtWhen(BLOCK_TO) : "")
+      : [closed.reason && "Причина: " + closed.reason, closed.to ? "Откроется " + fmtWhen(closed.to) : !closed.reason && "Скоро откроем."].filter(Boolean).join("\n")), { style: "white-space:pre-line" }), ok);
   w.append(box);
   const close = () => { w.classList.add("out"); setTimeout(() => w.remove(), 220); };
   ok.onclick = close;
@@ -4499,6 +4502,7 @@ api("info")
   .then(async (j) => {
     if (j.blocked) return;
     INFO = j;
+    BLOCK_TO = j.blockTo;
     applyBlocks(j.blocks || [], j.closed || {});
     updateHi();
     HIDDEN = j.hidden || [];
@@ -4543,7 +4547,7 @@ api("info")
 loadSchedule();
 setInterval(renderNow, 30000);
 setInterval(loadSchedule, 5 * 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadSchedule(); api("info").then((j) => { if (j.blocked) return showLock(j.banned); if (INFO) { INFO.testing = j.testing; INFO.blocks = j.blocks || []; INFO.closed = j.closed || {}; applyBlocks(INFO.blocks, INFO.closed); } $("#tstb").hidden = !j.testing; }).catch(() => {}); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadSchedule(); api("info").then((j) => { if (j.blocked) return showLock(j.banned, j.blockTo); if (INFO) { INFO.testing = j.testing; INFO.blocks = j.blocks || []; INFO.closed = j.closed || {}; BLOCK_TO = j.blockTo; applyBlocks(INFO.blocks, INFO.closed); } $("#tstb").hidden = !j.testing; }).catch(() => {}); } });
 
 /* ---------- живое обновление: данные и новая версия без ручной перезагрузки ---------- */
 const curScreen = () => document.querySelector(".screen:not([hidden])")?.id;

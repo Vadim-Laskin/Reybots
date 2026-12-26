@@ -10,7 +10,9 @@
     .then(function (r) { return r.json(); })
     .then(function (j) {
       var mine = (j.blocks || []).indexOf(section) >= 0, reason = (j.closed || {})[section];
-      if (!j.banned && !mine && reason === undefined) return;
+      if (!j.banned && !mine && !reason) return;
+      var to = j.banned || mine ? j.blockTo : reason.to;
+      var till = to ? new Date(to).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
       var w = document.createElement("div");
       w.setAttribute("role", "alertdialog");
       w.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#0e1014;color:#eceef5;font:16px/1.4 system-ui,sans-serif";
@@ -21,7 +23,9 @@
       var b = document.createElement("b"), s = document.createElement("span");
       b.style.fontSize = "22px";
       b.textContent = j.banned ? "Доступ заблокирован" : mine ? "Раздел заблокирован" : "Раздел временно закрыт";
-      s.textContent = j.banned || mine ? "Так решил админ. Если это ошибка, напиши ему." : reason ? "Причина: " + reason : "Скоро откроем.";
+      s.textContent = j.banned || mine ? "Так решил админ. Если это ошибка, напиши ему." + (till ? "\nОткроется " + till : "")
+        : [reason.reason && "Причина: " + reason.reason, till ? "Откроется " + till : !reason.reason && "Скоро откроем."].filter(Boolean).join("\n");
+      s.style.whiteSpace = "pre-line";
       w.append(b, s);
       if (!j.banned && section !== "cabinet") {
         var back = document.createElement("button");

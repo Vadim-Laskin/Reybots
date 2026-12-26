@@ -7,19 +7,38 @@
   };
   let cur = 0;
 
+  const fmt = (ms) => new Date(ms).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const periodText = (p) => [p.from > Date.now() && "с " + fmt(p.from), p.to && "до " + fmt(p.to)].filter(Boolean).join(" ") || "бессрочно";
+  // два необязательных поля «С» и «До»; value() отдаёт метки времени в мс
+  function periodFields(from, to, change) {
+    const box = el("div");
+    const local = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
+    const [a, b] = [["С (пусто — сразу)", from], ["До (пусто — пока не откроешь)", to]].map(([label, v]) => {
+      const i = el("input");
+      i.type = "datetime-local";
+      i.value = local(v);
+      i.setAttribute("aria-label", label);
+      if (change) i.onchange = change;
+      box.append(el("div", "muted", label), i);
+      return i;
+    });
+    box.value = () => ({ from: a.value ? new Date(a.value).getTime() : undefined, to: b.value ? new Date(b.value).getTime() : undefined });
+    return box;
+  }
+
   function renderClosed(closed) {
     const box = $("#closed-body");
     box.replaceChildren();
     const keys = Object.keys(closed);
     if (keys.length) {
-      const c = card("Сейчас закрыты");
+      const c = card("Закрытые разделы");
       keys.forEach((k) => {
-        const row = el("div", "row"), left = el("div"), open = el("button", "link", "Открыть");
+        const row = el("div", "row"), left = el("div"), e = closed[k], later = e.from > Date.now(), open = el("button", "link", later ? "Отменить" : "Открыть");
         row.style.cssText = "align-items:center;padding:8px 0";
         left.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere";
-        left.append(el("b", null, "🔒 " + NAMES[k]), el("div", "muted", closed[k] || "без причины"));
+        left.append(el("b", null, (later ? "🕒 " : "🔒 ") + NAMES[k]), el("div", "muted", periodText(e)), el("div", "muted", e.reason || "без причины"));
         open.onclick = async () => {
-          try { renderClosed((await api("closed_open", { section: k, name: NAMES[k] })).closed); note("#ok", "Открыт", 1500); } catch (e) { fail(e); }
+          try { renderClosed((await api("closed_open", { section: k, name: NAMES[k] })).closed); note("#ok", later ? "Отменено" : "Открыт", 1500); } catch (e) { fail(e); }
         };
         row.append(left, open);
         c.append(row);
@@ -40,15 +59,16 @@
     reason.maxLength = 200;
     reason.placeholder = "Причина (необязательно)";
     reason.style.marginTop = "8px";
+    const when = periodFields();
     btn.onclick = async () => {
       btn.disabled = true;
       try {
         const names = [...picked].map((k) => NAMES[k]).join(", ");
-        renderClosed((await api("closed_set", { sections: [...picked], reason: reason.value, name: names })).closed);
+        renderClosed((await api("closed_set", { sections: [...picked], reason: reason.value, ...when.value(), name: names })).closed);
         note("#ok", "Закрыто", 1500);
       } catch (e) { fail(e); btn.disabled = false; }
     };
-    c.append(reason, btn);
+    c.append(when, reason, btn);
     box.append(c);
   }
   window.ReyClosed = {
@@ -127,13 +147,21 @@
       const save = async (input, all, sections) => {
         input.disabled = true;
         try {
-          d.block = (await api("user_block", { id: String(u.id), name: u.name, all, sections })).block;
+          const { from, to } = d.block;
+          d.block = (await api("user_block", { id: String(u.id), name: u.name, all, sections, from, to })).block;
           note("#ok", "Сохранено", 1500);
         } catch (e) { fail(e); }
         if (cur === u.id) render(d);
       };
       bl.append(toggle("🔒 Весь сервис", d.block.all, (i) => save(i, i.checked, d.block.sections)));
       bl.append(el("div", "muted", d.block.all ? "Закрыто всё: кабинет, расписание, бот и приложения." : "Или только отдельные разделы (галочка — закрыт). Кнопка у него останется, но при нажатии скажет, что раздел заблокирован."));
+      // один срок на всю блокировку этого человека; без галочек он просто запоминается до первой
+      const when = periodFields(d.block.from, d.block.to, () => {
+        Object.assign(d.block, when.value());
+        if (d.block.all || d.block.sections.length) save(when.querySelector("input"), d.block.all, d.block.sections);
+      });
+      if (d.block.all || d.block.sections.length) bl.append(el("div", "muted", "Срок: " + periodText(d.block)));
+      bl.append(when);
       if (!d.block.all) Object.entries(NAMES).forEach(([k, name]) => {
         bl.append(toggle(name, d.block.sections.includes(k), (i) =>
           save(i, false, i.checked ? [...d.block.sections, k] : d.block.sections.filter((x) => x !== k))));

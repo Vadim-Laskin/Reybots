@@ -28,10 +28,16 @@ exports.handler = audit.wrap("расписание", async (event) => {
   const day = actual ? today : tomorrow;
   const prefix = actual ? "Сегодня" : "Завтра";
   if (!day) {
+    // воскресенья на сайте может не быть: это не повод писать «не опубликовано»
+    if (!actual && new Date(n.tomorrow + "T00:00:00Z").getUTCDay() === 0) return { statusCode: 200 };
     await send(`Расписание на ${prefix.toLowerCase()} пока не опубликовано на сайте.`);
     return { statusCode: 200 };
   }
-  if (!actual && /воскресенье/i.test(day.weekday)) return { statusCode: 200 };
+  // занятий нет (выходной, праздник, каникулы): в группу ничего не шлём
+  if (day.empty || !day.pairs.length) {
+    console.log("занятий нет, не отправляю:", day.date);
+    return { statusCode: 200 };
+  }
 
   // это расписание уже отправляли (например, как уведомление об изменении): не дублируем
   const st = store(event);

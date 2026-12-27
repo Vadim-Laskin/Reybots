@@ -94,6 +94,7 @@ exports.handler = audit.wrap("проверка расписания", async (eve
     delete meta.pending[date];
     confirmed[date] = sig;
     if (date === n.date && !d.pairs.some((p) => toMin(p.end) > n.min)) continue; // день уже прошёл
+    if (d.empty && !(date in prev)) continue; // новый день без занятий: сообщать не о чем
     if (posted[date] === sig) continue; // именно это расписание уже отправляли
 
     const id = await sendDay(

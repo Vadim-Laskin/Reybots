@@ -1,0 +1,19 @@
+{
+  "name": "purple-shape-3aa7",
+  "main": "src/index.js",
+  "compatibility_date": "2025-12-01",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CITY_ROOM",
+        "class_name": "CityRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CityRoom"]
+    }
+  ]
+}

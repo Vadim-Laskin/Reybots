@@ -61,6 +61,7 @@ input{font:16px system-ui;padding:12px;border-radius:10px;border:1px solid #3a46
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+<script src="server.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 function boot(){
@@ -477,7 +478,20 @@ for(const[k,o]of others)if(!seen.has(k)){drop(o.av);others.delete(k)}
 status()}
 let net='Подключаемся к серверу…';
 function status(){$('online').textContent=room?'На площади: '+(others.size+(inside?1:0)):net}
-(async()=>{try{const r=window.claude?.use?await window.claude.use('room'):null;if(!r){net='Сервер недоступен, ты здесь один';status();return}room=r;r.on('voice',hear,()=>{});r.onPeers(c=>sync(c.peers),()=>{room=null;net='Сервер недоступен, ты здесь один';status()});status();send()}catch(e){net='Сервер недоступен, ты здесь один';status()}})();
+/* связь с нашим сервером (city-server): тот же набор действий, что у комнаты */
+(function connect(wait){const peers=new Map();let ws,last='',at=0,opened=false;
+ const list=()=>sync([...peers].map(([peer,presence])=>({peer,presence,kind:'viewer',sameTab:false})));
+ const put=o=>{if(ws.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(o))};
+ const r={presence:async d=>{const s=JSON.stringify(d),t=Date.now();if(s===last&&t-at<2000)return;last=s;at=t;put({t:'p',d})},emit:async(_,d)=>put({t:'v',a:d.a})};
+ const lost=()=>{room=null;peers.clear();list();net='Нет связи с сервером, пробуем снова…';status()};
+ if(!window.CITY_SERVER){net='Сервер не настроен, ты здесь один';status();return}
+ if(!opened&&wait<2000){net='Подключаемся… сервер может просыпаться около минуты';status()}
+ try{ws=new WebSocket(window.CITY_SERVER)}catch(e){net='Неверный адрес сервера';status();return}
+ ws.onopen=()=>{opened=true;room=r;status();send()};
+ ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+  if(m.t==='p'){peers.set(m.id,m.d);list()}else if(m.t==='bye'){peers.delete(m.id);list()}else if(m.t==='v')hear({peer:m.id,kind:'viewer',sameTab:false,data:{a:m.a}})};
+ ws.onclose=()=>{lost();setTimeout(()=>connect(opened?1000:Math.min(wait*2,8000)),opened?1000:wait)};
+})(1000);
 status();
 
 function pose(av,time,moving,ice){const u=av.userData,f=time*8,s=moving?Math.sin(f)*.55:0,br=Math.sin(time*2)*.012,wv=performance.now()<u.until;

@@ -1,0 +1,13 @@
+# Игровой сервер «Зимнего города» (netlify/public/2027). Остальной проект живёт на Netlify.
+services:
+  - type: web
+    name: reybots-city
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: city-server
+    buildCommand: npm install
+    startCommand: npm start
+    buildFilter:
+      paths:
+        - city-server/**

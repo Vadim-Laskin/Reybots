@@ -21,6 +21,17 @@ claude-header #mic[aria-pressed=true]{background:#2e8a57;border-color:#2e8a57}cl
 button{font:600 15px system-ui,sans-serif;color:var(--ink);background:var(--glass);border:1px solid #3a4670;border-radius:12px;padding:12px 16px;cursor:pointer}
 button.gold{background:var(--gold);border-color:var(--gold);color:#2b1b00}
 #joy{left:max(18px,env(safe-area-inset-left,0px));bottom:22px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);touch-action:none}
+#vpadL,#vpadR{position:absolute;bottom:max(18px,env(safe-area-inset-bottom,0px));display:none;z-index:20;pointer-events:auto}
+#vpadL{left:max(14px,env(safe-area-inset-left,0px));flex-direction:column;gap:12px;align-items:center}
+#vpadR{right:max(14px,env(safe-area-inset-right,0px));flex-direction:row;gap:12px;align-items:center}
+#vpadR.plane-alt{flex-direction:column;gap:12px}
+#vpadL button,#vpadR button{width:68px;height:68px;padding:0;border-radius:50%;font-size:26px;font-weight:700;background:rgba(10,16,34,.88);border:2px solid #5a6a9a;color:#fff;-webkit-user-select:none;user-select:none;touch-action:manipulation;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#vpadL button:active,#vpadL button.on,#vpadR button:active,#vpadR button.on{background:var(--gold);color:#2b1b00;border-color:var(--gold)}
+#vpadR #vUp,#vpadR #vDn{width:72px;height:56px;border-radius:16px;font-size:15px}
+#app.veh #wave{display:none!important}
+#app.veh-car #joy,#app.veh-sled #joy{display:none!important}
+
+
 #knob{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.45);pointer-events:none}
 #wave{right:max(16px,env(safe-area-inset-right,0px));bottom:32px}
 #talk{left:50%;transform:translateX(-50%);bottom:148px;white-space:nowrap}
@@ -52,6 +63,16 @@ input{font:16px system-ui;padding:12px;border-radius:10px;border:1px solid #3a46
 <button id="home" class="ui" type="button" hidden>В лобби</button>
 <div id="fade" class="ui"></div>
 <div id="joy" class="ui" hidden><div id="knob"></div></div>
+<div id="vpadL" class="ui">
+<button type="button" id="vFwd" data-k="fwd" title="Газ">▲</button>
+<button type="button" id="vBack" data-k="back" title="Тормоз">▼</button>
+</div>
+<div id="vpadR" class="ui">
+<button type="button" id="vLt" data-k="left">◀</button>
+<button type="button" id="vRt" data-k="right">▶</button>
+<button type="button" id="vUp" data-k="up" hidden>▲</button>
+<button type="button" id="vDn" data-k="dn" hidden>▼</button>
+</div>
 <button id="wave" class="ui" hidden>Помахать</button>
 <button id="talk" class="ui gold" hidden>Поговорить с Дедом Морозом</button>
 <button id="mirror" class="ui gold" hidden>Сменить скин</button>
@@ -71,6 +92,15 @@ input{font:16px system-ui;padding:12px;border-radius:10px;border:1px solid #3a46
 <script src="server.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+function goFullscreen(){
+  try{
+    const tg=window.Telegram&&Telegram.WebApp;
+    if(tg){try{tg.ready();tg.expand();if(tg.isVersionAtLeast&&tg.isVersionAtLeast('8.0'))tg.requestFullscreen&&tg.requestFullscreen()}catch(e){}}
+    const el=document.documentElement;
+    const req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+    if(req){const p=req.call(el);if(p&&p.then)p.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')}catch(e){}}).catch(()=>{})}
+  }catch(e){}
+}
 function boot(){
 const T=THREE,touch=matchMedia('(pointer:coarse)').matches;
 const R=new T.WebGLRenderer({canvas:$('c'),antialias:!touch,powerPreference:'high-performance'});
@@ -217,7 +247,14 @@ const s=tag('Зеркало','#ffd98a'),w=H(4.05,MB);s.position.set(w[0],2.75,w[
 const local=(s,x,z)=>[(x-s.cx)*s.cs-(z-s.cz)*s.sn,(x-s.cx)*s.sn+(z-s.cz)*s.cs];
 const indoor=(x,z)=>shops.find(s=>{const[a,b]=local(s,x,z);return Math.abs(a)<4.05&&b>-3.55&&b<4.1});
 const FZ=300,LX=17,LZ=FZ-10,LR=12,onLake=(x,z)=>Math.hypot(x-LX,z-LZ)<LR;
-const walkable=(x,z)=>Math.hypot(x,z-FZ)<=38||Math.hypot(x,z)<=21.2||onPath(x,z,3)||sdf(x,z)<-.35||inGate(x,z)||shops.some(s=>{const[a,b]=local(s,x,z);return(Math.abs(a)<4.05&&b>-3.55&&b<3.55)||(Math.abs(a)<.7&&b>3&&b<6.2)});
+/* дорога на СЕВЕР от озера, длинная, в деревню */
+const ROAD_Z_REL=22,ROAD_X0=-4,ROAD_X1=62,ROAD_W=5.2,ROAD_Z0=FZ+ROAD_Z_REL;
+const VILLAGE_X=70,VILLAGE_Z=FZ+ROAD_Z_REL;
+const onRoad=(x,z)=>x>ROAD_X0-1&&x<ROAD_X1+3&&Math.abs(z-ROAD_Z0)<ROAD_W*.55;
+const inVillage=(x,z)=>Math.hypot(x-VILLAGE_X,z-VILLAGE_Z)<15;
+const onRoadRel=(x,z)=>x>ROAD_X0-3&&x<ROAD_X1+5&&Math.abs(z-ROAD_Z_REL)<ROAD_W*.9;
+
+const walkable=(x,z)=>Math.hypot(x,z-FZ)<=38||Math.hypot(x,z)<=21.2||onPath(x,z,3)||sdf(x,z)<-.35||inGate(x,z)||(typeof onRoad==='function'&&onRoad(x,z))||(typeof inVillage==='function'&&inVillage(x,z))||shops.some(s=>{const[a,b]=local(s,x,z);return(Math.abs(a)<4.05&&b>-3.55&&b<3.55)||(Math.abs(a)<.7&&b>3&&b<6.2)});
 const atDoor=(x,z,m)=>shops.some(s=>{const[a,b]=local(s,x,z);return Math.abs(a)<m&&b>2});
 
 function tag(text,color){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.font='600 46px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor='#000';g.shadowBlur=10;g.fillStyle=color;g.fillText(text,256,48);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t,depthWrite:false}));s.scale.set(2.6,.49,1);return s}
@@ -295,7 +332,7 @@ for(const s of[-1,1]){const bar=(a,b,y,w,h,d,c)=>{const[x,z]=rw(s*a,b);P('box','
  for(const b of[-1,0,1]){const[x,z]=rw(s*20,b);circle(x,z,.45)}}
 /* берег: столбы с гирляндами, лавки, ели, сугробы */
 const posts=[];edge(2,26,(x,z)=>posts.push([x,z]));
-posts.forEach(([x,z],i)=>{if(gate(x,z))return;P('cyl','iron',x,1.8,z,.14,3.6,.14);P('ball','bulb',x,3.7,z,.3,.3,.3,{c:0xffc877,k:3.4});const[nx,nz]=posts[(i+1)%posts.length];if(!gate(nx,nz))for(let k=1;k<20;k++){const t=k/20;bulb(x+(nx-x)*t,3.6-Math.sin(t*Math.PI)*.6,z+(nz-z)*t,.11)}});
+posts.forEach(([x,z],i)=>{if(gate(x,z)||onLake(x,z))return;P('cyl','iron',x,1.8,z,.14,3.6,.14);P('ball','bulb',x,3.7,z,.3,.3,.3,{c:0xffc877,k:3.4});const[nx,nz]=posts[(i+1)%posts.length];if(!gate(nx,nz))for(let k=1;k<20;k++){const t=k/20;bulb(x+(nx-x)*t,3.6-Math.sin(t*Math.PI)*.6,z+(nz-z)*t,.11)}});
 edge(1.2,16,(x,z,ry)=>{if(gate(x,z))return;P('box','wood',x,.95,z,1.8,.1,.55,{ry});P('box','snow',x,1.03,z,1.7,.05,.4,{ry});for(const s of[-.75,.75])P('box','iron',x+Math.cos(ry)*s,.47,z-Math.sin(ry)*s,.1,.94,.45,{ry})});
 edge(5,54,(x,z)=>{x+=rnd(-1,1);z+=rnd(-1,1);if(gate(x,z))return;const h=rnd(3,6);P('cyl','wood',x,.4,z,.35,.8,.35);for(let k=0;k<5;k++){const y=.9+k*h*.16,r=(1-k/6)*h*.45;P('cone','needle',x,y,z,r,h*.3,r,{c:pickOf([0x155a39,0x1d7048,0x0f4630])});P('cone','snow',x,y+h*.1,z,r*.5,h*.1,r*.5)}});
 edge(3.4,300,(x,z)=>{if(gate(x,z))return;const s=rnd(.5,1.4);P('ball','snow',x+rnd(-.5,.5),0,z+rnd(-.5,.5),s*1.5,s*.55,s)});
@@ -411,10 +448,154 @@ function resize(){const w=$('view').clientWidth,h=$('view').clientHeight;if(!w||
 new ResizeObserver(resize).observe($('view'));resize();
 
 /* управление */
-const me={x:rnd(-3,3),z:15,ry:Math.PI,m:0,w:0},keys={};let yaw=0,pitch=.22,jx=0,jy=0,inside=false,myAv,myName='Гость',mySkin=null,room=null,dressing=false;
+const me={x:rnd(-3,3),z:15,ry:Math.PI,m:0,w:0,y:0,vy:0},keys={};let yaw=0,pitch=.22,jx=0,jy=0,inside=false,myAv,myName='Гость',mySkin=null,room=null,dressing=false;
+let vehicle='walk',vehMesh=null,vehSpin=0;const vbtn={fwd:0,back:0,left:0,right:0,up:0,dn:0};
+function clearVehicle(){if(myAv&&myAv.parent&&myAv.parent!==scene){myAv.parent.remove(myAv);scene.add(myAv);myAv.visible=true}if(vehMesh){scene.remove(vehMesh);vehMesh=null}vehicle='walk';me.y=0;me.vy=0;me.steer=0;syncVpadUI&&syncVpadUI()}
+function makeVehicle(kind){
+  clearVehicle();vehicle=kind||'walk';if(vehicle==='walk')return;
+  const g=new T.Group(), add=(mesh,x,y,z,rx,ry,rz)=>{mesh.position.set(x,y,z);if(rx||ry||rz)mesh.rotation.set(rx||0,ry||0,rz||0);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh};
+  const box=(mat,sx,sy,sz)=>new T.Mesh(new T.BoxGeometry(sx,sy,sz),mat);
+  const cyl=(mat,rt,rb,h,seg=10)=>new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg),mat);
+  const sph=(mat,r,seg=10)=>new T.Mesh(new T.SphereGeometry(r,seg,seg),mat);
+  if(kind==='car'){
+    // гладкий кузов с бликами
+    const paint=new T.MeshStandardMaterial({color:new T.Color(0xc62828).convertSRGBToLinear(),roughness:.22,metalness:.55,envMapIntensity:1.8});
+    const paintDark=new T.MeshStandardMaterial({color:new T.Color(0x8b0000).convertSRGBToLinear(),roughness:.28,metalness:.5,envMapIntensity:1.5});
+    const dark=new T.MeshStandardMaterial({color:new T.Color(0x1a1f2e).convertSRGBToLinear(),roughness:.4,metalness:.3});
+    const chrome=new T.MeshStandardMaterial({color:new T.Color(0xe8eef5).convertSRGBToLinear(),roughness:.12,metalness:.95,envMapIntensity:2.2});
+    const rubber=new T.MeshStandardMaterial({color:new T.Color(0x1a1a1a).convertSRGBToLinear(),roughness:.9,metalness:.05});
+    const glassM=new T.MeshStandardMaterial({color:new T.Color(0x88b0d0).convertSRGBToLinear(),roughness:.05,metalness:.9,transparent:true,opacity:.45,envMapIntensity:2});
+    // скруглённый кузов — несколько слоёв
+    add(box(paint,1.5,.28,2.2),0,.42,0);
+    add(box(paint,1.42,.22,2.05),0,.62,0);
+    add(box(paintDark,1.35,.14,1.1),0,.78,-.05);
+    // капот с бликом
+    add(box(paint,1.28,.1,0.85),0,.72,.55);
+    // крыша
+    add(box(paint,1.2,.08,1.15),0,1.22,-.08);
+    // стойки
+    for(const s of[-1,1]){add(box(paint,.06,.35,.12),s*.58,1.05,.4);add(box(paint,.06,.35,.12),s*.58,1.05,-.5)}
+    // кабина / салон
+    add(box(dark,1.15,.35,1.05),0,.98,-.08);
+    // стёкла
+    add(box(glassM,1.05,.3,.05),0,1.05,.48);
+    add(box(glassM,1.05,.3,.05),0,1.05,-.58);
+    for(const s of[-1,1])add(box(glassM,.04,.28,.85),s*.6,1.05,-.05);
+    // бамперы хром
+    add(box(chrome,1.45,.1,.16),0,.32,1.15);
+    add(box(chrome,1.45,.1,.16),0,.32,-1.15);
+    // решётка
+    for(let i=-4;i<=4;i++)add(box(chrome,.05,.08,.03),i*.1,.48,1.14);
+    // фары с свечением
+    for(const s of[-1,1]){
+      add(box(chrome,.22,.12,.06),s*.48,.48,1.2);
+      const L=sph(glow(0xfff8e1,6),.1);add(L,s*.48,.48,1.26);
+    }
+    // стопы
+    for(const s of[-1,1])add(sph(glow(0xff1744,4),.09),s*.48,.48,-1.22);
+    // зеркала
+    for(const s of[-1,1]){add(box(chrome,.12,.06,.08),s*.78,.95,.25);add(box(glassM,.08,.05,.02),s*.86,.95,.28)}
+    // колёса
+    g.userData.wheels=[];
+    for(const[x,z,front] of[[-.62,.72,1],[.62,.72,1],[-.62,-.72,0],[.62,-.72,0]]){
+      const steer=new T.Group();steer.position.set(x,.28,z);
+      const spin=new T.Group();
+      const tire=cyl(rubber,.3,.3,.24,16);tire.rotation.z=Math.PI/2;spin.add(tire);
+      const rim=cyl(chrome,.18,.18,.26,12);rim.rotation.z=Math.PI/2;spin.add(rim);
+      for(let k=0;k<6;k++){const a=k/6*6.283;const sp=box(chrome,.035,.025,.2);sp.position.set(Math.cos(a)*.1,Math.sin(a)*.1,0);spin.add(sp)}
+      steer.add(spin);g.add(steer);
+      g.userData.wheels.push({steer,spin,front:!!front});
+    }
+    g.userData.seat=[0,.55,-.15];
+}else if(kind==='sled'){
+    const woodM=std(0x8d4e2a,.7,0), red=std(0xa80f1c,.75,0), metal=std(0xb0bec5,.35,.7), goldM=std(0xffc65a,.3,.85);
+    // полозья — изогнутые сегментами
+    for(const s of[-1,1]){
+      for(let i=0;i<12;i++){const t=i/11,z=-1.05+t*2.1,y=.06+Math.pow(Math.abs(t-.5)*2,2)*.12;add(box(metal,.07,.05,.2),s*.4,y,z)}
+      // стойки
+      for(const z of[-.7,0,.7])add(box(woodM,.05,.22,.05),s*.38,.2,z);
+    }
+    // доска
+    add(box(woodM,1.05,.08,2.0),0,.28,0);
+    for(let i=0;i<8;i++)add(box(std(0x6d3a1a,.7,0),.9,.02,.12),0,.33,-.85+i*.24);
+    // сиденье с подушкой
+    add(box(red,.85,.1,.9),0,.42,0);
+    add(box(red,.85,.08,.9),0,.48,0);
+    // спинка
+    add(box(red,.85,.45,.1),0,.62,-.5);
+    add(box(goldM,.7,.08,.08),0,.82,-.5);
+    // бортики
+    for(const s of[-1,1])add(box(woodM,.06,.18,1.6),s*.5,.4,0);
+    // колокольчики
+    for(const z of[-.9,.9])add(sph(goldM,.06),0,.35,z);
+    g.userData.seat=[0,0.38,0.08];
+  }else if(kind==='plane'){
+    const body=std(0xeceff1,.4,.25), red=std(0xc62828,.45,.2), dark=std(0x37474f,.5,.3), chrome=std(0xcfd8dc,.25,.9);
+    // фюзеляж сегментами
+    for(let i=0;i<10;i++){const t=i/9,z=-1.1+t*2.2,r=.22-Math.abs(t-.45)*.08;add(cyl(body,r,r*.95,.24,12),0,1.15,z,Math.PI/2,0,0)}
+    // нос
+    add(sph(body,.2,12),0,1.15,1.25);
+    // кабина / фонарь
+    add(box(M.glass,.28,.22,.5),0,1.35,.15);
+    add(box(dark,.3,.08,.55),0,1.22,.1);
+    // крылья с деталями
+    add(box(red,3.4,.05,.75),0,1.18,0);
+    for(const s of[-1,1]){add(box(red,.08,.05,1.0),s*1.55,1.18,0);add(box(chrome,.15,.03,.4),s*1.2,1.22,.2);add(sph(glow(0xfff3c4,3),.06),s*1.6,1.18,.35)}
+    // закрылки
+    for(const s of[-1,1])add(box(dark,.9,.03,.2),s*.9,1.16,-.3);
+    // хвост
+    add(box(red,1.3,.04,.35),0,1.25,-1.15);
+    add(box(red,.05,.55,.4),0,1.5,-1.2);
+    add(box(red,.5,.04,.25),0,1.72,-1.2);
+    // шасси
+    for(const s of[-1,1]){add(box(dark,.04,.35,.04),s*.35,.85,.3);const wh=cyl(std(0x111,.9,0),.12,.12,.08,10);wh.rotation.z=Math.PI/2;add(wh,s*.35,.55,.3)}
+    add(cyl(std(0x111,.9,0),.1,.1,.08,10),0,.55,-.9).rotation.z=Math.PI/2;
+    // пропеллер
+    const prop=new T.Group();prop.name='prop';prop.position.set(0,1.15,1.4);
+    for(let k=0;k<3;k++){const blade=box(dark,1.3,.04,.12);blade.rotation.z=k/3*6.283;prop.add(blade)}
+    prop.add(sph(chrome,.08));g.add(prop);
+    // сиденье пилота
+    g.userData.seat=[0,.95,.05];
+  }
+  g.position.set(me.x,0,me.z);scene.add(g);vehMesh=g;tune(g);if(typeof syncVpadUI==='function')syncVpadUI();
+}
+function setVehicleForStage(){
+  const s=stage();
+  const want=(s&&s.vehicle)||'walk';
+  if(want!==vehicle){makeVehicle(want);if(want==='plane'){me.y=5;me.vy=0;note('Самолёт: джойстик — куда лететь, кнопки ▲▼ — высота. Искры в воздухе!')}else if(want==='car'){me.y=0;me.vy=0;me.x=ROAD_X0+2;me.z=ROAD_Z0;me.ry=Math.PI/2;me.steer=0;vel.x=vel.z=0;note('Дорога ведёт в деревню подарков. Газ слева, руль справа!')}else{me.y=0;me.vy=0}}
+  syncVpadUI();
+}
+
 {const r=Math.random();me.x=r*6-3;mySkin=fixSkin(SKIN.map(([,l])=>Math.floor(Math.random()*l.length)));
 try{const s=JSON.parse(localStorage.getItem('skin'));if(s)mySkin=fixSkin(s)}catch(e){}}
 addEventListener('keydown',e=>{if(e.target.id!=='nick')keys[e.code]=1});addEventListener('keyup',e=>keys[e.code]=0);
+(function bindVpad(){
+  const map={up:'vUp',dn:'vDn',fwd:'vFwd',back:'vBack',left:'vLt',right:'vRt'};
+  const set=(k,v)=>{vbtn[k]=v;const el=$(map[k]);if(el)el.classList.toggle('on',!!v)};
+  const on=e=>{const b=e.target.closest('button[data-k]');if(!b)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}set(b.dataset.k,1)};
+  const off=e=>{const b=e.target.closest('button[data-k]');if(!b)return;e.preventDefault();set(b.dataset.k,0)};
+  for(const id of['vpadL','vpadR']){const pad=$(id);if(!pad)continue;
+    pad.addEventListener('pointerdown',on);pad.addEventListener('pointerup',off);pad.addEventListener('pointercancel',off);
+  }
+  addEventListener('blur',()=>{for(const k of Object.keys(vbtn)){vbtn[k]=0;const el=$(map[k]);if(el)el.classList.remove('on')}});
+})();
+function syncVpadUI(){
+  const on=vehicle!=='walk'&&inside&&!dressing;
+  const plane=vehicle==='plane';
+  const L=$('vpadL'),R=$('vpadR');
+  if(L)L.style.display=(on&&!plane)?'flex':'none';
+  if(R){R.style.display=on?'flex':'none';R.classList.toggle('plane-alt',plane)}
+  $('app').classList.toggle('veh',on);
+  $('app').classList.toggle('veh-plane',plane);
+  $('app').classList.toggle('veh-car',vehicle==='car');
+  $('app').classList.toggle('veh-sled',vehicle==='sled');
+  // машина/сани: слева газ/тормоз, справа поворот
+  // самолёт: джойстик + справа вверх/вниз
+  for(const [id,show] of[['vFwd',!plane],['vBack',!plane],['vLt',!plane],['vRt',!plane],['vUp',plane],['vDn',plane]]){
+    const el=$(id);if(el)el.hidden=!show
+  }
+}
+
 let drag=null;const cv=$('c');
 cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const[mx,my]=turned(e.clientX-drag.x,e.clientY-drag.y);yaw-=mx*.006;pitch=Math.max(-.12,Math.min(1,pitch+my*.004));drag.x=e.clientX;drag.y=e.clientY};
@@ -508,13 +689,14 @@ for(const i of[0,1]){const d=i?1:-1;if(!ice){u.legs[i].rotation.z=0;continue}
  if(!wv){u.arms[i].rotation.x=moving?Math.sin(time*4.5)*d*.75:-.15;u.arms[i].rotation.z=d*(moving?.35:.75);u.elbows[i].rotation.x=-.3}}}
 try{$('nick').value=localStorage.getItem('nick')||''}catch(e){}
 $('start').onsubmit=e=>{e.preventDefault();$('nick').blur();sound();$('mic').hidden=false;try{localStorage.setItem('nick',$('nick').value.trim())}catch(_){}
-if(touch){try{const f=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(f)f.then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(_){}}myName=$('nick').value.trim().slice(0,14)||'Гость';inside=true;$('start').hidden=true;$('wave').hidden=false;$('joy').hidden=false;
+goFullscreen();myName=$('nick').value.trim().slice(0,14)||'Гость';inside=true;$('start').hidden=true;$('wave').hidden=false;$('joy').hidden=false;
 myAv=avatar(mySkin);scene.add(myAv);status();send();orient();setTimeout(orient,400)};orient();
 $('enter').disabled=false;$('enter').textContent='Войти в город';
 
 const MARKS=1800,marks=new T.InstancedMesh(G.box,new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false}),MARKS);let mi=0,scratched=0;const vel={x:0,z:0};
 marks.frustumCulled=false;marks.count=0;scene.add(marks);
-function scratch(x,z,ry){if(!onIce(x,z))return;dm.position.set(x,.091,z);dm.rotation.set(0,ry,0);dm.scale.set(.018,.002,.34);dm.updateMatrix();marks.setMatrixAt(mi%MARKS,dm.matrix);mi++;marks.count=Math.min(mi,MARKS);marks.instanceMatrix.needsUpdate=true}
+function scratch(x,z,ry){if(!onIce(x,z)&&vehicle!=='sled')return;dm.position.set(x,.091,z);dm.rotation.set(0,ry,0);dm.scale.set(.018,.002,.34);dm.updateMatrix();marks.setMatrixAt(mi%MARKS,dm.matrix);mi++;marks.count=Math.min(mi,MARKS);marks.instanceMatrix.needsUpdate=true}
+function scratchSled(x,z,ry){dm.position.set(x,.09,z);dm.rotation.set(0,ry,0);dm.scale.set(.07,.003,.55);dm.updateMatrix();marks.setMatrixAt(mi%MARKS,dm.matrix);mi++;marks.count=Math.min(mi,MARKS);marks.instanceMatrix.needsUpdate=true}
 /* качество графики: 0 высокая, 1 средняя, 2 низкая, 3 минимальная */
 const NAMES=['высокая','средняя','низкая','минимальная'],points=[],beams=[];let hemi,level=-1,choice='auto',ceiling=0,snowN=N;
 scene.traverse(o=>{if(o.isPointLight)points.push(o);if(o.isHemisphereLight)hemi=o;if(o.material===beam)beams.push(o)});
@@ -560,15 +742,60 @@ const before=new Set(scene.children);
 const clearings=[[0,26,7],[0,14,6],[-18,8,8],[-16,-18,8],[0,-2,7],[17,-10,14],[0,-25,9]];
 const paths=clearings.slice(1).map(c=>[0,14,c[0],c[1]]).concat([[0,26,0,14]]);
 const nearPath=(x,z)=>paths.some(([ax,az,bx,bz])=>{const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-ax-dx*t,z-az-dz*t)<2.4});
-const openSpot=(x,z)=>clearings.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||nearPath(x,z);
+const openSpot=(x,z)=>clearings.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)||nearPath(x,z)||onRoadRel(x,z)||Math.hypot(x-(VILLAGE_X),z-ROAD_Z_REL)<15;
 const crowns=[];
 function pine(x,z,h){crowns.push([x,z,h*.24+.3]);P('cyl','wood',x,h*.1,z,.3+h*.03,h*.22,.3+h*.03,{c:0x8a6a50});for(let k=0;k<6;k++){const y=h*.22+k*h*.13,r=h*.5*(1-k/7.5);P('cone','needle',x,y,z,r,h*.24,r,{ry:rnd(0,6),c:pickOf([0x155a39,0x1d7048,0x0f4630,0x1a6250])});P('cone','snow',x,y+h*.085,z,r*.52,h*.07,r*.52,{ry:rnd(0,6)})}}
 for(let i=0,n=0;i<900&&n<130;i++){const a=rnd(0,6.283),r=Math.sqrt(rnd())*37,x=Math.cos(a)*r,z=Math.sin(a)*r;if(openSpot(x,z))continue;pine(x,FZ+z,rnd(3,7));circle(x,FZ+z,.55);n++}
-for(let i=0;i<190;i++){const a=i/190*6.283+rnd(-.02,.02),r=rnd(39,54);pine(Math.cos(a)*r,FZ+Math.sin(a)*r,rnd(5,11))}
+for(let i=0;i<190;i++){const a=i/190*6.283+rnd(-.02,.02),r=rnd(39,54);const px=Math.cos(a)*r,pz=FZ+Math.sin(a)*r;if(onRoad(px,pz)||inVillage(px,pz))continue;pine(px,pz,rnd(5,11))}
 for(let i=0;i<420;i++){const x=rnd(-38,38),z=rnd(-38,38);if(openSpot(x,z))continue;const s=rnd(.4,1.4);P('ball','snow',x,0,FZ+z,s*1.5,s*.5,s)}
+/* ===== дорога в деревню подарков (север леса, не на озере) ===== */
+{
+  const N=40;
+  for(let i=0;i<N;i++){
+    const t=i/(N-1),x=ROAD_X0+(ROAD_X1-ROAD_X0)*t;
+    P('box','stone',x,.06,ROAD_Z0,(ROAD_X1-ROAD_X0)/N+.2,.12,ROAD_W,{c:0x3a3f4a});
+    if(i%2===0)P('box','trim',x,.13,ROAD_Z0,.55,.02,.2,{c:0xf5f5f5});
+    for(const s of[-1,1])P('box','frame',x,.14,ROAD_Z0+s*(ROAD_W*.5+.14),(ROAD_X1-ROAD_X0)/N+.15,.2,.24,{c:s>0?0xc62828:0xeeeeee});
+    if(i%3===0){
+      for(const s of[-1,1]){
+        const lx=x,lz=ROAD_Z0+s*(ROAD_W*.5+.85);
+        if(onLake(lx,lz))continue;
+        P('cyl','iron',lx,1.15,lz,.08,2.3,.08);
+        P('ball','bulb',lx,2.4,lz,.2,.2,.2,{c:0xffc877,k:3.2});
+        circle(lx,lz,.18);
+      }
+    }
+  }
+  // указатель у начала
+  P('cyl','wood',ROAD_X0+1.5,1.3,ROAD_Z0-3.5,.12,2.6,.12);
+  P('box','gold',ROAD_X0+1.5,2.6,ROAD_Z0-3.5,1.6,.55,.08,{c:0xc62828});
+  // --- деревня ---
+  for(let a=-9;a<=9;a+=.65)for(let b=-9;b<=9;b+=.65){
+    if(Math.hypot(a,b)>9)continue;
+    P('stone','stone',VILLAGE_X+a,0,VILLAGE_Z+b,.55,.06,.55,{ry:a*b*.1,c:0x5a6178});
+  }
+  function vHouse(ox,oz,rot,col){
+    const cs=Math.cos(rot),sn=Math.sin(rot);
+    const at=(g,m,x,y,z,sx,sy,sz,o={})=>P(g,m,VILLAGE_X+ox+x*cs+z*sn,y,VILLAGE_Z+oz-x*sn+z*cs,sx,sy,sz,Object.assign({},o,{ry:rot+(o.ry||0)}));
+    at('box','wall',0,1.5,0,5,3,4.2,{c:col});
+    at('box','frame',0,3.2,0,5.4,.25,4.6,{c:0x5a4030});
+    at('box','snow',0,3.45,0,5.5,.2,4.7);
+    at('box','wood',0,1.1,2.15,1.2,2.2,.15);
+    at('box','lit',-1.2,1.8,2.1,.9,1.1,.08,{c:0xffc877,k:1.2});
+    at('box','lit',1.2,1.8,2.1,.9,1.1,.08,{c:0xffc877,k:1.2});
+    circle(VILLAGE_X+ox,VILLAGE_Z+oz,2.8);
+  }
+  vHouse(-6,-5,0.4,0x8d4a44);vHouse(6,-4,-0.5,0x3f5a78);vHouse(0,6,3.2,0xb08456);
+  P('cyl','wood',VILLAGE_X,.6,VILLAGE_Z,.25,1.2,.25);
+  for(let h=0;h<4;h++)P('cone','needle',VILLAGE_X,1.4+h*.7,VILLAGE_Z,2.2-h*.4,1.0,.1,{c:0x1b5e20});
+  for(let k=0;k<12;k++){const a=k/12*6.283;P('ball','bulb',VILLAGE_X+Math.cos(a)*1.1,2.2+(k%3)*.4,VILLAGE_Z+Math.sin(a)*1.1,.15,.15,.15,{c:[0xff4a3d,0xffc23d,0x46d68a,0x4aa8ff][k%4],k:3})}
+  P('box','wood',VILLAGE_X+4,.35,VILLAGE_Z+2,2.2,.5,1.2,{c:0x6d3a1a});
+  P('box','gold',VILLAGE_X+4,.7,VILLAGE_Z+2,.6,.4,.6,{c:0xc62828});
+  P('box','gold',VILLAGE_X+3.5,.7,VILLAGE_Z+2.3,.5,.4,.5,{c:0x1565c0});
+}
 /* тропинки с фонариками */
 for(const[ax,az,bx,bz]of paths){const len=Math.hypot(bx-ax,bz-az),nx=-(bz-az)/len,nz=(bx-ax)/len;for(let d=0;d<len;d+=.55){const t=d/len;for(const s of[-.6,0,.6])P('stone','stone',ax+(bx-ax)*t+nx*s+rnd(-.1,.1),0,FZ+az+(bz-az)*t+nz*s+rnd(-.1,.1),.5,.05,.5,{ry:rnd(0,6),c:0x8a93b0})}
- for(let d=3;d<len-2;d+=5){const t=d/len,x=ax+(bx-ax)*t+nx*1.7,z=FZ+az+(bz-az)*t+nz*1.7;P('cyl','wood',x,.6,z,.12,1.2,.12);P('ball','bulb',x,1.35,z,.26,.3,.26,{c:0xffc877,k:3.2});P('cone','iron',x,1.6,z,.4,.22,.4)}}
+ for(let d=3;d<len-2;d+=5){const t=d/len,x=ax+(bx-ax)*t+nx*1.7,z=FZ+az+(bz-az)*t+nz*1.7;if(onLake(x,z))continue;P('cyl','wood',x,.6,z,.12,1.2,.12);P('ball','bulb',x,1.35,z,.26,.3,.26,{c:0xffc877,k:3.2});P('cone','iron',x,1.6,z,.4,.22,.4);circle(x,z,.25)}}
 /* арка на входе */
 for(const s of[-2.6,2.6]){P('cyl','wood',s,2,FZ+31,.35,4,.35);circle(s,FZ+31,.4)}P('box','wood',0,4.1,FZ+31,5.8,.3,.3);for(let k=0;k<=30;k++)bulb(-2.7+k*.18,3.85-Math.sin(k/30*Math.PI)*.35,FZ+31,.13);
 {const s=tag('Зимний лес','#bfe4ff');s.position.set(0,4.9,FZ+31);s.scale.set(4.4,.82,1);scene.add(s)}
@@ -613,19 +840,19 @@ const QUESTS=[
  stages:[{text:'Найди письма в лесу',type:'letter',at:[wood_(3,20),wood_(-8,12),wood_(-15,13),wood_(-11,-9),wood_(-6,-23),wood_(6,-19),wood_(5,4),wood_(12,9)]}]},
 {name:'Горячее какао',ask:'Замёрз я. У лесной избушки на столе стоит горячее какао, принеси кружку к костру.',thanks:'Ох, хорошо! Теперь и борода оттаяла.',
  stages:[{text:'Возьми какао у избушки',type:'cup',at:[wood_(-18,11.3)]},{text:'Отнеси какао к костру',type:'spot',at:[wood_(0,16)]}]},
-{name:'Подарки эльфов',ask:'Эльфы растеряли подарки в своём лагере. Собери три и погрузи в сани.',thanks:'Подарки в санях. Эльфам я всё выскажу, но ласково.',
- stages:[{text:'Собери подарки в лагере эльфов',type:'gift',at:[wood_(-17,-16),wood_(-13,-20),wood_(-18,-23)]},{text:'Отнеси подарки к саням',type:'spot',at:[wood_(0,1)]}]},
+{name:'Дорога в деревню',ask:'Эльф ждёт в деревне подарков за лесом. Поезжай по дороге, забери его и верни к саням у леса.',thanks:'Доставил! Эльф дома, подарки с ним. Надёжный водитель!',
+ stages:[{text:'Поезжай по дороге в деревню к эльфу',type:'gift',vehicle:'car',at:[[VILLAGE_X-2,VILLAGE_Z+3]]},{text:'Верни эльфа по дороге к саням у леса',type:'spot',vehicle:'car',at:[wood_(0,1)]}]},
 {name:'Тёплый костёр',ask:'Лесной костёр вот-вот погаснет. Найди пять поленьев и подбрось в огонь.',thanks:'Пламя до небес! Теперь в лесу тепло.',
  stages:[{text:'Собери поленья в лесу',type:'log',at:[wood_(-9,3),wood_(-15,-13),wood_(-3,-13),wood_(8,-22),wood_(9,13)]},{text:'Подбрось дрова в костёр',type:'spot',at:[wood_(0,12)]}]},
-{name:'Ледяная гонка',ask:'А теперь проверим ловкость. На лесном озере проедь через все десять колец по порядку за 40 секунд.',thanks:'Вот это скорость! Мои олени завидуют.',
- stages:[{text:'Проедь через кольца на озере',type:'ring',ordered:true,time:40,at:Array.from({length:10},(_,i)=>[LX-Math.cos(i/10*6.283)*8,LZ+Math.sin(i/10*6.283)*8])}]},
-{name:'Новогодняя звезда',ask:'Главная ёлка леса уснула. Собери вокруг неё пять искорок, и она засияет.',thanks:'Получилось! С Новым годом! Теперь ты мой главный помощник.',
- stages:[{text:'Собери искорки у спящей ёлки',type:'spark',at:[0,1,2,3,4].map(i=>wood_(Math.sin(i*1.257)*5,-27+Math.cos(i*1.257)*5))}]}];
+{name:'Гонка на санях',ask:'Проверим ловкость на санях! На лесном озере промчись через все десять колец по порядку за 45 секунд.',thanks:'Вот это скорость! Мои олени завидуют.',
+ stages:[{text:'Проедь кольца на санях',type:'ring',vehicle:'sled',ordered:true,time:45,at:Array.from({length:10},(_,i)=>[LX-Math.cos(i/10*6.283)*8,LZ+Math.sin(i/10*6.283)*8])}]},
+{name:'Звезда с воздуха',ask:'Главная ёлка леса уснула. Садись в аэросани, долети и собери пять искорок — тогда она засияет.',thanks:'Получилось! С Новым годом! Теперь ты мой главный помощник.',
+ stages:[{text:'Долети и собери искорки у ёлки',type:'spark',vehicle:'plane',at:[0,1,2,3,4].map(i=>wood_(Math.sin(i*1.257)*5,-27+Math.cos(i*1.257)*5))}]}];
 
 /* переход между лобби и лесом */
 const inForest=()=>me.z>150;let back=0;
 function travel(toForest){$('dlg').hidden=true;$('fade').classList.add('on');
- setTimeout(()=>{back=0;me.x=0;me.z=toForest?FZ+26:10.8;me.ry=Math.PI;yaw=0;pitch=.22;vel.x=vel.z=0;send();$('fade').classList.remove('on')},450)}
+ setTimeout(()=>{back=0;clearVehicle();me.x=0;me.z=toForest?FZ+26:10.8;me.ry=Math.PI;yaw=0;pitch=.22;vel.x=vel.z=0;me.y=0;me.vy=0;send();if(toForest)setVehicleForStage();$('fade').classList.remove('on')},450)}
 $('home').onclick=()=>travel(false);
 const skyMesh=scene.children.find(o=>o.material===skyMat);let area=null;
 function world(){const f=inside&&inForest();skyMesh.position.copy(cam.position);$('home').hidden=!f||dressing;
@@ -652,10 +879,12 @@ function makeItem(type){const g=new T.Group(),b=new T.Group();g.add(b);b.positio
  if(type!=='ring')part(g,beamG,qm.beam,0,2,0,1,1,1);
  if(type==='spot')part(g,torusG,qm.spark,0,.15,0,.8,.8,.8).rotation.x=1.571;
  g.userData.b=b;return g}
-function build(){for(const i of items)scene.remove(i.o);items=[];timer=0;const s=stage();if(!s)return;
- s.at.forEach(([x,z],i)=>{if(Q.got.includes(i))return;const o=makeItem(s.type);o.position.set(x,0,z);
+function build(){for(const i of items)scene.remove(i.o);items=[];timer=0;const s=stage();if(!s){clearVehicle();return}setVehicleForStage();
+ s.at.forEach(([x,z],i)=>{if(Q.got.includes(i))return;const o=makeItem(s.type);
+  const iy=(s.vehicle==='plane'&&s.type==='spark')?4.5+(i%3)*.6:0;
+  o.position.set(x,iy,z);
   if(s.type==='ring'){const[nx,nz]=s.at[(i+1)%s.at.length];o.rotation.y=Math.atan2(nx-x,nz-z)}
-  scene.add(o);tune(o);items.push({o,i,x,z})})}
+  scene.add(o);tune(o);items.push({o,i,x,z,y:iy})})}
 function collect(it){const s=stage();Q.got.push(it.i);scene.remove(it.o);items=items.filter(a=>a!==it);ding(Q.got.length);
  if(s.time&&Q.got.length===1)timer=performance.now()+s.time*1000;
  if(!items.length){Q.s++;Q.got=[];timer=0;if(stage()){note('Отлично! '+stage().text+'.');build()}else{note('Задание выполнено! Возвращаемся в лобби.');back=performance.now()+2500}}
@@ -683,10 +912,11 @@ let nextBurst=0,bk=0;
 function questTick(now,dt,time){
  world();if(back&&now>back){back=0;travel(false)}lights.visible=Q.q>5||(Q.q===5&&Q.on&&!stage());
  bang.visible=Q.q<QUESTS.length&&(!Q.on||!stage());bang.position.y=3.15+Math.sin(time*4)*.12;
- for(const it of items){const b=it.o.userData.b;if(stage().type!=='ring'){b.rotation.y=time*1.6;b.position.y=.9+Math.sin(time*3+it.i)*.12}else it.o.visible=true}
+ for(const it of items){const b=it.o.userData.b;if(stage().type!=='ring'){b.rotation.y=time*1.6;b.position.y=.9+Math.sin(time*3+it.i)*.12;if(it.y)it.o.position.y=it.y+Math.sin(time*2+it.i)*.25}else it.o.visible=true}
  const s=stage();
  if(inside&&s&&!dressing&&inForest()){if(s.ordered&&items.length)items.forEach((it,k)=>it.o.scale.setScalar(k?.7:1));
-  for(const it of(s.ordered?items.slice(0,1):items.slice())){if(Math.hypot(it.x-me.x,it.z-me.z)<(s.type==='ring'?1.6:1.15)){collect(it);break}}
+  for(const it of(s.ordered?items.slice(0,1):items.slice())){{const dy=(it.y||0)-(vehicle==='plane'?me.y:0);const dist=Math.hypot(it.x-me.x,it.z-me.z,dy);
+  if(dist<(s.type==='ring'?2.4:vehicle==='plane'?3.2:vehicle==='car'?2.2:1.15)){collect(it);break}}}
   if(timer&&now>timer){Q.got=[];keep();build();note('Время вышло! Начни с первого кольца ещё раз.')}}
  if(party>now){fire.visible=true;if(now>nextBurst){nextBurst=now+320;burst(bk++%6)}
   for(let i=0;i<FN;i++){const v=fv[i];if(!v)continue;v[1]-=3.5*dt;for(let j=0;j<3;j++){fp[i*3+j]+=v[j]*dt;v[j]*=1-dt*.8}fc[i*3]*=1-dt*.5;fc[i*3+1]*=1-dt*.5;fc[i*3+2]*=1-dt*.5}
@@ -714,22 +944,149 @@ if(inside){let ix=jx+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowL
  const l=Math.hypot(ix,iy);if(l>1){ix/=l;iy/=l}const moving=!dressing&&l>.08;
  const ice=!dressing&&onIce(me.x,me.z);let tx=0,tz=0;
  if(moving){tx=ix*Math.cos(yaw)+iy*Math.sin(yaw);tz=-ix*Math.sin(yaw)+iy*Math.cos(yaw)}
- if(dressing)vel.x=vel.z=0;
- else if(ice){const k=1-Math.exp(-dt*(moving?1.3:.35));vel.x+=((moving?tx*8.5:0)-vel.x)*k;vel.z+=((moving?tz*8.5:0)-vel.z)*k}
- else{vel.x=tx*4.2;vel.z=tz*4.2}
+ const mode=dressing?'walk':vehicle;
+ if(dressing){vel.x=vel.z=0;me.vy=0}
+ else if(mode==='plane'){
+  const maxSp=12;
+  let dirX=jx,dirY=jy;
+  if(keys.KeyA||keys.ArrowLeft)dirX-=1;if(keys.KeyD||keys.ArrowRight)dirX+=1;
+  if(keys.KeyW||keys.ArrowUp)dirY-=1;if(keys.KeyS||keys.ArrowDown)dirY+=1;
+  const dl=Math.hypot(dirX,dirY);if(dl>1){dirX/=dl;dirY/=dl}
+  if(dl>.08){
+    const want=Math.atan2(dirX*Math.cos(yaw)+dirY*Math.sin(yaw), -dirX*Math.sin(yaw)+dirY*Math.cos(yaw));
+    let diff=want-me.ry;while(diff>Math.PI)diff-=6.283;while(diff<-Math.PI)diff+=6.283;
+    me.ry+=diff*Math.min(1,dt*3.5);
+  }
+  const fwdX=Math.sin(me.ry),fwdZ=Math.cos(me.ry);
+  const k=1-Math.exp(-dt*2.4);
+  vel.x+=(fwdX*maxSp-vel.x)*k;vel.z+=(fwdZ*maxSp-vel.z)*k;
+  const climb=(vbtn.up||keys.Space||keys.ShiftLeft?1:0)-(vbtn.dn||keys.ControlLeft||keys.ControlRight?1:0);
+  me.vy+=(climb*9-me.vy)*(1-Math.exp(-dt*4));
+  me.y=Math.max(0.8,Math.min(22,me.y+me.vy*dt));
+  if(me.y<=0.8&&me.vy<0)me.vy=0;
+ }else if(mode==='car'){
+  const maxSp=12, wheelbase=2.2, maxSteer=.55;
+  const gas=vbtn.fwd||keys.KeyW||keys.ArrowUp?1:0;
+  const brake=vbtn.back||keys.KeyS||keys.ArrowDown?1:0;
+  const turnIn=(vbtn.left||keys.KeyA||keys.ArrowLeft?1:0)-(vbtn.right||keys.KeyD||keys.ArrowRight?1:0);
+  // плавный руль
+  if(!me.steer)me.steer=0;
+  me.steer+=(turnIn*maxSteer-me.steer)*(1-Math.exp(-dt*8));
+  if(!turnIn)me.steer*=Math.exp(-dt*6);
+  const spd=Math.hypot(vel.x,vel.z);
+  // bicycle model: угловая скорость от руля и скорости
+  const signedSpd=vel.x*Math.sin(me.ry)+vel.z*Math.cos(me.ry); // вдоль оси
+  if(Math.abs(signedSpd)>.15){
+    me.ry+=(signedSpd/wheelbase)*Math.tan(me.steer)*dt;
+  }else if(Math.abs(turnIn)>.01&&(gas||brake)){
+    // медленный разворот на месте с газом
+    me.ry+=turnIn*1.2*dt;
+  }
+  const fwdX=Math.sin(me.ry),fwdZ=Math.cos(me.ry);
+  // сила вдоль кузова
+  if(gas&&!brake){
+    vel.x+=fwdX*18*dt;vel.z+=fwdZ*18*dt;
+  }else if(brake&&!gas){
+    if(signedSpd>0.5){ // тормоз вперёд
+      vel.x-=fwdX*22*dt;vel.z-=fwdZ*22*dt;
+    }else{ // задний ход
+      vel.x+=-fwdX*14*dt;vel.z+=-fwdZ*14*dt;
+    }
+  }
+  // сцепление: убираем боковое скольжение (машина едет «по дуге»)
+  const sx=-fwdZ,sz=fwdX; // бок
+  const lat=vel.x*sx+vel.z*sz;
+  const grip=1-Math.exp(-dt*10);
+  vel.x-=sx*lat*grip;vel.z-=sz*lat*grip;
+  // сопротивление воздуха / трение
+  const drag=gas||brake?0.3:1.6;
+  vel.x*=Math.exp(-dt*drag);vel.z*=Math.exp(-dt*drag);
+  // лимит скорости
+  const sp2=Math.hypot(vel.x,vel.z);
+  if(sp2>maxSp){vel.x*=maxSp/sp2;vel.z*=maxSp/sp2}
+  me.y=0;me.vy=0;
+ }else if(mode==='sled'){
+  const maxSp=13;
+  const gas=vbtn.fwd||keys.KeyW||keys.ArrowUp?1:0;
+  const brake=vbtn.back||keys.KeyS||keys.ArrowDown?1:0;
+  const turn=(vbtn.left||keys.KeyA||keys.ArrowLeft?1:0)-(vbtn.right||keys.KeyD||keys.ArrowRight?1:0);
+  const spd=Math.hypot(vel.x,vel.z);
+  me.ry+=turn*(2.6+Math.min(spd,10)*.12)*dt;
+  const fwdX=Math.sin(me.ry),fwdZ=Math.cos(me.ry);
+  if(gas&&!brake){const k=1-Math.exp(-dt*1.2);vel.x+=(fwdX*maxSp-vel.x)*k;vel.z+=(fwdZ*maxSp-vel.z)*k}
+  else if(brake&&!gas){const k=1-Math.exp(-dt*1.2);vel.x+=(-fwdX*maxSp*.55-vel.x)*k;vel.z+=(-fwdZ*maxSp*.55-vel.z)*k}
+  else{vel.x*=Math.exp(-dt*.35);vel.z*=Math.exp(-dt*.35)}
+  me.y=0;me.vy=0;
+ }else if(ice){
+  const maxSp=8.5;const k=1-Math.exp(-dt*(moving?1.3:.28));
+  vel.x+=((moving?tx*maxSp:0)-vel.x)*k;vel.z+=((moving?tz*maxSp:0)-vel.z)*k;
+  me.y=0;me.vy=0;
+ }else{vel.x=tx*4.2;vel.z=tz*4.2;me.y=0;me.vy=0}
  const speed=Math.hypot(vel.x,vel.z);
- if(speed>.05){me.ry=Math.atan2(vel.x,vel.z);const ox=me.x,oz=me.z;me.x+=vel.x*dt;me.z+=vel.z*dt;
-  for(const[x,z,r]of solids){const dx=me.x-x,dz=me.z-z,d=Math.hypot(dx,dz),m=r+.35;if(d<m&&d>.001){me.x=x+dx/d*m;me.z=z+dz/d*m;vel.x*=.6;vel.z*=.6}}
-  if(ice&&sdf(me.x,me.z)<2&&!inGate(me.x,me.z)){const d=sdf(me.x,me.z);if(d>-.36){let gx=sdf(me.x+.05,me.z)-sdf(me.x-.05,me.z),gz=sdf(me.x,me.z+.05)-sdf(me.x,me.z-.05);const n=Math.hypot(gx,gz)||1;gx/=n;gz/=n;me.x-=gx*(d+.36);me.z-=gz*(d+.36);const out=Math.max(0,vel.x*gx+vel.z*gz);vel.x-=gx*out;vel.z-=gz*out}}
-  if(!walkable(me.x,me.z)){if(walkable(me.x,oz)){me.z=oz;vel.z=0}else if(walkable(ox,me.z)){me.x=ox;vel.x=0}else{me.x=ox;me.z=oz;vel.x=vel.z=0}}
-  if(ice&&speed>.8&&now-scratched>45){scratched=now;const px=Math.cos(me.ry)*.12,pz=-Math.sin(me.ry)*.12;for(const s of[-1,1])scratch(me.x+px*s,me.z+pz*s,me.ry)}}
- me.m=moving?1:0;myAv.position.set(me.x,0,me.z);myAv.rotation.y=me.ry;pose(myAv,time,moving,ice);
+ if(speed>.05||mode==='plane'){if(speed>.05&&mode==='walk')me.ry=Math.atan2(vel.x,vel.z);const ox=me.x,oz=me.z;me.x+=vel.x*dt;me.z+=vel.z*dt;
+  if(vehicle!=='plane'||me.y<2.2){for(const[x,z,r]of solids){const dx=me.x-x,dz=me.z-z,d=Math.hypot(dx,dz),m=r+(vehicle==='car'||vehicle==='sled'?.7:.35);if(d<m&&d>.001){me.x=x+dx/d*m;me.z=z+dz/d*m;vel.x*=.55;vel.z*=.55}}
+  if((ice||vehicle==='sled')&&sdf(me.x,me.z)<2&&!inGate(me.x,me.z)){const d=sdf(me.x,me.z);if(d>-.36){let gx=sdf(me.x+.05,me.z)-sdf(me.x-.05,me.z),gz=sdf(me.x,me.z+.05)-sdf(me.x,me.z-.05);const n=Math.hypot(gx,gz)||1;gx/=n;gz/=n;me.x-=gx*(d+.36);me.z-=gz*(d+.36);const out=Math.max(0,vel.x*gx+vel.z*gz);vel.x-=gx*out;vel.z-=gz*out}}
+  if(vehicle!=='plane'&&!walkable(me.x,me.z)){if(walkable(me.x,oz)){me.z=oz;vel.z=0}else if(walkable(ox,me.z)){me.x=ox;vel.x=0}else{me.x=ox;me.z=oz;vel.x=vel.z=0}}}
+  if(speed>.9&&now-scratched>40){scratched=now;
+  if(vehicle==='sled'){const px=Math.cos(me.ry)*.4,pz=-Math.sin(me.ry)*.4;for(const s of[-1,1])scratchSled(me.x+px*s,me.z+pz*s,me.ry)}
+  else if(vehicle==='walk'&&ice){const px=Math.cos(me.ry)*.12,pz=-Math.sin(me.ry)*.12;for(const s of[-1,1])scratch(me.x+px*s,me.z+pz*s,me.ry)}}
+}
+ me.m=moving?1:0;// транспорт + посадка персонажа
+ syncVpadUI();
+ if(vehMesh){
+  const baseY=vehicle==='plane'?me.y:0;
+  vehMesh.position.set(me.x,baseY,me.z);vehMesh.rotation.set(0,me.ry,0);
+  if(vehicle==='plane'){
+   vehMesh.rotation.x=Math.max(-.4,Math.min(.4,-me.vy*.05));
+   vehMesh.rotation.z=Math.max(-.2,Math.min(.2,-(vbtn.left-vbtn.right)*.15));
+   const prop=vehMesh.getObjectByName('prop');if(prop)prop.rotation.z+=dt*32;
+  }else if(vehicle==='car'){
+   vehSpin+=Math.hypot(vel.x,vel.z)*dt*3.2;
+   const st=me.steer||0;
+   for(const w of(vehMesh.userData.wheels||[])){
+     w.spin.rotation.x=vehSpin;
+     w.steer.rotation.y=w.front?st:0;
+   }
+   vehMesh.rotation.z=Math.max(-.08,Math.min(.08,-st*.1));
+  }else if(vehicle==='sled'){
+   vehMesh.rotation.z=Math.max(-.12,Math.min(.12,-(vbtn.left-vbtn.right)*.1));
+   vehMesh.position.y=baseY+Math.sin(time*16)*0.01*(Math.hypot(vel.x,vel.z)>1.5?1:0);
+  }
+  if(vehicle==='car'||vehicle==='plane'){
+   myAv.visible=false;
+   if(myAv.parent!==scene)scene.add(myAv);
+  }else if(vehicle==='sled'){
+   // Сажаем в сани: персонаж — дочерний объект саней, локальные координаты сиденья
+   myAv.visible=true;
+   if(myAv.parent!==vehMesh){scene.remove(myAv);vehMesh.add(myAv)}
+   const seat=vehMesh.userData.seat||[0,.4,0];
+   myAv.position.set(seat[0],seat[1],seat[2]);
+   myAv.rotation.set(0,0,0);
+   const u=myAv.userData;
+   if(u&&u.legs){
+    for(const i of[0,1]){
+     u.legs[i].rotation.set(-1.35,0,i?0.1:-0.1);
+     u.knees[i].rotation.set(1.5,0,0);
+     u.arms[i].rotation.set(-0.5,0,i?0.5:-0.5);
+     u.elbows[i].rotation.set(-0.55,0,0);
+    }
+    if(u.skates)for(const k of u.skates)k.visible=false;
+    if(u.head)u.head.rotation.set(0,0,0);
+   }
+  }
+ }else{
+  if(myAv.parent!==scene){if(myAv.parent)myAv.parent.remove(myAv);scene.add(myAv)}
+  myAv.visible=true;
+  myAv.position.set(me.x,0,me.z);myAv.rotation.set(0,me.ry,0);
+  pose(myAv,time,moving,ice);
+ }
+ 
  if(now-sent>100){sent=now;send()}
  const near=Math.hypot(me.x-SX,me.z-SZ)<3.6;$('talk').hidden=!near||!$('dlg').hidden;if(!near)$('dlg').hidden=true;
  const room_=indoor(me.x,me.z),dist=room_?3.4:4.6;let X=me.x+Math.sin(yaw)*Math.cos(pitch)*dist,Y=1.7+Math.sin(pitch)*dist,Z=me.z+Math.cos(yaw)*Math.cos(pitch)*dist;
  if(room_){let[a,b]=local(room_,X,Z);a=Math.max(-4,Math.min(4,a));b=Math.max(-3.5,Math.min(3.6,b));X=room_.cx+a*room_.cs+b*room_.sn;Z=room_.cz-a*room_.sn+b*room_.cs;Y=Math.min(3.2,Math.max(1.9,Y))}
  if(me.z>150){for(let t=.2;t<=1.001;t+=.1){const x=me.x+(X-me.x)*t,z=me.z+(Z-me.z)*t;if(crowns.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)){const k=Math.max(.2,t-.15);X=me.x+(X-me.x)*k;Z=me.z+(Z-me.z)*k;Y=Math.max(Y,3.2);break}}}
- cam.position.set(X,Math.max(.6,Y),Z);cam.lookAt(me.x,1.5,me.z);
+ cam.position.set(X,Math.max(.6,Y+(vehicle==='plane'?me.y:0)),Z);cam.lookAt(me.x,1.5+(vehicle==='plane'?me.y:0),me.z);
  $('mirror').hidden=dressing||!nearMirror();
  if(dressing){const q=H(4.05,MB);cam.position.set(q[0],1.75,q[1]);cam.lookAt(me.x,1.15,me.z);const w=$('view').clientWidth,h=$('view').clientHeight;if(w>h)cam.setViewOffset(w,h,w*.24,0,w,h);else cam.setViewOffset(w,h,0,h*.22,w,h)}
 }else{const a=time*.07;cam.position.set(Math.sin(a)*19,7,Math.cos(a)*19);cam.lookAt(0,4.5,0)}

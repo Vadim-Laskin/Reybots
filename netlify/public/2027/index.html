@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Зимний город</title>
-<meta name="claude:search" content="3D новогодний город с общим сервером: игроки ходят по ночной площади, видят друг друга и машут. Есть кофейня, мастерская и дом с камином. Есть голосовой чат. Дед Мороз даёт начать приключение (сюжет пока заглушка).">
+<meta name="claude:search" content="3D новогодний город с общим сервером: игроки ходят по ночной площади, видят друг друга и машут. Есть кофейня, мастерская и дом с камином. Есть голосовой чат. Дед Мороз даёт шесть приключений с заданиями.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{color-scheme:dark;--ink:#f4f1ea;--gold:#ffcf73;--glass:rgba(10,16,34,.72)}
@@ -11,7 +11,9 @@ claude-header{display:flex;align-items:center;height:36px;gap:8px;padding:0 max(
 #online{margin-right:auto;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 claude-header #mic{flex:none;height:28px;padding:0 10px;border-radius:8px;font-size:13px;white-space:nowrap}
 claude-header #mic[aria-pressed=true]{background:#2e8a57;border-color:#2e8a57}claude-header #mic.live{box-shadow:0 0 0 2px #7dffb0}
-#note{left:12px;right:12px;top:10px;margin:auto;max-width:420px;background:var(--glass);border:1px solid #3a4670;border-radius:12px;padding:10px 14px;line-height:1.4;text-align:center;pointer-events:none}
+#quest{left:120px;right:10px;margin:auto;top:10px;max-width:360px;display:flex;align-items:center;gap:10px;background:var(--glass);border:1px solid #3a4670;border-radius:12px;padding:6px 12px;pointer-events:none;line-height:1.3}
+#quest b{display:block;color:var(--gold);font-size:12px}#qtext{font-size:13px}#arrow{display:block;font-size:20px;color:var(--gold)}#dir{margin-left:auto;text-align:center;flex:none;font-size:11px}
+#note{left:12px;right:12px;top:70px;margin:auto;max-width:420px;background:var(--glass);border:1px solid #3a4670;border-radius:12px;padding:10px 14px;line-height:1.4;text-align:center;pointer-events:none}
 #view{position:relative;flex:1;min-height:0}canvas{display:block;width:100%;height:100%;touch-action:none}
 .ui{position:absolute}
 button{font:600 15px system-ui,sans-serif;color:var(--ink);background:var(--glass);border:1px solid #3a4670;border-radius:12px;padding:12px 16px;cursor:pointer}
@@ -44,6 +46,7 @@ input{font:16px system-ui;padding:12px;border-radius:10px;border:1px solid #3a46
 <div id="note" class="ui" role="status" hidden></div>
 <button id="gear" class="ui" type="button" aria-expanded="false">Настройки</button>
 <div id="gfx" class="ui panel" hidden><b>Графика</b><button type="button" data-q="auto">Авто (не лагает)</button><button type="button" data-q="0">Высокая</button><button type="button" data-q="1">Средняя</button><button type="button" data-q="2">Низкая</button><button type="button" data-q="3">Минимальная</button><span id="fps"></span></div>
+<div id="quest" class="ui" hidden><div><b id="qname"></b><span id="qtext"></span></div><div id="dir"><span id="arrow">▲</span><span id="qdist"></span></div></div>
 <div id="joy" class="ui" hidden><div id="knob"></div></div>
 <button id="wave" class="ui" hidden>Помахать</button>
 <button id="talk" class="ui gold" hidden>Поговорить с Дедом Морозом</button>
@@ -415,10 +418,6 @@ const joy=$('joy'),knob=$('knob');let jid=null;
 const jmove=e=>{const r=joy.getBoundingClientRect();let[x,y]=turned(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);x/=44;y/=44;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jy=y;knob.style.transform=`translate(${x*34}px,${y*34}px)`};
 joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);jmove(e)};joy.onpointermove=e=>{if(e.pointerId===jid)jmove(e)};
 joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;knob.style.transform=''};
-const say=t=>$('say').textContent=t;
-$('talk').onclick=()=>{$('dlg').hidden=false;$('go').hidden=false;say('Здравствуй, '+myName+'! Новый год в опасности, и мне нужен помощник. Пойдёшь со мной?')};
-$('go').onclick=()=>{say('Эта история ещё пишется. Загляни чуть позже, приключение начнётся здесь.');$('go').hidden=true};
-$('bye').onclick=()=>$('dlg').hidden=true;
 $('wave').onclick=()=>{me.w++;myAv.userData.until=performance.now()+1800;send()};
 
 /* зеркало и гардероб */
@@ -547,6 +546,100 @@ function watch(ms){if(document.hidden||ms>1500){span=frames=0;return}span+=ms;fr
  if(level<3&&(slow>=2||f<14)){ceiling=level+1;slow=0;skip=1;apply(f<14?Math.min(3,level+2):level+1)}
  else if(level>ceiling&&fast>=5){fast=0;skip=1;apply(level-1)}}
 $('c').addEventListener('webglcontextlost',e=>{e.preventDefault();try{localStorage.setItem('gfx','3')}catch(_){}note('Телефону не хватило памяти. Обнови страницу, включится минимальная графика.')});
+/* ===== приключения Деда Мороза ===== */
+const say=t=>$('say').textContent=t;
+const free=(x,z)=>{for(let r=0;r<6;r+=.4)for(let k=0;k<(r?16:1);k++){const a=k/16*6.283,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(walkable(px,pz)&&solids.every(([sx,sz,sr])=>Math.hypot(px-sx,pz-sz)>sr+.6))return[px,pz]}return[x,z]};
+const polar=(a,r)=>free(Math.cos(a)*r,Math.sin(a)*r);
+const inShop=(i,a,b)=>{const s=shops[i];return[s.cx+a*s.cs+b*s.sn,s.cz-a*s.sn+b*s.cs]};
+const QUESTS=[
+{name:'Потерянные письма',ask:'Метель разнесла письма детей по площади. Найди все восемь, они светятся.',thanks:'Все восемь! Ни один ребёнок не останется без ответа.',
+ stages:[{text:'Собери письма на площади',type:'letter',at:[polar(.5,7),polar(1.3,13),polar(2.3,10),polar(3.0,17),polar(3.8,9),polar(4.5,18),polar(5.2,11),polar(6.0,15)]}]},
+{name:'Горячее какао',ask:'Замёрз я, стоя у ёлки. Принеси мне какао из кофейни, кружка ждёт на стойке.',thanks:'Ох, хорошо! Теперь и борода оттаяла.',
+ stages:[{text:'Возьми какао в кофейне',type:'cup',at:[inShop(0,1.2,-1.4)]}]},
+{name:'Подарки из мастерской',ask:'Эльфы упаковали три подарка и забыли их в мастерской. Забери и отнеси под ёлку.',thanks:'Подарки на месте. Эльфам я всё выскажу, но ласково.',
+ stages:[{text:'Забери подарки в мастерской игрушек',type:'gift',at:[inShop(1,-1.7,-1.4),inShop(1,0,-2.8),inShop(1,1.7,-1.4)]},{text:'Отнеси подарки под ёлку',type:'spot',at:[free(0,4.6)]}]},
+{name:'Тёплый дом',ask:'В доме с камином кончаются дрова. Собери пять поленьев вдоль дороги на каток и подбрось в огонь.',thanks:'Дымок из трубы! В этом доме теперь тепло.',
+ stages:[{text:'Собери поленья у дороги на каток',type:'log',at:[along(23,1.8),along(25.5,-1.8),along(28,1.6),along(30.5,-1.6),along(33,0)]},{text:'Подбрось дрова в камин',type:'spot',at:[inShop(2,0,-2.3)]}]},
+{name:'Ледяная гонка',ask:'А теперь проверим ловкость. Проедь по катку через все десять колец по порядку за 40 секунд.',thanks:'Вот это скорость! Мои олени завидуют.',
+ stages:[{text:'Проедь через кольца на катке',type:'ring',ordered:true,time:40,at:Array.from({length:10},(_,i)=>rw(Math.cos(i/10*6.283)*15,Math.sin(i/10*6.283)*7))}]},
+{name:'Новогодняя звезда',ask:'Остался последний штрих. Звезда потеряла силу: собери пять искорок вокруг ёлки, и город засияет.',thanks:'Получилось! С Новым годом! Теперь ты мой главный помощник.',
+ stages:[{text:'Собери искорки вокруг ёлки',type:'spark',at:[0,1,2,3,4].map(i=>polar(i*1.257+.6,6))}]}];
+
+let Q={q:0,on:false,s:0,got:[]},items=[],timer=0,party=0;
+try{const v=JSON.parse(localStorage.getItem('quest'));if(v&&Number.isInteger(v.q)&&v.q>=0&&v.q<=QUESTS.length)Q={q:v.q,on:!!v.on&&v.q<QUESTS.length,s:v.s|0,got:Array.isArray(v.got)?v.got:[]};
+ if(Q.on){const st=QUESTS[Q.q].stages;if(Q.s<0||Q.s>st.length)Q.s=0;if(st[Q.s]&&st[Q.s].time)Q.got=[]}}catch(e){}
+const keep=()=>{try{localStorage.setItem('quest',JSON.stringify(Q))}catch(e){}};
+const stage=()=>Q.on?QUESTS[Q.q].stages[Q.s]:null;
+
+/* предметы из деталей, над каждым столб света */
+const qm={red:std(0xd3232f,.6),white:std(0xf4f1ea,.7),gold:M.gold,wood:std(0x8a5a36,.8),ring:glow(0x7fe0ff,2.2),spark:glow(0xffd36a,3.5),
+ beam:new T.MeshBasicMaterial({color:0xffd36a,transparent:true,opacity:.2,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})};
+const beamG=new T.CylinderGeometry(.28,.45,4,14,1,true),torusG=new T.TorusGeometry(1.2,.09,8,32),starG=new T.OctahedronGeometry(.3);
+function part(p,g,m,x,y,z,sx,sy,sz){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o}
+function makeItem(type){const g=new T.Group(),b=new T.Group();g.add(b);b.position.y=.9;
+ if(type==='letter'){part(b,G.box,qm.white,0,0,0,.62,.42,.05);for(const s of[-1,1])part(b,G.box,qm.red,s*.15,.07,.035,.36,.035,.01).rotation.z=s*-.55;part(b,G.ball,qm.red,0,-.02,.05,.13,.13,.05)}
+ if(type==='cup'){part(b,G.cyl,qm.red,0,0,0,.34,.4,.34);part(b,G.cyl,qm.wood,0,.2,0,.29,.03,.29);part(b,torusG,qm.red,.22,0,0,.11,.11,.6);for(let i=0;i<5;i++)part(b,G.ball,qm.white,Math.sin(i*2)*.07,.32+i*.09,0,.07,.07,.07)}
+ if(type==='gift'){part(b,G.box,qm.red,0,0,0,.5,.5,.5);part(b,G.box,qm.gold,0,0,0,.52,.52,.1);part(b,G.box,qm.gold,0,0,0,.1,.52,.52);for(const s of[-1,1])part(b,G.ball,qm.gold,s*.11,.31,0,.2,.12,.12)}
+ if(type==='log'){for(let i=0;i<3;i++){const l=part(b,G.cyl,qm.wood,(i-1)*.17,i===1?.14:0,0,.19,.7,.19);l.rotation.x=1.571}}
+ if(type==='spark'){part(b,starG,qm.spark,0,0,0,1,1,1);for(let i=0;i<8;i++)part(b,starG,qm.spark,Math.cos(i*.785)*.45,Math.sin(i*2)*.2,Math.sin(i*.785)*.45,.2,.2,.2)}
+ if(type==='ring'){b.position.y=1.35;part(b,torusG,qm.ring,0,0,0,1,1,1)}
+ if(type!=='ring')part(g,beamG,qm.beam,0,2,0,1,1,1);
+ if(type==='spot')part(g,torusG,qm.spark,0,.15,0,.8,.8,.8).rotation.x=1.571;
+ g.userData.b=b;return g}
+function build(){for(const i of items)scene.remove(i.o);items=[];timer=0;const s=stage();if(!s)return;
+ s.at.forEach(([x,z],i)=>{if(Q.got.includes(i))return;const o=makeItem(s.type);o.position.set(x,0,z);
+  if(s.type==='ring'){const[nx,nz]=s.at[(i+1)%s.at.length];o.rotation.y=Math.atan2(nx-x,nz-z)}
+  scene.add(o);tune(o);items.push({o,i,x,z})})}
+function collect(it){const s=stage();Q.got.push(it.i);scene.remove(it.o);items=items.filter(a=>a!==it);ding(Q.got.length);
+ if(s.time&&Q.got.length===1)timer=performance.now()+s.time*1000;
+ if(!items.length){Q.s++;Q.got=[];timer=0;if(stage()){note('Отлично! '+stage().text+'.');build()}else note('Готово! Возвращайся к Деду Морозу.')}
+ keep();hud()}
+function ding(n){const ctx=sound();if(!ctx)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=660*Math.pow(1.0595,n*2);g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.5)}
+
+/* подсказка: что делать и куда идти */
+function hud(){const box=$('quest');box.hidden=!inside||dressing||(!Q.on);if(box.hidden)return;const s=stage(),def=QUESTS[Q.q];
+ let tx=SX,tz=SZ,text='Вернись к Деду Морозу';
+ if(s){const list=s.ordered?items.slice(0,1):items;let best=1e9;for(const it of list){const d=Math.hypot(it.x-me.x,it.z-me.z);if(d<best){best=d;tx=it.x;tz=it.z}}
+  text=s.text+(s.at.length>1?': '+Q.got.length+' из '+s.at.length:'')+(timer?' · '+Math.max(0,Math.ceil((timer-performance.now())/1000))+' с':'')}
+ const dx=tx-me.x,dz=tz-me.z,f=-dx*Math.sin(yaw)-dz*Math.cos(yaw),r=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+ $('qname').textContent=def.name;$('qtext').textContent=text;$('arrow').style.transform='rotate('+Math.atan2(r,f)+'rad)';$('qdist').textContent=Math.round(Math.hypot(dx,dz))+' м'}
+
+const bang=tag('!','#ffd36a');bang.position.set(0,3.15,0);bang.scale.set(5,.94,1);santa.add(bang);
+/* салют */
+const FN=600,fp=new Float32Array(FN*3),fc=new Float32Array(FN*3),fv=[],fg=new T.BufferGeometry();
+fg.setAttribute('position',new T.BufferAttribute(fp,3));fg.setAttribute('color',new T.BufferAttribute(fc,3));
+const fire=new T.Points(fg,new T.PointsMaterial({size:.55,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}));fire.frustumCulled=false;fire.visible=false;scene.add(fire);
+function burst(k){const c=new T.Color([0xff5a4a,0xffd36a,0x6be3a0,0x6bb8ff,0xff7ad1][Math.floor(Math.random()*5)]),x=Math.random()*24-12,y=8+Math.random()*5,z=Math.random()*20-14;
+ for(let i=k*100;i<k*100+100;i++){const u=Math.random()*2-1,a=Math.random()*6.283,q=Math.sqrt(1-u*u),v=4+Math.random()*3;fp.set([x,y,z],i*3);fc.set([c.r,c.g,c.b],i*3);fv[i]=[q*Math.cos(a)*v,u*v,q*Math.sin(a)*v]}
+ fg.attributes.color.needsUpdate=true}
+let nextBurst=0,bk=0;
+function questTick(now,dt,time){
+ bang.visible=Q.q<QUESTS.length&&(!Q.on||!stage());bang.position.y=3.15+Math.sin(time*4)*.12;
+ for(const it of items){const b=it.o.userData.b;if(stage().type!=='ring'){b.rotation.y=time*1.6;b.position.y=.9+Math.sin(time*3+it.i)*.12}else it.o.visible=true}
+ const s=stage();
+ if(inside&&s&&!dressing){if(s.ordered&&items.length)items.forEach((it,k)=>it.o.scale.setScalar(k?.7:1));
+  for(const it of(s.ordered?items.slice(0,1):items.slice())){if(Math.hypot(it.x-me.x,it.z-me.z)<(s.type==='ring'?1.6:1.15)){collect(it);break}}
+  if(timer&&now>timer){Q.got=[];keep();build();note('Время вышло! Начни с первого кольца ещё раз.')}}
+ if(party>now){fire.visible=true;if(now>nextBurst){nextBurst=now+320;burst(bk++%6)}
+  for(let i=0;i<FN;i++){const v=fv[i];if(!v)continue;v[1]-=3.5*dt;for(let j=0;j<3;j++){fp[i*3+j]+=v[j]*dt;v[j]*=1-dt*.8}fc[i*3]*=1-dt*.5;fc[i*3+1]*=1-dt*.5;fc[i*3+2]*=1-dt*.5}
+  fg.attributes.position.needsUpdate=fg.attributes.color.needsUpdate=true}else fire.visible=false;
+ hud()}
+
+/* разговор с Дедом Морозом */
+let act=null;
+const reply=(text,button,fn)=>{say(text);$('go').hidden=!button;$('go').textContent=button||'';act=fn||null};
+function offer(){const def=QUESTS[Q.q];reply('«'+def.name+'». '+def.ask,'Берусь!',()=>{Q.on=true;Q.s=0;Q.got=[];keep();build();$('dlg').hidden=true;note(def.stages[0].text+'. Стрелка вверху покажет дорогу.')})}
+$('talk').onclick=()=>{$('dlg').hidden=false;
+ if(Q.q>=QUESTS.length)return reply('Все приключения пройдены, '+myName+'. С Новым годом! Хочешь пройти ещё раз?','Пройти заново',()=>{Q={q:0,on:false,s:0,got:[]};keep();build();offer()});
+ if(Q.on&&stage())return reply(QUESTS[Q.q].ask+' Я жду.','',null);
+ if(Q.on){const def=QUESTS[Q.q];Q.q++;Q.on=false;Q.s=0;Q.got=[];keep();build();ding(6);
+  if(Q.q>=QUESTS.length){party=performance.now()+25000;return reply(def.thanks,'',null)}
+  return reply(def.thanks,'Следующее задание',offer)}
+ if(Q.q===0)return reply('Здравствуй, '+myName+'! Новый год в опасности, и мне нужен помощник. Впереди шесть приключений. Пойдёшь со мной?','Начать приключение',offer);
+ offer()};
+$('go').onclick=()=>act&&act();
+$('bye').onclick=()=>$('dlg').hidden=true;
+build();
 let last=performance.now(),sent=0;
 function loop(now){watch(now-last);const dt=Math.min(.05,(now-last)/1000);last=now;const time=now/1000;
 if(inside){let ix=jx+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0),iy=jy+((keys.KeyS||keys.ArrowDown)?1:0)-((keys.KeyW||keys.ArrowUp)?1:0);
@@ -574,9 +667,9 @@ if(inside){let ix=jx+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowL
 for(const o of others.values()){const p=o.av.position,k=Math.min(1,dt*10);p.x+=(o.to[0]-p.x)*k;p.z+=(o.to[1]-p.z)*k;let d=o.to[2]-o.av.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.av.rotation.y+=d*k;pose(o.av,time,o.to[3],onIce(p.x,p.z))}
 santa.rotation.y=inside&&Math.hypot(me.x-SX,me.z-SZ)<8?Math.atan2(me.x-SX,me.z-SZ):0;santa.position.y=Math.sin(time*2)*.015;santa.userData.star.rotation.y=time*2;for(const m of flames){const u=m.userData,k=.7+Math.sin(time*9+u.f)*.3;m.scale.y=u.h*k;m.position.y=.2+u.h*k/2}if(flames.light)flames.light.intensity=1.4+Math.sin(time*13)*.25+Math.sin(time*7)*.2;star.rotation.y=time;
 for(let i=0;i<snowN;i++){sp[i*3+1]-=dt*(1+(i%5)*.18);sp[i*3]+=Math.sin(time+i)*dt*.25;if(sp[i*3+1]<0)sp[i*3+1]=22;if(sp[i*3+1]<6&&indoor(sp[i*3]+snowfall.position.x,sp[i*3+2]+snowfall.position.z))sp[i*3+1]=22}snowfall.position.set(cam.position.x,0,cam.position.z);sg.attributes.position.needsUpdate=true;
-looking.visible=level===0&&inside&&indoor(me.x,me.z)===home;mir.visible=level===0&&Math.hypot(cam.position.x-RX,cam.position.z-RZ)<HL+45;grade.uniforms.t.value=time;if(level>=2)R.render(scene,cam);else comp.render();requestAnimationFrame(loop)}
+looking.visible=level===0&&inside&&indoor(me.x,me.z)===home;mir.visible=level===0&&Math.hypot(cam.position.x-RX,cam.position.z-RZ)<HL+45;questTick(now,dt,time);grade.uniforms.t.value=time;if(level>=2)R.render(scene,cam);else comp.render();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-window.cityParts=parts;window.cityDbg={R,me,shops,H,keys,set:(x,z,y)=>{me.x=x;me.z=z;yaw=y}};
+window.cityParts=parts;window.questDbg=()=>({q:Q.q,on:Q.on,s:Q.s,items:items.map(i=>[i.x,i.z]),party:party>performance.now()});window.cityDbg={R,me,shops,H,keys,set:(x,z,y)=>{me.x=x;me.z=z;yaw=y}};
 }
 try{if(!window.THREE)throw 0;setTimeout(()=>{try{boot()}catch(e){console.error(e);$('online').textContent='3D не запустилось на этом устройстве';$('enter').textContent='Не получилось запустить 3D'}},50)}catch(e){$('online').textContent='Не загрузилась 3D-библиотека, обнови страницу'}
 </script>

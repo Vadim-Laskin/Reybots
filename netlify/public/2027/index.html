@@ -51,7 +51,7 @@ input{font:16px system-ui;padding:12px;border-radius:10px;border:1px solid #3a46
 <canvas id="c" aria-label="3D зимний город"></canvas>
 <div id="note" class="ui" role="status" hidden></div>
 <button id="gear" class="ui" type="button" aria-expanded="false">Настройки</button>
-<div id="gfx" class="ui panel" hidden><b>Графика</b><button type="button" data-q="auto">Авто (не лагает)</button><button type="button" data-q="0">Высокая</button><button type="button" data-q="1">Средняя</button><button type="button" data-q="2">Низкая</button><button type="button" data-q="3">Минимальная</button><button type="button" id="full">Во весь экран</button><span id="fps"></span></div>
+<div id="gfx" class="ui panel" hidden><b>Графика</b><button type="button" data-q="auto">Авто (не лагает)</button><button type="button" data-q="0">Высокая</button><button type="button" data-q="1">Средняя</button><button type="button" data-q="2">Низкая</button><button type="button" data-q="3">Минимальная</button><input id="nick2" maxlength="14" placeholder="Твоё имя" aria-label="Твоё имя"><button type="button" id="full">Во весь экран</button><span id="fps"></span></div>
 <div id="quest" class="ui" hidden><div><b id="qname"></b><span id="qtext"></span></div><div id="dir"><span id="arrow">▲</span><span id="qdist"></span></div></div>
 <button id="home" class="ui" type="button" hidden>В лобби</button>
 <div id="fade" class="ui"></div>
@@ -423,7 +423,7 @@ new ResizeObserver(resize).observe($('view'));resize();
 const me={x:rnd(-3,3),z:15,ry:Math.PI,m:0,w:0},keys={};let yaw=0,pitch=.22,jx=0,jy=0,inside=false,myAv,myName='Гость',mySkin=null,room=null,dressing=false;
 {const r=Math.random();me.x=r*6-3;mySkin=fixSkin(SKIN.map(([,l])=>Math.floor(Math.random()*l.length)));
 try{const s=JSON.parse(localStorage.getItem('skin'));if(s)mySkin=fixSkin(s)}catch(e){}}
-addEventListener('keydown',e=>{if(e.target.id!=='nick')keys[e.code]=1});addEventListener('keyup',e=>keys[e.code]=0);
+addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT')keys[e.code]=1});addEventListener('keyup',e=>keys[e.code]=0);
 let drag=null;const cv=$('c');
 cv.onpointerdown=e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const[mx,my]=turned(e.clientX-drag.x,e.clientY-drag.y);yaw-=mx*.006;pitch=Math.max(-.12,Math.min(1,pitch+my*.004));drag.x=e.clientX;drag.y=e.clientY};
@@ -485,7 +485,8 @@ function send(){if(room&&inside)room.presence({p:[+me.x.toFixed(2),+me.z.toFixed
 function sync(peers){const seen=new Set();for(const p of peers){if(p.sameTab||p.kind!=='viewer')continue;const d=p.presence;if(!Array.isArray(d.p))continue;seen.add(p.peer);let o=others.get(p.peer);
 const s=fixSkin(d.s),key=s.join();
 if(o&&o.key!==key){const old=o.av,av=avatar(s);av.position.copy(old.position);av.rotation.copy(old.rotation);av.add(o.tag);scene.add(av);drop(old);o.av=av;o.key=key}
-if(!o){const av=avatar(s),t=tag(String(d.n||'Гость').slice(0,14),'#fff');t.position.y=2.25;av.add(t);av.position.set(num(d.p[0],-2000,2000),0,num(d.p[1],-2000,2000));scene.add(av);o={av,tag:t,key,w:num(d.w,0,1e9),until:0};others.set(p.peer,o)}
+const name=cut(d.n||'')||'Гость';if(o&&o.name!==name){o.av.remove(o.tag);o.tag=tag(name,'#fff');o.tag.position.y=2.25;o.av.add(o.tag);o.name=name}
+if(!o){const av=avatar(s),t=tag(name,'#fff');t.position.y=2.25;av.add(t);av.position.set(num(d.p[0],-2000,2000),0,num(d.p[1],-2000,2000));scene.add(av);o={av,tag:t,name,key,w:num(d.w,0,1e9),until:0};others.set(p.peer,o)}
 o.to=[num(d.p[0],-2000,2000),num(d.p[1],-2000,2000),num(d.p[2],-7,7),d.p[3]?1:0,num(d.p[4],0,80),d.p[5]===1||d.p[5]===2?d.p[5]:0];const w=num(d.w,0,1e9);if(w!==o.w){o.w=w;o.av.userData.until=performance.now()+1800}}
 for(const[k,o]of others)if(!seen.has(k)){if(o.veh)scene.remove(o.veh);o.av.remove(o.tag);if(o.av.parent!==scene)scene.add(o.av);drop(o.av);others.delete(k)}
 status()}
@@ -515,7 +516,16 @@ av.position.y=ice?.14:0;av.rotation.x=ice?(moving?.2:.09):0;for(const k of u.ska
 for(const i of[0,1]){const d=i?1:-1;if(!ice){u.legs[i].rotation.z=0;continue}
  const push=moving?Math.max(0,Math.sin(time*4.5)*d):0;u.legs[i].rotation.z=d*(.04+push*.42);u.legs[i].rotation.x=-.28+push*.5;u.knees[i].rotation.x=.55-push*.4;
  if(!wv){u.arms[i].rotation.x=moving?Math.sin(time*4.5)*d*.75:-.15;u.arms[i].rotation.z=d*(moving?.35:.75);u.elbows[i].rotation.x=-.3}}}
-try{$('nick').value=localStorage.getItem('nick')||''}catch(e){}
+/* имя из Telegram: игру открыли кнопкой бота, данные приходят в адресе после # */
+const tgName=(()=>{try{const u=JSON.parse(new URLSearchParams(new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')||'').get('user'));return cut(u.first_name||u.username||'')}catch(e){return''}})();
+function cut(s){return Array.from(String(s).trim()).slice(0,14).join('').trim()}
+/* свой ник запоминаем, только если он отличается от телеграмного; пустое поле возвращает имя из Telegram */
+function rename(v){const n=cut(v);myName=n||tgName||'Гость';try{if(n&&n!==tgName)localStorage.setItem('nick',n);else localStorage.removeItem('nick')}catch(e){}$('nick').value=$('nick2').value=n||tgName}
+try{$('nick').value=localStorage.getItem('nick')||tgName}catch(e){$('nick').value=tgName}
+$('nick2').value=$('nick').value;if(tgName)$('nick').placeholder=$('nick2').placeholder=tgName;
+$('nick2').onchange=()=>{rename($('nick2').value);send()};
+/* библиотеку Telegram грузим только внутри него: весь экран и чтобы свайп не закрывал игру */
+if(location.hash.includes('tgWebApp')){const s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=()=>{try{const t=Telegram.WebApp;t.ready();t.expand();if(t.isVersionAtLeast('7.7'))t.disableVerticalSwipes();if(t.isVersionAtLeast('8.0'))t.requestFullscreen()}catch(e){}};document.head.appendChild(s)}
 /* весь экран: где браузер умеет, включаем сами; на iPhone подсказываем про значок на экране «Домой» */
 const standalone=matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone;
 function fullscreen(asked){const d=document.documentElement,fn=d.requestFullscreen||d.webkitRequestFullscreen;
@@ -524,8 +534,8 @@ function fullscreen(asked){const d=document.documentElement,fn=d.requestFullscre
  if(document.fullscreenElement||document.webkitFullscreenElement){if(asked)(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
  try{const f=fn.call(d,{navigationUI:'hide'});if(f)f.then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(_){}}
 $('full').onclick=()=>fullscreen(true);
-$('start').onsubmit=e=>{e.preventDefault();$('nick').blur();sound();$('mic').hidden=false;try{localStorage.setItem('nick',$('nick').value.trim())}catch(_){}
-if(touch)fullscreen(false);myName=$('nick').value.trim().slice(0,14)||'Гость';inside=true;$('start').hidden=true;$('wave').hidden=$('jump').hidden=false;$('joy').hidden=false;
+$('start').onsubmit=e=>{e.preventDefault();$('nick').blur();sound();$('mic').hidden=false;rename($('nick').value);
+if(touch)fullscreen(false);inside=true;$('start').hidden=true;$('wave').hidden=$('jump').hidden=false;$('joy').hidden=false;
 myAv=avatar(mySkin);scene.add(myAv);status();send();orient();setTimeout(orient,400)};orient();
 $('enter').disabled=false;$('enter').textContent='Войти в город';
 
@@ -904,7 +914,7 @@ function controls(){const on=inside&&!dressing;$('wave').hidden=$('jump').hidden
 const hop=()=>{if(!veh&&!dressing&&jumpY<=0)jumpV=5.6};
 $('jump').onclick=hop;$('gift').onclick=dropGift;$('ride').onclick=board;
 $('act').onpointerdown=e=>{hold=true;$('act').setPointerCapture(e.pointerId)};$('act').onpointerup=$('act').onpointercancel=()=>hold=false;
-addEventListener('keydown',e=>{if(!inside||e.target.id==='nick'||e.repeat)return;if(e.code==='Space')hop();if(e.code==='KeyF')dropGift();if(e.code==='KeyE'&&!$('ride').hidden)board()});
+addEventListener('keydown',e=>{if(!inside||e.target.tagName==='INPUT'||e.repeat)return;if(e.code==='Space')hop();if(e.code==='KeyF')dropGift();if(e.code==='KeyE'&&!$('ride').hidden)board()});
 let viewYaw=0;
 function loop(now){watch(now-last);const dt=Math.min(.05,(now-last)/1000);last=now;const time=now/1000;
 if(inside){let ix=jx+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0),iy=jy+((keys.KeyS||keys.ArrowDown)?1:0)-((keys.KeyW||keys.ArrowUp)?1:0);

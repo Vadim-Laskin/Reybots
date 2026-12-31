@@ -155,6 +155,13 @@ async function privateChat(st, msg) {
     });
   }
 
+  // «Зимний город»: открыт всем, имя игрок получает из Telegram
+  if (/^\/(?:city|start\s+city)(?:\s|$)/.test(msg.text || "")) {
+    return say(chat, "❄️ «Зимний город»: гуляй по площади и помогай Деду Морозу.", {
+      reply_markup: { inline_keyboard: [[{ text: "Войти в город", web_app: { url: new URL("/2027/", cabinetUrl).href } }]] },
+    });
+  }
+
   // «Морской бой»: только для группы, по приглашению тоже
   const sea = /^\/(?:sea|start\s+(?:sea(?:_([A-Za-z0-9]{6}))?))(?:\s|$)/.exec(msg.text || "");
   if (sea) {
@@ -179,6 +186,7 @@ async function privateChat(st, msg) {
     const rows = [];
     if (process.env.APP_LINK) rows.push([{ text: "📅 Расписание", url: process.env.APP_LINK }]);
     rows.push([{ text: "Личный кабинет", web_app: { url: cabinetUrl } }]);
+    rows.push([{ text: "❄️ Зимний город", web_app: { url: new URL("/2027/", cabinetUrl).href } }]);
     // музыкальное приложение: кнопка появляется, только когда в Netlify задано MUSIC_ENABLED=1
     if (process.env.MUSIC_ENABLED === "1") rows.push([{ text: "🎵 Музыка", callback_data: "music:code" }]);
     const hello = `Привет, ${msg.from.first_name || "студент"}! 👋`;
